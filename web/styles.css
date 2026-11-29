@@ -434,8 +434,8 @@ h2.tabbed .tabline > button.on { color: #fff; font-weight: 700; }
 h2.tabbed .tabline .bar { position: absolute; z-index: 1; bottom: -1px; left: 0; height: 3px; border-radius: 1.5px; background: #fff; transition: transform var(--glide), width var(--glide); }
 h2.tabbed + .issue-asof { margin-top: 14px; }
 .news-box { margin-top: 12px; }
-/* 이벤트 캘린더는 발표일마다 한 장이고, 위 날짜 띠의 날짜마다 별·날짜·요일을 적는다. 보고 있는 날짜는 둥근 회색 상자에 담아
-   글자를 흰색으로 쓰고 얇은 흰색 테두리를 두르며, 나머지 날짜는 상자 없이 글자를 흐린 회색으로 쓴다. 누르고 있는 날짜는 조금 줄인다.
+/* 이벤트 캘린더는 발표일마다 한 장이고, 위 날짜 띠의 날짜마다 별·날짜·요일을 적는다. 보고 있는 날짜는 얇은 흰색 테두리의 둥근 상자에 담아
+   글자를 흰색으로 쓰고, 나머지 날짜는 상자 없이 글자를 흐린 회색으로 쓴다. 누르고 있는 날짜는 조금 줄인다.
    날짜마다 폭이 같고 넘기기 장 사이만큼 띄우되, 보고 있는 날짜의 상자는 폭을 두 배로 넓힌다. 보는 날짜가 바뀌면 두 날짜의 폭을 넘기기와 같은 시간에 바꾼다.
    절 제목 줄 오른쪽 끝에는 리포트 날짜를 고르는 "오늘 보기" 단추를 연한 알약 상자에 흰 글씨로 둔다.
    띠는 아래 장 묶음과 따로 손가락으로 밀어 여러 날짜를 한 번에 지나가고, 스크롤 막대는 숨긴다. 장을 넘기면 보고 있는 날짜의 상자가
@@ -447,7 +447,7 @@ h2.tabbed + .issue-asof { margin-top: 14px; }
 .days .strip { display: flex; gap: 10px; width: max-content; }
 .days button { appearance: none; border: 1px solid transparent; font: inherit; flex: 0 0 auto; width: var(--day, auto); padding: 4px 9px; border-radius: 8px;
                background: none; text-align: center; line-height: 1.25; color: var(--dim); cursor: pointer; transition: width var(--glide); }
-.days button.on { width: calc(2 * var(--day)); border-color: #fff; background: rgba(255, 255, 255, .16); }
+.days button.on { width: calc(2 * var(--day)); border-color: #fff; }
 .days button b { display: block; font-size: 14px; font-variant-numeric: tabular-nums; }
 .days button small { display: block; font-size: 11px; }
 .days button.on { color: #fff; }
