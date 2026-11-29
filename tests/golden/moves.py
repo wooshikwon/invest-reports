@@ -97,8 +97,8 @@ def main() -> int:
         check("그 아래에 사유 줄을 문장마다 점을 둔 목록으로 쓴다",
               block and block["lines"] == [[line, '"•"', "14px"] for line in fixtures.MOVE_LINES["NVDA"]], str(block and block["lines"]))
         sections = page.evaluate(SECTIONS)
-        check("절은 주요 뉴스, 기업 설명, 공시 상세 차례이고 같은 절 제목 모양이다",
-              [h[0] for h in sections["heads"]][1:] == ["주요 뉴스", "기업 설명", "공시 상세"] and len({h[1] for h in sections["heads"][1:]}) == 1, str(sections["heads"]))
+        check("절은 주요 뉴스, 공시 상세, 기업 설명 차례이고 같은 절 제목 모양이다",
+              [h[0] for h in sections["heads"]][1:] == ["주요 뉴스", "공시 상세", "기업 설명"] and len({h[1] for h in sections["heads"][1:]}) == 1, str(sections["heads"]))
         check("기업 설명은 절 블록 안에 있고 첫 상자에는 말머리가 없다", bool(sections["about"]) and not sections["inside"], str(sections))
         # 주요 뉴스부터 공시 상세 절 머리까지 한 장에 담도록 화면을 잠시 늘린다.
         page.set_viewport_size({"width": 390, "height": 1300})

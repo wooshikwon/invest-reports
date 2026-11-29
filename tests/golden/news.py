@@ -322,7 +322,7 @@ def main() -> int:
         # 종목 상세의 주요 뉴스와 그 종목 목록의 다음 기사
         page = run.open(f"?r={NASDAQ}&stock=NVDA")
         order = page.evaluate("() => [...document.querySelectorAll('#report > h2')].map((h) => h.textContent.trim())")
-        check("주요 뉴스 절은 기업 설명 절과 공시 상세 절 위에 있다", order[-3:] == ["주요 뉴스", "기업 설명", "공시 상세"], str(order))
+        check("주요 뉴스 절은 공시 상세 절과 기업 설명 절 위에 있다", order[-3:] == ["주요 뉴스", "공시 상세", "기업 설명"], str(order))
         rows = page.evaluate(ROWS)
         blocks = page.evaluate("""() => [document.querySelectorAll('.headlines .history, .headlines .unfold').length,
           [...document.querySelector('.headlines .pick .text').children].map((n) => n.tagName), document.querySelectorAll('.headlines .move, .headlines .ticker').length]""")

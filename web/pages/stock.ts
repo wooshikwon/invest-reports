@@ -33,9 +33,9 @@ import { gallery, viewer } from "../shared/viewer";
 // 사슬의 가장 늦은 값이 아직 끝나지 않은 정규장 값이면 단추를 정규장 단추 하나로 줄이고, 그 체결가와 등락률을 등락률 색으로 쓰며 그림에 점선으로 잇는다.
 // 첫 상자의 주가 카드 아래에는 급등락 분석 블록(`moveBlock`)을 둔다.
 // 첫 상자 아래에는 주요 뉴스 절을 두고 그 종목을 단 종목 뉴스 기사를 다섯 편씩 넘기는 장으로 쓴다(`pages/news.ts` `headlines`).
-// 기업 설명 절은 주요 뉴스 절 아래에 두고 `about` 문단을 쓴다. `about`이 없으면 기업 설명 절을 두지 않는다.
-// 공시 상세 절은 기업 설명 절 아래(없으면 주요 뉴스 절 아래)에 두고, 탭 띠와 넘기기 묶음에 실적, 매출 구성, 최근 공시 카드를 담는다. 카드 이름 뒤 물음표 단추는 카드의 `help` 문단을 보여 주고, 그림 아래에 해설(`text`)을 둔다.
+// 공시 상세 절은 주요 뉴스 절 아래에 두고, 탭 띠와 넘기기 묶음에 실적, 매출 구성, 최근 공시 카드를 담는다. 카드 이름 뒤 물음표 단추는 카드의 `help` 문단을 보여 주고, 그림 아래에 해설(`text`)을 둔다.
 // 재무 값이 없는 카드는 그림과 해설 대신 안내 문장(`empty`)을 쓴다. 카드가 없으면 공시 상세 절을 두지 않는다.
+// 기업 설명 절은 맨 아래, 공시 상세 절 아래(없으면 주요 뉴스 절 아래)에 두고 `about` 문단을 쓴다. `about`이 없으면 기업 설명 절을 두지 않는다.
 // 종목 상세는 `mount`로 그리고 `unmount`로 걷는다. 종목 상세가 거는 손길과 받는 값은 모두 수명(`life`)에 묶여 있어 `unmount`가 따로 걷을 것은 없다.
 export const mount = (root, { data }) => stockDetail(data);
 export const unmount = () => {};
@@ -258,14 +258,14 @@ function stockDetail(data) {
     subscribe((found) => { points = found.points[data.index]; show(); }, true);
   }
   page.append(moves.box);
-  let last = headlines(box, data.symbol);
-  if (data.about) {
+  const last = headlines(box, data.symbol);
+  const describe = (after) => {
+    if (!data.about) return;
     const about = Object.assign(document.createElement("div"), { className: "about" });
     about.append(Object.assign(document.createElement("p"), { textContent: data.about }));
-    last.after(Object.assign(document.createElement("h2"), { className: "issues inside", textContent: "기업 설명" }), about);
-    last = about;
-  }
-  if (!data.cards.length) return;
+    after.after(Object.assign(document.createElement("h2"), { className: "issues inside", textContent: "기업 설명" }), about);
+  };
+  if (!data.cards.length) return describe(last);
   const filings = Object.assign(document.createElement("h2"), { className: "issues inside", textContent: "공시 상세" });
   last.after(filings);
   const slides = data.cards.map((c) => {
@@ -288,4 +288,5 @@ function stockDetail(data) {
   const carousel = slider(slides, bar, { fit: true, change, name: "filings", feel: true });
   carousel.prepend(bar);
   change(0);
+  describe(carousel);
 }
