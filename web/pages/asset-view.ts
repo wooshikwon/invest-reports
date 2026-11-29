@@ -348,9 +348,16 @@ export function assetPage(page) {
     const above = page.querySelector(".asks") || page.querySelector(".asset-sum");
     if (!cards.length) return above.insertAdjacentHTML("afterend", '<p class="status">그림 값이 아직 없다.</p>');
     // 그림 카드 위에는 카드 이름 탭 줄을 둔다(`tabLine`). 탭을 누르면 그 카드로 넘기고, 넘기면 보고 있는 카드의 탭을 고른 탭으로 쓴다.
+    // 카드마다의 맥락 글씨(세션 이름과 기준 시각)는 카드에서 빼 탭 줄 아래 줄(`meta`)에 모으고, 보고 있는 카드의 글씨만 보인다.
     const head = Object.assign(document.createElement("h2"), { className: "asset-tabs" });
     const mark = tabLine(head, cards.map(([label]) => label), (i) => box.go(i));
-    above.after(head);
+    const meta = Object.assign(document.createElement("p"), { className: "issue-asof meta" });
+    const stamps = cards.map(([, card]) => {
+      const top = card.querySelector(".top:not(.title)"), ctx = top.querySelector(".ctx");
+      top.remove();
+      return meta.appendChild(ctx);
+    });
+    above.after(head, meta);
     let drawn = false;
     // 그림 카드 아래 가운데의 기준일 단추는 수익률 카드의 기준일을 고르는 달력 상자(`dateSheet`)를 띄운다. 첫날부터 마지막 정산일까지의 거래일만 고를 수 있고,
     // 고른 기준일은 기기에 남아 두 지수 화면이 함께 쓰고, 다음에 열어도 이어진다. 기준점 메뉴의 최고점·최저점은 기준일을 첫날 뒤 지수(`returns.index`, 기초 ETF 1배
@@ -377,10 +384,11 @@ export function assetPage(page) {
     const pick = (i) => {
       mark(i, drawn);
       drawn = true;
+      stamps.forEach((ctx, j) => { ctx.hidden = i !== j; });
       row.classList.toggle("off", cards[i][0] === "배율");
       view.card = i;
     };
-    const box = slider(cards.map(([, card]) => [card]), head, { start: Math.min(view.card, cards.length - 1), change: pick, name: "asset-cards", feel: true, home: 0 });
+    const box = slider(cards.map(([, card]) => [card]), meta, { start: Math.min(view.card, cards.length - 1), change: pick, name: "asset-cards", feel: true, home: 0 });
     if (row.children.length) box.append(row);
   };
   page.addEventListener("click", (event) => {

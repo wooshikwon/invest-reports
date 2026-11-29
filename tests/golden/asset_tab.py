@@ -161,7 +161,7 @@ def main():
         counts = page.evaluate("""(cards) => [...document.querySelectorAll(cards + ' .slide')[0].querySelectorAll('svg path')]
           .map((p) => [p.getAttribute('stroke'), p.getAttribute('d').split('L').length])""", CARDS)
         check("A4 판단 선도 최신 날짜 점까지 그린다", len({n for _, n in counts}) == 1 and len(counts) == 3, counts)
-        stamp = page.evaluate("(cards) => document.querySelector(cards + ' .slide .top .kind')?.textContent", CARDS)
+        stamp = page.evaluate("(cards) => document.querySelector('h2.asset-tabs + .issue-asof .ctx:not([hidden]) .kind')?.textContent", CARDS)
         check("A4 최신 날짜의 기준 시각은 체결가 시각", bool(stamp) and stamp.endswith(f"{clock} KST"), stamp)
         ret = account["performance"]["sectors"]["nasdaq"]["returns"]
         ret["now"]["realized"] += 0.02

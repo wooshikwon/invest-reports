@@ -50,7 +50,6 @@
 /* 그림 카드의 이름 탭 줄은 절 사이 띠 없이 위 내용에서 32px 띄운다. */
 #report > .page > h2.asset-tabs { margin-top: 32px; }
 #report > .page > h2.asset-tabs::before { content: none; }
-.carousel.asset-cards { margin-top: 14px; }
 .asset-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; }
 .asset-item strong { display: block; font-size: 15px; font-weight: 500; color: var(--text); }
 .asset-item small { display: block; margin-top: 2px; font-size: 13px; color: var(--dim); }
