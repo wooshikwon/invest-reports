@@ -522,10 +522,9 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
 .branches:not(.judged) .branch:not(.top) .chance small.down { color: color-mix(in srgb, #5b9bff 55%, var(--dim)); }
 .branches .next { margin: 5px 0 0; color: var(--dim); }
 .branches .branch:is(.top, .hit) .next { color: var(--hint); }
-/* 지난 이벤트는 실제로 일어난 갈래 블록에 지수색 테두리를 두르고 갈래 이름 뒤에 지수색 "실제" 표식을 붙이며, 나머지 블록은 흐리게 보인다.
+/* 지난 이벤트는 실제로 일어난 갈래 블록의 갈래 이름 뒤에 지수색 "실제" 표식을 붙이고, 나머지 블록은 흐리게 보인다.
    실제 갈래 블록은 전개 예상 아래에 구분선을 긋고 "결과" 말머리와 실제 전개를 쓴다. 결과를 다룬 이슈가 있으면 블록 끝 오른쪽에 "자세히 보기" 단추를 상자 없이 흰 글자와 꺽쇠로 쓴다. */
 .branches .branch.miss { opacity: .5; }
-.branches .branch.hit { box-shadow: inset 0 0 0 1px var(--index); }
 .branches .name .real { margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: var(--index); color: var(--bg); font-size: 10.5px; font-weight: 700; vertical-align: 1.5px; }
 .branches .outcome { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, .1); color: var(--text); }
 .branches .outcome b { display: block; margin-bottom: 2px; color: var(--index); font-size: 11.5px; }
