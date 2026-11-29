@@ -51,7 +51,7 @@ def read(page, card: int) -> dict:
 
 
 def tab(page, i):
-    page.locator(f"{CARDS} .tabs button").nth(i).click()
+    page.locator("h2.asset-tabs .tabline > button").nth(i).click()
     capture.settle(page, 500)
 
 
@@ -117,9 +117,9 @@ def main():
         capture.settle(page, 500)
         check("A1 다시 켜면 판단 선이 돌아온다", judged() == [1, 1], judged())
 
-        names = page.locator(f"{CARDS} .tabs button").all_text_contents()
+        names = page.locator("h2.asset-tabs .tabline > button").all_text_contents()
         check("A2 단추 순서", names == ["누적 수익률", "초과 수익률", "배율"], names)
-        on = lambda: page.evaluate("(cards) => [...document.querySelectorAll(cards + ' .tabs button')].findIndex((b) => b.classList.contains('on'))", CARDS)
+        on = lambda: page.evaluate("(cards) => [...document.querySelectorAll('h2.asset-tabs .tabline > button')].findIndex((b) => b.classList.contains('on'))", CARDS)
         tab(page, 2)
         capture.turn(page, "예측")
         capture.turn(page, "자산")

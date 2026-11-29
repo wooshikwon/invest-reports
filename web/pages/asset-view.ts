@@ -4,7 +4,7 @@ import { ASSET_URL } from "../shared/account";
 import { gaugeCard, indexInk } from "../shared/card";
 import { INDEX_NAME, INDEX_TITLE } from "../shared/chrome";
 import { figure, signed, tone, weekday } from "../shared/format";
-import { slider } from "../shared/motion";
+import { slider, tabLine } from "../shared/motion";
 import { roll } from "../shared/roll";
 import { SESSION_NAME, closeAt, closedTag, sessionAt, sessionTag, stale } from "../shared/session";
 import { keep, kept } from "../shared/keep";
@@ -347,13 +347,11 @@ export function assetPage(page) {
     const cards = assetCards(perf, index, { live: data.live?.time || data.time, futures: data.live?.futures, rate }, pin, view, remember);
     const above = page.querySelector(".asks") || page.querySelector(".asset-sum");
     if (!cards.length) return above.insertAdjacentHTML("afterend", '<p class="status">그림 값이 아직 없다.</p>');
-    const bar = document.createElement("div");
-    bar.className = "tabs";
-    cards.forEach(([label], i) => {
-      const button = Object.assign(document.createElement("button"), { textContent: label });
-      button.addEventListener("click", () => box.go(i));
-      bar.appendChild(button);
-    });
+    // 그림 카드 위에는 카드 이름 탭 줄을 둔다(`tabLine`). 탭을 누르면 그 카드로 넘기고, 넘기면 보고 있는 카드의 탭을 고른 탭으로 쓴다.
+    const head = Object.assign(document.createElement("h2"), { className: "asset-tabs" });
+    const mark = tabLine(head, cards.map(([label]) => label), (i) => box.go(i));
+    above.after(head);
+    let drawn = false;
     // 그림 카드 아래 가운데의 기준일 단추는 수익률 카드의 기준일을 고르는 달력 상자(`dateSheet`)를 띄운다. 첫날부터 마지막 정산일까지의 거래일만 고를 수 있고,
     // 고른 기준일은 기기에 남아 두 지수 화면이 함께 쓰고, 다음에 열어도 이어진다. 기준점 메뉴의 최고점·최저점은 기준일을 첫날 뒤 지수(`returns.index`, 기초 ETF 1배
     // 누적 수익률)의 종가가 가장 높은 날과 가장 낮은 날로, 시작점은 첫날로 옮긴다. 지수 값이 없으면 메뉴에 시작점만 둔다.
@@ -377,12 +375,12 @@ export function assetPage(page) {
       row.append(since);
     }
     const pick = (i) => {
-      [...bar.children].forEach((button, j) => button.classList.toggle("on", i === j));
+      mark(i, drawn);
+      drawn = true;
       row.classList.toggle("off", cards[i][0] === "배율");
       view.card = i;
     };
-    const box = slider(cards.map(([, card]) => [card]), above, { start: Math.min(view.card, cards.length - 1), change: pick, name: "asset-cards", feel: true, home: 0 });
-    box.prepend(bar);
+    const box = slider(cards.map(([, card]) => [card]), head, { start: Math.min(view.card, cards.length - 1), change: pick, name: "asset-cards", feel: true, home: 0 });
     if (row.children.length) box.append(row);
   };
   page.addEventListener("click", (event) => {
