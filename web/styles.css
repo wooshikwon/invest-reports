@@ -498,7 +498,7 @@ button.stock .lens { margin: 0 2px 0 1px; vertical-align: -0.5px; }
 .carousel.events .slide { display: flow-root; }
 .carousel.events .event + .event { margin-top: 30px; }
 .carousel.events .event { display: flow-root; }
-.carousel.events .event > h3 { margin: 0 0 6px; }
+.carousel.events .event > h3 { margin: 0 0 12px; }
 .carousel.events .event > :not(h3) { margin-top: 0; color: var(--hint); }
 .carousel.events.fit .slide > :first-child { margin-top: 30px; }
 h3 .when { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 600; }
