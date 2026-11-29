@@ -27,7 +27,7 @@ import { gallery, viewer } from "../shared/viewer";
 // 카드 맨 위 줄에는 기준일 글씨를 쓰고, 그 아래 이름 줄에 종목 이름과 티커를 쓴다.
 // 마지막 종가 뒤의 값은 지수 화면과 같은 날짜 지점의 실시간 사슬(`live.ts` `chain`)에서 고른다. 사슬은 날짜 지점마다 앞 세션의 애프터마켓, 주간거래, 프리마켓, 정규장 값을
 // 차례로 읽고, 정규장 값이 있으면 그 값이 마지막 정규장이 된다. 정규장이 끝난 날의 값 뒤에 다음 세션 값이 오면 그날 종가를 종가 목록에 붙여 카드를 다시 그리고 그 뒤 값을 잇는다.
-// 정규장 다음 값이 있으면 이름 줄 오른쪽에 그 값의 세션(애프터마켓·주간거래·프리마켓) 그림을 쓰는 세션 단추 하나를 둔다. 누르면 정규장 값으로 바꾸고 다시 누르면 돌아온다. 실시간 값이 없으면 `r/market.json` 지도 값의 애프터장 체결가를 쓴다.
+// 정규장 다음 값이 있으면 이름 줄 오른쪽에 그 값의 세션(애프터마켓·주간거래·프리마켓) 그림을 쓰는 세션 단추 하나를 둔다. 누르면 정규장 값으로 바꾸고 다시 누르면 돌아온다. 그 값이 없으면 해 그림 단추가 눌러도 반응하지 않는다. 실시간 값이 없으면 `r/market.json` 지도 값의 애프터장 체결가를 쓴다.
 // 정규장 다음 단추를 고르면 값과 등락률을 그 체결가와 마지막 종가 대비 등락률로 바꿔 회색으로 쓰고, 그림에 그 체결가를 점선으로 잇는다.
 // 처음 고르는 세션은 주소의 `session`이고, 주소에 없으면 가장 늦은 세션이다.
 // 사슬의 가장 늦은 값이 아직 끝나지 않은 정규장 값이면 단추를 해 그림 하나로 두어 누르지 못하게 하고, 그 체결가와 등락률을 등락률 색으로 쓰며 그림에 점선으로 잇는다.
@@ -180,9 +180,10 @@ function stockDetail(data) {
       if (open) late = true;
       const shown = extra(), on = late && shown, move = on ? (shown[0] / now - 1) * 100 : (closes[stop][1] / closes[stop - 1][1] - 1) * 100;
       const kind = kindOf();
-      seg.rename(kind);
+      seg.rename(kind ?? "regular");
       seg.mark(late);
-      if (shown) top.append(seg.box); else seg.box.remove();
+      // 마지막 종가를 보는 지난 리포트가 아닌 화면은 마지막 종가 뒤의 값이 없어도 해 그림 단추를 두고, 눌러도 반응하지 않는다.
+      if (shown || (stop === last && !document.documentElement.classList.contains("past"))) top.append(seg.box); else seg.box.remove();
       const closed = on && stale(shown[4]);
       asof.textContent = closed ? closedText() : on ? shown[1] : sessionAt("정규장", closeAt(closes[stop][0]));
       asof.dataset.kind = closed ? "closed" : on ? kind : "regular";

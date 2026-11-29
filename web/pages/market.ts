@@ -55,17 +55,15 @@ export function indexMap(head, map, index, date, watch) {
     return value == null ? [null, null] : [value, (value / regular.price - 1) * 100];
   };
   const seg = sessionSeg((on) => { late = on; chosen = true; draw(); });
+  // 세션 단추는 지난 리포트가 아니면 항상 둔다. 사슬의 가장 늦은 값이 정규장 값이면(`kindOf`가 `null`) 해 그림 하나가 눌러도 반응하지 않는다.
   const segment = () => {
+    if (past) { seg.box.remove(); late = false; seg.mark(false); return; }
     const kind = kindOf();
-    if (kind) {
-      seg.rename(kind);
-      if (!chosen) late = true;
-      seg.mark(late);
-      return top.append(seg.box);
-    }
-    seg.box.remove();
-    late = false;
-    seg.mark(false);
+    seg.rename(kind ?? "regular");
+    if (!kind) late = false;
+    else if (!chosen) late = true;
+    seg.mark(late);
+    top.append(seg.box);
   };
   segment();
   // 칸 색은 보합의 무채색 회색에서 출발해 등락률의 크기만큼 빨강이나 파랑의 채도를 올리고, 2.5%부터는 가장 선명한 색으로 칠한다.
@@ -181,7 +179,7 @@ export function indexMap(head, map, index, date, watch) {
     const lead = tip.querySelector("p.lead");
     lead.textContent = (stock.about || "").split(/(?<=다\.)\s+/)[0];
     lead.hidden = !stock.about;
-    const session = !seg.box.isConnected ? {} : { session: !late ? "regular" : kindOf() };
+    const session = !seg.box.isConnected ? {} : { session: !late ? "regular" : kindOf() ?? "regular" };
     tip.querySelector("button")?.addEventListener("click", () => { feelPress(); visit(key, { stock: stock.symbol, ...session }); });
     board.append(tip);
     tile.classList.add("on");
