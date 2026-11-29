@@ -177,7 +177,9 @@ export function assetCards(perf, index, times = {}, pin = { day: null }, view = 
     const n = lev.today.length;
     c.value.className = "";
     c.head("", lev.current == null ? "기록 없음" : big(lev.current.toFixed(3), "배"), stamp(times.live, times.futures));
+    c.side.className = "ctx name";
     c.side.textContent = `목표 ${lev.target.toFixed(3)}배`;
+    c.side.previousSibling.remove();
     c.value.style.color = lev.current == null ? DIMS : "";
     const xs = Array.from({ length: n }, (_, i) => lev.anchor * (1 + lev.low + (lev.high - lev.low) * i / (n - 1)));
     const X = (v) => Math.min(R, Math.max(L, L + (v - xs[0]) / (xs[n - 1] - xs[0]) * (R - L))), peak = Math.max(...lev.today, ...lev.quiet);
@@ -283,6 +285,10 @@ export function assetCards(perf, index, times = {}, pin = { day: null }, view = 
       const { days, anchor, realized, target, now } = pick(money && view.money), gap = (values) => values.map((v, i) => v - anchor[i]);
       const at = pin.day == null ? days.length - 1 : Math.max(0, days.filter((day) => day <= pin.day).length - 1), first = at < 1;
       const when = at < days.length - 1 || !now ? settled(days[at]) : stamp(times.live, times.futures);
+      // 누적·초과 카드의 제목은 지수 이름 대신 그림의 시작일부터 마지막 날짜 점까지의 달력 날짜 수(`span`)로 쓴다.
+      const span = Math.round((Date.parse(days.at(-1)) - Date.parse(days[0])) / 864e5);
+      cum.box.querySelector(".name").textContent = `${span}일간 누적`;
+      over.box.querySelector(".name").textContent = `${span}일간 초과`;
       figureOf(cum, first ? null : realized[at], "%", when);
       figureOf(over, first ? null : realized[at] - anchor[at], "%p", when.cloneNode(true));
       const tap = (i) => { feelPress(); pin.day = i === days.length - 1 ? null : days[i]; paint(); };

@@ -62,11 +62,13 @@ export function summaryCards(data, view) {
   const path = (points) => `M${points.map(([x, y]) => `${x} ${y}`).join("L")}`;
   const last = dates.length - 1, close = dates.indexOf(data.base_date);
   // 카드마다 맨 위 이름 줄(`title`) 왼쪽에 "나스닥 100"처럼 지수 이름(`INDEX_TITLE`)을 쓰고, 오른쪽 끝에 맥락 글씨(`ctx`)를 둔다. 이름 줄이 같은 높이를 차지해 카드를 넘겨도 값과 그림이 같은 높이에 있다.
-  const card = (ctx) => {
+  // 예측과 일정 카드·권장 배율 카드(`named`)는 지수 이름 없이 맥락 글씨를 이름 줄 제목으로 쓴다.
+  const card = (ctx, named = false) => {
     const c = gaugeCard(ctx, W, H);
     c.title = c.box.querySelector(".top");
     c.title.classList.add("title");
     c.ctx = c.title.querySelector(".ctx");
+    if (named) { c.ctx.classList.add("name"); return c; }
     c.title.prepend(Object.assign(document.createElement("span"), { className: "name", textContent: INDEX_TITLE[key.split("-")[1]] || INDEX_NAME[key.split("-")[1]] }));
     return c;
   };
@@ -103,8 +105,8 @@ export function summaryCards(data, view) {
   // 종가는 기준 가격 날짜까지 그리고, 실시간 값의 사슬(`sessions`)을 지점 순번의 거래일 자리에 잇는다. 선 그림이면 정규장 값은 앞 점에서 실선으로 잇고,
   // 그 뒤의 프리장·애프터장·선물 시간대 값은 앞 점을 찍고 점선으로 잇는다. 봉 그림이면 정규장 값은 앞 세션 종가 대비 비율로 받은 시가·고가·저가·종가(`ohlc`)의 등락 색 잠정 봉으로,
   // 그 뒤의 값은 흐린 회색 잠정 봉으로 덧붙인다(`candleLate`).
-  // 세션 단추는 가장 늦은 값이 정규장 값이면 정규장 단추 하나이고, 프리장·애프터장 값이면 정규장 단추와 그 세션 단추 한 쌍이다.
-  // 정규장 단추를 고르면 사슬의 정규장 값까지만 그리고 '현재' 표시를 마지막 정규장 값(없으면 기준 가격 날짜 종가)에 찍는다. 세션 단추를 고르면 가장 늦은 값까지 그려 거기에 찍는다.
+  // 세션 단추는 하나이고, 가장 늦은 값이 프리장·애프터장·선물 시간대 값이면 처음에 그 세션 그림을 쓰며 누를 때마다 정규장(해)과 그 세션을 오간다. 가장 늦은 값이 정규장 값이면 누르지 못한다.
+  // 정규장을 고르면 사슬의 정규장 값까지만 그리고 '현재' 표시를 마지막 정규장 값(없으면 기준 가격 날짜 종가)에 찍는다. 세션 단추를 고르면 가장 늦은 값까지 그려 거기에 찍는다.
   // 가장 늦은 리포트는 가장 늦은 값을, 지난 리포트는 정규장을 고른 채로 연다. 머리 글씨의 위 줄에는 '현재' 표시 값의 세션과 시각을, 가운데 줄에는 그 값과 앞 세션 종가 대비 등락률을 적고,
   // 정규장 값은 등락률 색(`tone`)으로, 프리장·애프터장 값은 회색으로 쓴다.
   // 그림을 누르면 누른 자리의 거래일로 '현재' 표시를 옮기고 머리 글씨를 그날 정규장 종가와 전날 대비 등락률로 바꾼다(`picked`). 기준 가격 날짜 종가나 그 뒤 실시간 값 자리를 누르면
@@ -401,7 +403,7 @@ export function summaryCards(data, view) {
   // 기준 가격 날짜 종가에서 실시간 값의 사슬(`sessions`)을 지점 순번의 거래일 자리에 주가 카드처럼 잇는다. 정규장 값은 실선으로, 그 뒤의 프리장·애프터장·선물 시간대 값은
   // 앞 점을 찍고 점선으로 잇고, 사슬의 마지막 값(없으면 기준 가격 날짜 종가)에 '현재' 표시를 찍는다. 1분 값이 바뀌면 다시 그린다. 세션 단추는 두지 않는다.
   const tree = (() => {
-    const c = card("25거래일 뒤 범위"), s = c.svg;
+    const c = card("25거래일 뒤 범위", true), s = c.svg;
     const L = 4, R = W - 4, T = 38;
     const box = c.foot.appendChild(Object.assign(document.createElement("div"), { className: "evbox" }));
     const chevron = (d, label) => Object.assign(document.createElement("button"), { type: "button", ariaLabel: label,
@@ -507,7 +509,7 @@ export function summaryCards(data, view) {
 
   // 권장 배율: 경로마다의 평균 배율 분포를 오늘 판단(판단 색)과 이슈가 없을 때의 기준(회색)으로 그리고, 평균 배율에 세로선을 긋는다.
   const chart = (() => {
-    const c = card("지수 추종 = 1.0"), s = c.svg;
+    const c = card("지수 추종 = 1.0", true), s = c.svg;
     const L = 4, R = W - 4, T = 22;
     return {
       box: c.box,

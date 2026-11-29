@@ -40,29 +40,34 @@ export const stale = (time, kind = "") => !document.documentElement.classList.co
   && !(Date.now() - Date.parse(time) <= STALE + (kind === "futures" ? FUTURES_LAG : 0));
 export const closedText = () => sessionAt("휴장", new Date().toISOString());
 export const closedTag = () => sessionTag("closed", closedText());
-// 정규장 값과 정규장 다음 세션(애프터장이나 프리장)의 값을 고르는 단추 한 쌍(`box`)이다. 지도와 종목 상세의 주가 카드, 주가 카드가 같이 쓴다.
-// 단추는 글씨 대신 세션 그림을 그리고, 세션 이름을 단추의 이름(`aria-label`)과 풍선 글씨(`title`)로, 세션 종류를 `data-kind`로 단다.
-// `pick(late)`는 사용자가 다른 단추를 누를 때 부르고, `late`는 정규장 다음 단추를 고르면 참이다. `mark(late)`는 고른 단추를 칠하고,
-// `rename(kind, name)`은 정규장 다음 단추를 `kind` 세션(`pre`, `after`, `futures`, `overnight`, `regular`)의 그림으로 바꾸고 이름을 `name`으로 단다.
-// 리포트 날짜의 정규장 값(`regular`)이면 앞 단추를 숨겨 정규장 단추 하나만 남긴다.
+// 세션 단추 하나(`box`)이다. 지도와 종목 상세의 주가 카드, 주가 카드가 같이 쓴다.
+// 단추는 글씨 대신 지금 보는 세션 그림을 그리고, 세션 이름을 단추의 이름(`aria-label`)과 풍선 글씨(`title`)로, 세션 종류를 `data-kind`로 단다.
+// 처음에는 가장 늦은 세션(`kind`: `pre`, `after`, `futures`, `overnight`)을 보여 주고, 누르면 정규장 값으로 바꿔 해 그림을 쓰며, 다시 누르면 가장 늦은 세션으로 돌아온다.
+// 가장 늦은 세션이 정규장(`regular`)이면 누를 곳이 없어 눌러도 반응하지 않는다. `pick(late)`는 단추를 눌러 바꿀 때 부르고, `late`는 가장 늦은 세션을 보면 참이다.
+// `mark(late)`는 보는 세션을 정하고(`null`이면 어느 쪽도 고르지 않아 단추를 켜지 않는다), `rename(kind, name)`은 가장 늦은 세션을 `kind`와 이름 `name`으로 정한다.
 export function sessionSeg(pick) {
   const box = Object.assign(document.createElement("div"), { className: "session" });
-  box.innerHTML = `<button type="button" data-kind="regular" aria-label="정규장" title="정규장">${SESSION_ICON.regular}</button><button type="button"></button>`;
-  const mark = (late) => [...box.children].forEach((button, i) => button.classList.toggle("on", !!i === late));
-  box.addEventListener("click", (event) => {
-    const button = event.target.closest("button");
-    if (!button || button.disabled || button.classList.contains("on")) return;
-    feelPress();
-    mark(button === box.lastElementChild);
-    pick(button === box.lastElementChild);
-  });
-  const rename = (kind, name = SESSION_NAME[kind]) => {
-    const button = box.lastElementChild;
-    box.firstElementChild.hidden = kind === "regular";
-    button.dataset.kind = kind;
-    if (button.title === name) return;
-    Object.assign(button, { innerHTML: SESSION_ICON[kind], title: name });
+  const button = box.appendChild(Object.assign(document.createElement("button"), { type: "button" }));
+  const now = { kind: "regular", name: SESSION_NAME.regular, late: true };
+  const paint = () => {
+    const regular = now.kind === "regular" || now.late === false, shown = regular ? "regular" : now.kind, name = regular ? SESSION_NAME.regular : now.name;
+    button.dataset.kind = shown;
+    button.classList.toggle("on", now.late !== null);
+    button.classList.toggle("still", now.kind === "regular");
+    if (button.title === name && button.dataset.icon === shown) return;
+    Object.assign(button, { innerHTML: SESSION_ICON[shown], title: name });
+    button.dataset.icon = shown;
     button.setAttribute("aria-label", name);
   };
+  button.addEventListener("click", () => {
+    if (button.disabled || now.kind === "regular") return;
+    feelPress();
+    now.late = !now.late;
+    paint();
+    pick(now.late);
+  });
+  const mark = (late) => { now.late = late; paint(); };
+  const rename = (kind, name = SESSION_NAME[kind]) => { now.kind = kind; now.name = name; paint(); };
+  paint();
   return { box, mark, rename };
 }
