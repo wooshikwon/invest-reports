@@ -120,7 +120,7 @@ export function events(date, listing) {
     }
   });
   // 이벤트마다의 갈래 표(`build.py` `mark_events`)는 갈래마다 블록 하나인 묶음(`.branches`)으로 바꿔 그린다. 블록 첫 줄에 갈래 이름과 확률, 확률 변화를 쓰고 그 아래에 전개 예상을 쓰며,
-  // 블록 바탕은 왼쪽부터 확률만큼(`--p`) 칠한다. 오늘과 이후 이벤트는 확률이 가장 높은 갈래 블록에 `top`을 단다.
+  // 오늘과 이후 이벤트는 블록 바탕을 왼쪽부터 확률만큼(`--p`) 칠하고, 확률이 가장 높은 갈래 블록에 `top`을 단다.
   // 지난 이벤트(`judged`)는 실제 갈래 블록에 `hit`을 달아 갈래 이름 뒤에 "실제" 표식을, 전개 예상 아래에 실제 전개를 두고, 나머지 블록에는 `miss`를 단다.
   box.querySelectorAll("table.events").forEach((table) => {
     const judged = table.classList.contains("judged");

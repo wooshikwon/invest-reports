@@ -503,11 +503,11 @@ button.stock .lens { margin: 0 2px 0 1px; vertical-align: -0.5px; }
 h3 .when { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 600; }
 h3[data-level="low"] .when { background: none; color: var(--hint); }
 /* 이벤트의 갈래는 갈래마다 연한 둥근 블록 하나에 담아 세로로 쌓는다. 블록 첫 줄 왼쪽에 갈래 이름을, 오른쪽에 확률과 확률 변화를 쓰고, 그 아래에 전개 예상을 흐린 글씨로 쓴다.
-   블록 바탕은 왼쪽부터 확률만큼 조금 더 밝게 칠한다. 오늘과 이후 이벤트는 확률이 가장 높은 갈래 블록만 지수색으로 칠하고 갈래 이름과 확률을 굵은 흰 글씨로 쓰며,
+   오늘과 이후 이벤트는 블록 바탕을 왼쪽부터 확률만큼 조금 더 밝게 칠하고, 확률이 가장 높은 갈래 블록만 지수색으로 칠하고 갈래 이름과 확률을 굵은 흰 글씨로 쓰며,
    나머지 블록의 확률 변화는 빨강과 파랑에 회색을 섞어 탁하게 쓴다. */
 .branches .branch { position: relative; overflow: hidden; padding: 11px 13px; border-radius: 12px; background: rgba(255, 255, 255, .05); font-size: 13.5px; line-height: 1.55; }
 .branches .branch + .branch { margin-top: 8px; }
-.branches .branch::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: rgba(255, 255, 255, .07); }
+.branches:not(.judged) .branch::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p, 0%); background: rgba(255, 255, 255, .07); }
 .branches .branch.top::before { background: color-mix(in srgb, var(--index) 26%, transparent); }
 .branches .branch > * { position: relative; }
 .branches .line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
