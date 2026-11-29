@@ -12,7 +12,7 @@
 - `telegram.org`: 빈 스크립트. 텔레그램 WebApp은 init 스크립트가 흉내 낸다(사용자 ID는 1이나 2).
 - `invest-account`: initData의 사용자가 1이면 `fixtures.account()`의 지어낸 계좌 요약과 `/decide` 결정, 아니면 403. 그래서 사용자 1이 본인이고 사용자 2는 남이다.
 - `invest-live`: `GET /`은 세 값을 묶은 객체, `GET /{이름}`은 그 값 하나(`fixtures.live()`).
-- `invest-news`: 공개 읽기 다섯 경로를 `fixtures.news_answer()`의 SAMPLE 기사와 `Server.moves`의 급등락 사유로 답한다. `Server.news_down`이 참이면 답하지 않고 abort한다.
+- `invest-news`: 공개 읽기 여섯 경로를 `fixtures.news_answer()`의 SAMPLE 기사와 `Server.moves`의 급등락 사유로 답한다. `Server.news_down`이 참이면 답하지 않고 abort한다. 받은 요청의 경로와 질의는 `Server.news_asked`에 차례로 적는다.
 소유자 해시 상수 `ASSET_OWNER`를 가진 앱 코드(v0.8)는 서빙할 때 그 상수를 sha256("1")로 바꾼다.
 시각은 `fixtures.NOW`로 고정하고(`clock.set_fixed_time`), 화면은 390×1000, 배율 1, `reduced_motion`으로 연다.
 화면을 여는 절차는 화면 이름마다 함수 하나이고 `SCREENS`에 이름 순서대로 모인다. 차이를 받아들이는 선택자는 `compare.ALLOW`에 둔다.
@@ -82,6 +82,7 @@ class Server:
         self.escaped, self.errors, self.unpatched = [], [], 0
         self.news_down = False
         self.moves = fixtures.moves()
+        self.news_asked = []
 
     def file(self, path: str, overlay: dict) -> bytes | None:
         if path in overlay:
@@ -126,9 +127,10 @@ class Server:
                     return route.fulfill(status=200, body=json.dumps(fixtures.decide(account, request.post_data)), headers=JSON_HEAD)
                 return route.fulfill(status=200, body=json.dumps(account), headers=JSON_HEAD)
             if url.startswith(NEWS_URL):
+                parsed = urlparse(url)
+                self.news_asked.append(f"{unquote(parsed.path)}?{unquote(parsed.query)}")
                 if self.news_down:
                     return route.abort()
-                parsed = urlparse(url)
                 status, body, kind = fixtures.news_answer(self.data, unquote(parsed.path).strip("/"), parse_qs(parsed.query), self.moves)
                 return route.fulfill(status=status, body=body, headers={"Access-Control-Allow-Origin": "*", "Content-Type": kind})
             self.escaped.append(urlparse(url).netloc)

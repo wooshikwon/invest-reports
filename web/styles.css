@@ -293,19 +293,26 @@ h3 code.tone-both { background: #6f7984; }
    앞 장 꺾쇠, 장 번호, 다음 장 꺾쇠를 둔다. 보고 있는 장 번호는 흰 굵은 글씨에 옅은 바탕을, 나머지 번호와 꺾쇠는 흐린 글씨를 쓰고,
    넘길 장이 없는 꺾쇠는 더 흐리게 둔다. */
 #report > div.headlines { margin-top: 4px; }
-/* 종목 상세의 급등락 분석 블록은 첫 상자의 주가 카드 아래, 기업 설명 위에 둔다. 사유 값 지수의 지수색 1px 외곽선을 두른 상자에, 첫 줄은 굵은 "급등락 분석"과 흐린 회차 시각,
-   오른쪽 끝의 물음표 단추를, 둘째 줄은 등락과 지수 대비 초과 등락을 오르면 빨강·내리면 파랑으로 쓰고, 그 아래에 사유 줄을 이슈 문단 색으로 쓴다.
+/* 종목 상세 기업 설명 절은 주요 뉴스 절 아래에 두고, 기업 설명 문단을 이슈 문단 색으로 쓴다. */
+#report > div.about { margin-top: 4px; }
+#report > div.about p { margin: 0; color: var(--hint); }
+/* 종목 상세의 급등락 분석 블록은 첫 상자의 주가 카드 아래에 둔다. 사유 값 지수의 지수색 1px 외곽선을 두른 상자에, 첫 줄은 절 안 말머리(`mark`)와 같은 지수색 작은 글씨의 "급등락 분석"과 흐린 회차 시각,
+   오른쪽 끝의 물음표 단추를, 둘째 줄은 등락과 지수 대비 초과 등락을 오르면 빨강·내리면 파랑으로 쓰고, 그 아래에 사유 줄을 이슈 문단 색의 점 목록으로 쓴다. 긴 줄이 꺾이면 둘째 줄은 점 뒤 글자에 맞춰 들여 쓴다.
    외곽선은 리포트 날짜 상자처럼 그림자 대신 안쪽 1px 선으로 그려 네 변의 두께가 같다. */
-.move-box { margin: 4px 0 0; padding: 12px calc(16px - var(--inset)) 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--index); }
+/* 블록은 사유 값의 지수색을 `--index`·`--index-to`로 받으므로, 말머리 글자색(`--index-ink`)도 블록 안에서 그 두 색으로 다시 만든다. */
+.move-box { --index-ink: linear-gradient(100deg, var(--index-to) -25%, var(--index) 85%); margin: 4px 0 0; padding: 12px calc(16px - var(--inset)) 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--index); }
 .move-box[hidden] { display: none; }
 .move-box .move-top { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.5; color: var(--accent); }
 .move-box .move-age { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .move-box .move-top .help { margin-left: auto; }
+.move-box .move-top mark { margin: 0; }
 .move-box .move-values { display: flex; gap: 14px; margin-top: 2px; font-size: 13px; color: var(--hint); font-variant-numeric: tabular-nums; }
 .move-box .move-values b.up { color: #ff5c5c; }
 .move-box .move-values b.down { color: #5b9bff; }
-.move-box p { margin: 10px 0 0; font-size: 14px; line-height: 1.6; color: var(--hint); }
-.move-box p + p { margin-top: 4px; }
+.move-box .move-lines { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.6; color: var(--hint); }
+.move-box .move-lines li { position: relative; margin: 0; padding-left: 14px; }
+.move-box .move-lines li + li { margin-top: 4px; }
+.move-box .move-lines li::before { content: "•"; position: absolute; left: 2px; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; }
 .pager .numbers { display: flex; gap: 4px; }
 .pager button { display: flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 6px; border: 0; border-radius: 8px;
@@ -674,7 +681,10 @@ table.judged tbody tr.more button svg { color: var(--dim); }
 .indexmap .board > button :is(b, span) { overflow-wrap: normal; }
 .indexmap .board > button b { font-weight: 700; }
 .indexmap .board > button span { white-space: nowrap; font-size: .86em; font-weight: 600; color: rgba(255, 255, 255, .78); font-variant-numeric: tabular-nums; }
-.indexmap .board > button.on { box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .85); }
+/* 종목 상세에 급등락 분석 블록이 보이는 종목의 칸은 지수색 안쪽 2px 테두리를, 말풍선을 띄운 칸은 흰 안쪽 3px 테두리를 두른다. 두 표시가 겹치면 흰 테두리 안쪽에 지수색 2px를 잇는다. */
+.indexmap .board > button.move { box-shadow: inset 0 0 0 2px var(--index); }
+.indexmap .board > button.on { box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .85); }
+.indexmap .board > button.move.on { box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .85), inset 0 0 0 5px var(--index); }
 .bubble.quote { padding: 12px 14px 6px; width: min(280px, calc(100vw - 48px)); box-sizing: border-box; }
 .bubble.quote b { position: relative; z-index: 1; display: block; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap;
                   overflow: hidden; text-overflow: ellipsis; }

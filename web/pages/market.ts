@@ -1,11 +1,13 @@
 // @ts-nocheck
-import { masthead } from "../shared/chrome";
+import { newsMoves } from "./news";
+import { INDEX, masthead } from "../shared/chrome";
 import { price, signed, tone } from "../shared/format";
 import { key, life, visit } from "../shared/route";
 import { chain } from "../shared/live";
+import { moveShown } from "../shared/moves";
 import { SESSION_NAME, afterEnd, closeAt, closedTag, sessionAt, sessionSeg, sessionTag, stale } from "../shared/session";
 import { feelPress } from "../shared/telegram";
-// 시장 페이지 첫 절인 한 눈에 보기 절에 리포트 지수 상위 20종목의 지도를 둔다. `map`은 `r/market.json`의 `map`에서 리포트 지수의 값이다.
+// 시장 페이지 첫 절인 한 눈에 보기 절에 리포트 지수 상위 20종목의 지도를 둔다. `map`은 `r/market.json`의 `map`에서 리포트 지수(`index`)의 값이다.
 // 지도의 확정 종가는 리포트 날짜 전날까지의 마지막 종가다. 칸 넓이는 그 종가에 주식 수를 곱한 시가총액에 비례하고, 큰 종목부터 가로세로 비가 1에 가까운 칸으로 나눠 담는다(squarified treemap).
 // 가장 늦은 리포트는 그 뒤의 실시간 값을 지수 화면과 같은 날짜 지점의 사슬(`live.ts` `chain`)로 잇는다. 사슬은 날짜 지점마다 앞 세션의 애프터마켓, 주간거래, 프리마켓, 정규장 값을
 // 차례로 읽고, 정규장 값이 있으면 그 값이 마지막 정규장이 된다. 정규장 단추(해)는 마지막 정규장의 체결가와 그 앞 종가 대비 등락률을, 정규장 다음 단추는 사슬의 가장 늦은
@@ -18,8 +20,10 @@ import { feelPress } from "../shared/telegram";
 // 칸을 누르면 누른 자리 위(위에 자리가 없으면 아래)에 말풍선을 띄워 종목 이름, 고른 값과 등락률, 종목 설명 첫 문장을 쓰고, 말풍선의 단추로 그 종목의 상세 화면(`stock`)을 연다.
 // 단추가 있으면 상세 화면 주소에 고른 세션(`session`)을 적어 상세 화면의 주가 카드가 같은 세션으로 열리게 한다.
 // 말풍선을 띄운 종목의 칸은 흰 테두리로 표시한다. 같은 칸을 다시 누르거나 지도 밖을 누르면 말풍선을 닫는다.
+// 가장 늦은 리포트는 종목 뉴스 회차의 급등락 사유(`pages/news.ts` `newsMoves`)를 지수마다 한 번 받아, 종목 상세의 급등락 분석 블록이 보이는 종목의 칸에 지수색(`INDEX[index][0]`) 테두리를 두른다.
+// 판정은 블록과 같은 함수(`shared/moves.ts` `moveShown`)이고, 지금 체결가는 칸에 쓴 값의 체결가, 그 값이 없으면 정규장 값이다. 실시간 값을 받을 때마다 다시 판정하고, Worker가 답하지 않으면 테두리를 두르지 않는다.
 // `watch(hook)`은 실시간 값을 받을 때마다 그 지수의 날짜 지점별 값(`points`)으로 `hook`을 부른다.
-export function indexMap(head, map, date, watch) {
+export function indexMap(head, map, index, date, watch) {
   const box = Object.assign(document.createElement("div"), { className: "carousel indexmap" });
   box.innerHTML = '<div class="top"><span></span></div><div class="board"></div>';
   const top = box.querySelector(".top"), label = top.querySelector("span"), board = box.querySelector(".board");
@@ -67,6 +71,23 @@ export function indexMap(head, map, date, watch) {
   // 칸 색은 보합의 무채색 회색에서 출발해 등락률의 크기만큼 빨강이나 파랑의 채도를 올리고, 2.5%부터는 가장 선명한 색으로 칠한다.
   const shade = (change) => `color-mix(in oklab, ${change > 0 ? "#ec3b47" : "#1f78ee"} ${Math.round(100 * Math.min(1, Math.abs(change) / 2.5))}%, #3a3d44)`;
   let tip = null, width = 0;
+  // 급등락 사유 {회차 시작 시각, 종목마다 사유 값}. 받기 전이거나 받지 못하면 null이다.
+  let moves = null;
+  const outline = () => {
+    if (!moves) return;
+    board.querySelectorAll(":scope > button").forEach((tile) => {
+      const value = moves.tickers[tile.stock.symbol];
+      tile.classList.toggle("move", !!value && moveShown(value, moves.time, quote(tile.stock)[0] ?? run(tile.stock).regular.price));
+    });
+  };
+  if (!past) {
+    box.style.setProperty("--index", INDEX[index][0]);
+    newsMoves(index).then((found) => {
+      if (life.signal.aborted || !found?.time) return;
+      moves = found;
+      outline();
+    }, () => {});
+  }
   const untip = () => { tip?.tile.classList.remove("on"); tip?.remove(); tip = null; };
   // 위 줄 기준 시각 글씨. 고른 값이 멈춰 있으면(`stale`) "휴장"과 지금 시각을 쓴다.
   const stamp = () => {
@@ -137,6 +158,7 @@ export function indexMap(head, map, date, watch) {
       open = open.filter((t) => !(t.placed = fits(t)) && ++t.at < t.tries.length);
     }
     tiles.forEach(({ name, placed }) => (name.hidden = !placed));
+    outline();
   };
   board.addEventListener("click", (event) => {
     const tile = event.target.closest(".board > button");
@@ -182,11 +204,11 @@ export function indexMap(head, map, date, watch) {
   });
   resize.observe(board);
   life.signal.addEventListener("abort", () => resize.disconnect());
-  // 실시간 값이 바뀔 때만 다시 그리고, 그대로면 위 줄의 휴장 시각만 고친다. 지도를 아직 그리지 않았으면 처음 그릴 때 새 값을 쓴다.
+  // 실시간 값이 바뀔 때만 다시 그리고, 그대로면 위 줄의 휴장 시각과 칸 테두리만 고친다. 지도를 아직 그리지 않았으면 처음 그릴 때 새 값을 쓴다.
   watch((found) => {
     const text = JSON.stringify(found ?? null);
     if (text === seen) {
-      if (width) stamp();
+      if (width) { stamp(); outline(); }
       return;
     }
     seen = text;

@@ -7,6 +7,7 @@ import { ago, price, signed, tone } from "../shared/format";
 import { GAUGES, dailyTaps, gauge } from "../shared/gauge";
 import { MOVES_HELP, question } from "../shared/help";
 import { chain, subscribe } from "../shared/live";
+import { moveShown } from "../shared/moves";
 import { slider } from "../shared/motion";
 import { life, query, report } from "../shared/route";
 import { SESSION_NAME, afterEnd, closeAt, closedText, sessionAt, sessionSeg, stale } from "../shared/session";
@@ -16,7 +17,7 @@ import { gallery, viewer } from "../shared/viewer";
 // 종목 상세(`stock`)를 이슈 화면과 같은 틀에 그린다. `data`는 `build.py` `stock_pages`가 적는 `r/stocks/{티커}.json`이다.
 // 대표 이미지(`images`)가 있으면 절 제목 위에 이슈 그림과 같은 모양으로 싣고, 두 장 이상이면 넘기기 묶음에 담는다.
 // 절 제목은 "나스닥 시총 3위"처럼 지도 지수의 이름과 그 지수 안 시가총액 순위다. 위쪽 한 줄 띠와 창 제목에는 종목 이름을 쓴다.
-// 첫 상자에는 주가 카드와 기업 설명을 둔다. 주가 카드는 이름 자리에 종목 이름과 티커를 쓰고, 마지막 종가와 앞 세션 종가 대비 등락률을 쓰며,
+// 첫 상자에는 주가 카드와 급등락 분석 블록을 둔다. 주가 카드는 이름 자리에 종목 이름과 티커를 쓰고, 마지막 종가와 앞 세션 종가 대비 등락률을 쓰며,
 // 그림 아래 −·+ 단추로 1년, 6개월, 3개월 가운데 기간을 골라 일별 종가 선을 다시 그린다. 종가가 기간보다 짧으면 있는 종가를 모두 그리고, 같은 그림이 되는 기간은 하나만 둔다.
 // 단추 사이의 점 묶음은 누른 채 끌어 기간을 바로 고른다(`zoomDrag`). 봉 비율(`candles`)이 있으면 그 줄 오른쪽 끝에 선·봉 단추(`kindButton`)를 두고, 봉 그림이면 종가 선 대신 1년은 주봉, 6개월·3개월은 일봉을 그린다.
 // 처음에는 가장 짧은 기간을 그린다.
@@ -30,20 +31,18 @@ import { gallery, viewer } from "../shared/viewer";
 // 정규장 다음 단추를 고르면 값과 등락률을 그 체결가와 마지막 종가 대비 등락률로 바꿔 회색으로 쓰고, 그림에 그 체결가를 점선으로 잇는다.
 // 처음 고르는 세션은 주소의 `session`이고, 주소에 없으면 가장 늦은 세션이다.
 // 사슬의 가장 늦은 값이 아직 끝나지 않은 정규장 값이면 단추를 정규장 단추 하나로 줄이고, 그 체결가와 등락률을 등락률 색으로 쓰며 그림에 점선으로 잇는다.
-// 첫 상자의 주가 카드와 기업 설명 사이에는 급등락 분석 블록(`moveBlock`)을 둔다.
+// 첫 상자의 주가 카드 아래에는 급등락 분석 블록(`moveBlock`)을 둔다.
 // 첫 상자 아래에는 주요 뉴스 절을 두고 그 종목을 단 종목 뉴스 기사를 다섯 편씩 넘기는 장으로 쓴다(`pages/news.ts` `headlines`).
-// 공시 상세 절은 주요 뉴스 절 아래에 두고, 탭 띠와 넘기기 묶음에 실적, 매출 구성, 최근 공시 카드를 담는다. 카드 이름 뒤 물음표 단추는 카드의 `help` 문단을 보여 주고, 그림 아래에 해설(`text`)을 둔다.
+// 기업 설명 절은 주요 뉴스 절 아래에 두고 `about` 문단을 쓴다. `about`이 없으면 기업 설명 절을 두지 않는다.
+// 공시 상세 절은 기업 설명 절 아래(없으면 주요 뉴스 절 아래)에 두고, 탭 띠와 넘기기 묶음에 실적, 매출 구성, 최근 공시 카드를 담는다. 카드 이름 뒤 물음표 단추는 카드의 `help` 문단을 보여 주고, 그림 아래에 해설(`text`)을 둔다.
 // 재무 값이 없는 카드는 그림과 해설 대신 안내 문장(`empty`)을 쓴다. 카드가 없으면 공시 상세 절을 두지 않는다.
 // 종목 상세는 `mount`로 그리고 `unmount`로 걷는다. 종목 상세가 거는 손길과 받는 값은 모두 수명(`life`)에 묶여 있어 `unmount`가 따로 걷을 것은 없다.
 export const mount = (root, { data }) => stockDetail(data);
 export const unmount = () => {};
-// 급등락 사유를 보이는 기간.
-const MOVE_HOURS = 24;
 // 종목 뉴스 회차의 급등락 사유(`pages/news.ts` `newsMove`)를 그리는 블록. 사유 값의 지수(`values[티커].index`)의 지수색으로 외곽선을 긋고,
-// 첫 줄에 "급등락 분석"과 회차 시각("5시간 전", `ago`), 물음표 단추를, 둘째 줄에 등락과 지수 대비 초과 등락을 등락 색으로, 그 아래에 사유 줄을 쓴다.
-// 돌려준 블록의 `judge(지금 체결가)`는 블록을 가리거나 보인다. 사유가 없거나, 회차 시작 뒤 `MOVE_HOURS`시간이 지났거나,
-// 기준이 `close`인 사유에서 구간 첫 체결가(`first`) 대비 주가 카드가 보이는 지금 체결가의 등락을 사유 방향(`direction`)으로 잰 값이 사유 등락(`change`) 절댓값의 절반보다 작으면 가린다.
-// 기준이 `peak`인 사유는 장중에 움직였다가 돌아온 일을 설명하므로 되돌림으로 가리지 않는다. Worker가 답하지 않으면 블록을 그리지 않는다.
+// 첫 줄에 절 안 말머리(`mark`) 모양의 "급등락 분석"과 회차 시각("5시간 전", `ago`), 물음표 단추를, 둘째 줄에 등락과 지수 대비 초과 등락을 등락 색으로 쓰고, 그 아래에 사유 줄을 문장마다 앞에 점을 둔 목록으로 쓴다.
+// 돌려준 블록의 `judge(지금 체결가)`는 블록을 가리거나 보인다. 사유가 없거나, 주가 카드가 보이는 지금 체결가로 한 판정(`shared/moves.ts` `moveShown`)이 거짓이면 가린다.
+// Worker가 답하지 않으면 블록을 그리지 않는다.
 function moveBlock(symbol) {
   const { signal } = life;
   const box = Object.assign(document.createElement("div"), { className: "move-box", hidden: true });
@@ -51,9 +50,7 @@ function moveBlock(symbol) {
   const judge = (price = now) => {
     now = price;
     if (!value) return;
-    const shift = now == null ? null : (value.direction === "up" ? 1 : -1) * (now / value.first - 1) * 100;
-    const fresh = Date.now() - Date.parse(reason.time) < MOVE_HOURS * 36e5;
-    box.hidden = !fresh || (value.basis === "close" && shift != null && shift < Math.abs(value.change) / 2);
+    box.hidden = !moveShown(value, reason.time, now);
     age.textContent = ago(reason.time);
   };
   newsMove(symbol).then((found) => {
@@ -64,7 +61,7 @@ function moveBlock(symbol) {
     if (ink) box.style.cssText = `--index: ${ink}; --index-to: ${to}`;
     const top = box.appendChild(Object.assign(document.createElement("div"), { className: "move-top" }));
     age = Object.assign(document.createElement("span"), { className: "move-age" });
-    top.append(Object.assign(document.createElement("b"), { textContent: "급등락 분석" }), age, question("급등락 분석", () => {
+    top.append(Object.assign(document.createElement("mark"), { textContent: "급등락 분석" }), age, question("급등락 분석", () => {
       const list = document.createElement("ul");
       MOVES_HELP.forEach(([name, text]) => {
         const li = list.appendChild(document.createElement("li"));
@@ -79,7 +76,8 @@ function moveBlock(symbol) {
       return item;
     };
     values.append(figure("등락", value.change), figure("지수 대비", value.excess));
-    box.append(...found.lines.map((line) => Object.assign(document.createElement("p"), { textContent: line })));
+    const lines = box.appendChild(Object.assign(document.createElement("ul"), { className: "move-lines" }));
+    lines.append(...found.lines.map((line) => Object.assign(document.createElement("li"), { textContent: line })));
     judge();
   }, () => {});
   return { box, judge };
@@ -260,12 +258,16 @@ function stockDetail(data) {
     subscribe((found) => { points = found.points[data.index]; show(); }, true);
   }
   page.append(moves.box);
-  if (data.about) page.append(Object.assign(document.createElement("h4"), { innerHTML: "<mark>기업 설명</mark>" }),
-                             Object.assign(document.createElement("p"), { textContent: data.about }));
-  const news = headlines(box, data.symbol);
+  let last = headlines(box, data.symbol);
+  if (data.about) {
+    const about = Object.assign(document.createElement("div"), { className: "about" });
+    about.append(Object.assign(document.createElement("p"), { textContent: data.about }));
+    last.after(Object.assign(document.createElement("h2"), { className: "issues inside", textContent: "기업 설명" }), about);
+    last = about;
+  }
   if (!data.cards.length) return;
   const filings = Object.assign(document.createElement("h2"), { className: "issues inside", textContent: "공시 상세" });
-  news.after(filings);
+  last.after(filings);
   const slides = data.cards.map((c) => {
     const [card, name] = gauge(c);
     name.append(question(c.name, () => c.help.map((text) => Object.assign(document.createElement("p"), { textContent: text }))));

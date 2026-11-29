@@ -333,6 +333,32 @@ test("급등락 사유는 등록한 최신 회차의 것만 종목마다 돌려�
   assert.deepEqual(kept, ["2026-11-20-06", "2026-11-20-18"]);
 });
 
+test("지수 단위 급등락 사유는 등록한 최신 회차에서 종목 값의 지수가 그 지수인 종목만 한 번에 돌려준다", async () => {
+  assert.deepEqual(await get("/moves?index=nasdaq"), { round: null, time: null, tickers: {} });
+  const first = reason("2026-11-20-06", {
+    tickers: ["SAMPA", "SAMPB", "SAMPC"],
+    values: { ...reason("x").values, SAMPC: { ...reason("x").values.SAMPB, index: "biotech", change: 7.2, excess: 5.1, first: 33.5, direction: "up", basis: "peak" } },
+  });
+  const other = reason("2026-11-20-06", { id: "2026-11-20-06-SAMPD-m", tickers: ["SAMPD"], values: { SAMPD: reason("x").values.SAMPA } });
+  await moves("2026-11-20-06", [first, other]);
+  assert.deepEqual(await get("/moves?index=nasdaq"), { round: null, time: null, tickers: {} });
+  await enroll("2026-11-20-06");
+  const found = await call("GET", "/moves?index=nasdaq");
+  assert.equal(found.headers.get("Cache-Control"), "public, max-age=60");
+  assert.equal(found.headers.get("Access-Control-Allow-Origin"), "*");
+  const pick = (id, { change, excess, first: start, direction, basis }) => ({ id, change, excess, first: start, direction, basis });
+  assert.deepEqual(await found.json(), {
+    round: "2026-11-20-06", time: "2026-11-20T06:00:00+09:00",
+    tickers: { SAMPA: pick(first.id, first.values.SAMPA), SAMPB: pick(first.id, first.values.SAMPB), SAMPD: pick(other.id, other.values.SAMPD) },
+  });
+  assert.deepEqual(await get("/moves?index=biotech"), { round: "2026-11-20-06", time: "2026-11-20T06:00:00+09:00", tickers: { SAMPC: pick(first.id, first.values.SAMPC) } });
+  assert.equal((await get("/moves?ticker=SAMPC")).values.SAMPC.index, "biotech");
+  await moves("2026-11-20-18", []);
+  await enroll("2026-11-20-18");
+  assert.deepEqual(await get("/moves?index=nasdaq"), { round: "2026-11-20-18", time: "2026-11-20T18:00:00+09:00", tickers: {} });
+  for (const path of ["/moves?index=", "/moves?index=kospi", "/moves?index=nasdaq&ticker=SAMPA"]) assert.equal((await call("GET", path)).status, 400, path);
+});
+
 test("같은 회차의 사유를 다시 올리면 그 회차의 사유를 모두 덮어쓰고, 사유는 기사 목록과 기사에 섞이지 않는다", async () => {
   await post(sample("a1", "2026-11-20-06", { tickers: ["SAMPA"], moves: { SAMPA: 3.5 } }));
   await moves("2026-11-20-06", [reason("2026-11-20-06"), reason("2026-11-20-06", { id: "2026-11-20-06-SAMPC-m", tickers: ["SAMPC"], values: { SAMPC: reason("x").values.SAMPA } })]);

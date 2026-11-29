@@ -5,7 +5,7 @@
 // 기사와 목록 정보, 급등락 사유는 SQLite Durable Object `News`의 객체 하나(`news`)에 둔다. 그림은 `Images`에 두고, 그림을 올린 달(서울 시각)마다 객체 하나(`images-{YYYY-MM}`)를 쓴다.
 // `News`는 그림 이름마다 올린 달을 적어 두고, `GET /images/{이름}`은 그 달의 객체에서 그림을 읽는다.
 //
-// 공개 읽기는 다섯 경로다. 회차 시작 시각은 회차 이름으로 정한다(`{날짜}-06`은 그날 06:00 KST).
+// 공개 읽기는 여섯 경로다. 회차 시작 시각은 회차 이름으로 정한다(`{날짜}-06`은 그날 06:00 KST).
 // - `GET /list?index={nasdaq|biotech}&page={1~}`: 최신 회차의 이름·시작 시각, 등록한 회차의 지수 기사 수(`total`), 그 기사를 `PAGE_SIZE`편씩 나눈
 //   `page`번째 장(없으면 첫 장)의 기사. 기사는 회차 시작 시각이 늦은 회차부터 놓고, 같은 회차 안에서는 첫 종목(기사를 맡은 종목)의 회차 구간 변동률(`move`)이
 //   큰 기사부터, 변동률이 같으면 ID 순으로 놓으며, 변동률이 없는 기사는 그 회차의 맨 뒤에 놓는다
@@ -13,6 +13,8 @@
 // - `GET /articles/{ID}`: 기사 한 편. 소제목 줄(`subheads`)이 없이 올린 기사는 빈 목록을 돌려준다
 // - `GET /images/{이름}`: 그림
 // - `GET /moves?ticker={티커}`: 최신 회차에 그 종목을 단 급등락 사유 `{id, round, time, tickers, lines, sources, values}`(`time`은 회차 시작 시각). 없으면 null이다
+// - `GET /moves?index={nasdaq|biotech}`: 최신 회차의 이름·시작 시각과, 그 회차 사유의 종목 값 가운데 지수가 `index`인 종목마다 `{id, change, excess, first, direction, basis}`(`tickers`).
+//   등록한 회차가 없으면 회차가 null이고 `tickers`가 빈다
 // 쓰기와 관리 요청은 비밀 헤더 `X-News-Secret`이 비밀 값 `NEWS_SECRET`과 같을 때만 받고, 다르면 401이다.
 // - `POST /articles`: 기사 한 편을 올린다. 같은 ID를 다시 올리면 덮어쓴다
 // - `POST /rounds`: 본문 `{"round": 회차}`의 회차를 등록한다
@@ -208,6 +210,21 @@ export class News extends DurableObject {
       JOIN reason_tickers t ON t.reason = r.id AND t.round = r.round
       WHERE t.ticker = ? AND r.round = (SELECT round FROM rounds ORDER BY start DESC LIMIT 1) ORDER BY r.id LIMIT 1`, ticker).toArray();
     return row ?? null;
+  }
+
+  // 등록한 회차 가운데 시작 시각이 가장 늦은 회차와, 그 회차 사유의 종목 값 가운데 지수가 `index`인 종목마다 {사유 ID, 등락, 초과 등락, 구간 첫 체결가, 방향, 기준}.
+  // 한 종목을 단 사유가 둘이면 `move`처럼 ID가 앞선 사유의 값이다. 등록한 회차가 없으면 회차가 null이다.
+  moves(index) {
+    const sql = this.ctx.storage.sql;
+    const [round] = sql.exec("SELECT round FROM rounds ORDER BY start DESC LIMIT 1").toArray();
+    const tickers = {};
+    const rows = round ? sql.exec("SELECT id, body FROM reasons WHERE round = ? ORDER BY id", round.round).toArray() : [];
+    for (const row of rows) {
+      for (const [ticker, { index: name, change, excess, first, direction, basis }] of Object.entries(JSON.parse(row.body).values)) {
+        if (name === index && !(ticker in tickers)) tickers[ticker] = { id: row.id, change, excess, first, direction, basis };
+      }
+    }
+    return { round: round?.round ?? null, tickers };
   }
 
   #rows(where, ...bindings) {
@@ -430,8 +447,13 @@ async function open(request, env, url, path) {
     }, 200, fresh);
   }
   if (path === "moves") {
-    const ticker = query.get("ticker");
-    if (ticker === null || !TICKER.test(ticker)) return status(400, HEADERS);
+    const index = query.get("index"), ticker = query.get("ticker");
+    if (index !== null && ticker === null) {
+      if (!INDICES.has(index)) return status(400, HEADERS);
+      const { round, tickers } = await newsStore(env).moves(index);
+      return reply({ round, time: round && started(round).time, tickers }, 200, fresh);
+    }
+    if (ticker === null || index !== null || !TICKER.test(ticker)) return status(400, HEADERS);
     const row = await newsStore(env).move(ticker);
     if (!row) return reply(null, 200, fresh);
     const body = JSON.parse(row.body);

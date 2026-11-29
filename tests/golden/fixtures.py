@@ -265,10 +265,12 @@ def news() -> list[dict]:
 # 급등락 사유 SAMPLE. 회차 이름과 (종목, 등락, 초과 등락, 구간 첫 체결가, 방향, 기준, 지수)로 `GET /moves` 응답을 만든다. 값은 모두 지어낸 값이다.
 # NVDA는 최신 회차(11/19 18:00)에 오른 종목이고 구간 첫 체결가 140.00 대비 등락이 +6.00%이므로, 지금 체결가가 143.20(+2.29%)이면 절반(+3%) 아래, 146.00(+4.29%)이면 절반 위다.
 # META는 장중에만 크게 내렸다가 돌아온 종목(`peak`)이고, AMGN은 바이오 종목이다. AMD는 사유가 없는 종목이다.
+# MSFT는 지도 시험이 더하는 사유이고, 구간 첫 체결가 485.00 대비 +6.00% 오른 사유라 지도의 애프터장 체결가 495.00(+2.06%)이면 절반 아래다.
 MOVE_LINES = {
     "NVDA": ["엔비디아 주가가 회차 동안 6.00% 올라 나스닥 20종목 중앙값보다 4.10% 더 올랐다.", "차세대 AI 칩 출하를 한 분기 앞당긴다는 보도가 나온 뒤 매수가 몰렸다.",
              "같은 날 메모리와 기판 공급사 주가도 함께 올랐다."],
     "META": ["메타 주가가 장중 한때 나스닥 20종목 중앙값보다 5.40% 더 내렸다.", "보도로 확인된 사유가 없다."],
+    "MSFT": ["마이크로소프트 주가가 회차 동안 6.00% 올라 나스닥 20종목 중앙값보다 4.20% 더 올랐다.", "클라우드 계약 두 건을 새로 맺었다는 보도가 나왔다."],
     "AMGN": ["암젠 주가가 회차 동안 4.20% 올라 바이오 20종목 중앙값보다 3.60% 더 올랐다.", "비만 치료제 3상 결과 발표일을 확정했다는 보도가 나왔다."],
 }
 
@@ -289,7 +291,8 @@ def moves() -> dict:
 
 
 def news_answer(data_root: Path, path: str, params: dict, reasons: dict | None = None) -> tuple[int, bytes, str]:
-    """뉴스 Worker 공개 읽기의 (응답 코드, 본문, 형식). 급등락 사유는 `reasons`(없으면 `moves()`)에서 그 종목의 사유를, 없으면 null을 준다. 지수 목록은 `worker/news.js`처럼 모든 회차의 지수 기사를 늦은 회차부터, 같은 회차 안에서는
+    """뉴스 Worker 공개 읽기의 (응답 코드, 본문, 형식). 급등락 사유는 `reasons`(없으면 `moves()`)에서 그 종목의 사유를, 없으면 null을 준다.
+    지수 단위 사유는 `reasons`의 가장 늦은 회차를 최신 회차로 보고, 그 회차 사유의 종목 값 가운데 지수가 그 지수인 종목의 값을 준다. 지수 목록은 `worker/news.js`처럼 모든 회차의 지수 기사를 늦은 회차부터, 같은 회차 안에서는
     첫 종목의 변동률이 큰 기사부터, 같으면 ID 순으로, 변동률이 없는 기사는 그 회차의 맨 뒤에 놓고 `page`번째 장의 `NEWS_PAGE`편을 준다. 종목 목록은 그 종목을 단 최신 기사 `limit`편을
     회차 시작 시각이 늦은 기사부터, 같으면 ID 순으로 준다."""
     articles = sorted(news(), key=lambda a: (-a["start"].timestamp(), a["id"]))
@@ -304,6 +307,12 @@ def news_answer(data_root: Path, path: str, params: dict, reasons: dict | None =
                       "articles": [entry(a) for a in found[(page - 1) * NEWS_PAGE:page * NEWS_PAGE]]})
     if path == "list" and "ticker" in params:
         return reply({"articles": [entry(a) for a in articles if params["ticker"][0] in a["tickers"]][:int(params["limit"][0])]})
+    if path == "moves" and "index" in params:
+        found = list((moves() if reasons is None else reasons).values())
+        latest = max((reason["round"] for reason in found), default=NEWS_ROUND)
+        tickers = {ticker: {key: value[key] for key in ("change", "excess", "first", "direction", "basis")} | {"id": reason["id"]}
+                   for reason in found if reason["round"] == latest for ticker, value in reason["values"].items() if value["index"] == params["index"][0]}
+        return reply({"round": latest, "time": f"{latest[:10]}T{latest[11:]}:00:00+09:00", "tickers": tickers})
     if path == "moves":
         return reply((moves() if reasons is None else reasons).get(params["ticker"][0]))
     if path.startswith("articles/"):
