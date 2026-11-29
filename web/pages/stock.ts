@@ -1,14 +1,14 @@
 // @ts-nocheck
-import { headlines } from "./news";
+import { headlines, newsMove } from "./news";
 import { backward } from "../shared/back";
-import { INDEX_NAME } from "../shared/chrome";
+import { INDEX, INDEX_NAME } from "../shared/chrome";
 import { marketed } from "../shared/data";
-import { price, signed, tone } from "../shared/format";
+import { ago, price, signed, tone } from "../shared/format";
 import { GAUGES, dailyTaps, gauge } from "../shared/gauge";
-import { question } from "../shared/help";
+import { MOVES_HELP, question } from "../shared/help";
 import { chain, subscribe } from "../shared/live";
 import { slider } from "../shared/motion";
-import { query, report } from "../shared/route";
+import { life, query, report } from "../shared/route";
 import { SESSION_NAME, afterEnd, closeAt, closedText, sessionAt, sessionSeg, stale } from "../shared/session";
 import { DIMS, candleOn, candleUnit, dailyBounds, ease, kindButton, nearest, onTap, zoomDrag } from "../shared/svg";
 import { feelPress } from "../shared/telegram";
@@ -30,12 +30,60 @@ import { gallery, viewer } from "../shared/viewer";
 // 정규장 다음 단추를 고르면 값과 등락률을 그 체결가와 마지막 종가 대비 등락률로 바꿔 회색으로 쓰고, 그림에 그 체결가를 점선으로 잇는다.
 // 처음 고르는 세션은 주소의 `session`이고, 주소에 없으면 가장 늦은 세션이다.
 // 사슬의 가장 늦은 값이 아직 끝나지 않은 정규장 값이면 단추를 정규장 단추 하나로 줄이고, 그 체결가와 등락률을 등락률 색으로 쓰며 그림에 점선으로 잇는다.
+// 첫 상자의 주가 카드와 기업 설명 사이에는 급등락 분석 블록(`moveBlock`)을 둔다.
 // 첫 상자 아래에는 주요 뉴스 절을 두고 그 종목을 단 종목 뉴스 기사를 다섯 편씩 넘기는 장으로 쓴다(`pages/news.ts` `headlines`).
 // 공시 상세 절은 주요 뉴스 절 아래에 두고, 탭 띠와 넘기기 묶음에 실적, 매출 구성, 최근 공시 카드를 담는다. 카드 이름 뒤 물음표 단추는 카드의 `help` 문단을 보여 주고, 그림 아래에 해설(`text`)을 둔다.
 // 재무 값이 없는 카드는 그림과 해설 대신 안내 문장(`empty`)을 쓴다. 카드가 없으면 공시 상세 절을 두지 않는다.
 // 종목 상세는 `mount`로 그리고 `unmount`로 걷는다. 종목 상세가 거는 손길과 받는 값은 모두 수명(`life`)에 묶여 있어 `unmount`가 따로 걷을 것은 없다.
 export const mount = (root, { data }) => stockDetail(data);
 export const unmount = () => {};
+// 급등락 사유를 보이는 기간.
+const MOVE_HOURS = 24;
+// 종목 뉴스 회차의 급등락 사유(`pages/news.ts` `newsMove`)를 그리는 블록. 사유 값의 지수(`values[티커].index`)의 지수색으로 외곽선을 긋고,
+// 첫 줄에 "급등락 분석"과 회차 시각("5시간 전", `ago`), 물음표 단추를, 둘째 줄에 등락과 지수 대비 초과 등락을 등락 색으로, 그 아래에 사유 줄을 쓴다.
+// 돌려준 블록의 `judge(지금 체결가)`는 블록을 가리거나 보인다. 사유가 없거나, 회차 시작 뒤 `MOVE_HOURS`시간이 지났거나,
+// 기준이 `close`인 사유에서 구간 첫 체결가(`first`) 대비 주가 카드가 보이는 지금 체결가의 등락을 사유 방향(`direction`)으로 잰 값이 사유 등락(`change`) 절댓값의 절반보다 작으면 가린다.
+// 기준이 `peak`인 사유는 장중에 움직였다가 돌아온 일을 설명하므로 되돌림으로 가리지 않는다. Worker가 답하지 않으면 블록을 그리지 않는다.
+function moveBlock(symbol) {
+  const { signal } = life;
+  const box = Object.assign(document.createElement("div"), { className: "move-box", hidden: true });
+  let reason = null, value = null, now = null, age = null;
+  const judge = (price = now) => {
+    now = price;
+    if (!value) return;
+    const shift = now == null ? null : (value.direction === "up" ? 1 : -1) * (now / value.first - 1) * 100;
+    const fresh = Date.now() - Date.parse(reason.time) < MOVE_HOURS * 36e5;
+    box.hidden = !fresh || (value.basis === "close" && shift != null && shift < Math.abs(value.change) / 2);
+    age.textContent = ago(reason.time);
+  };
+  newsMove(symbol).then((found) => {
+    value = found?.values?.[symbol] ?? null;
+    if (!value || signal.aborted) return;
+    reason = found;
+    const [ink, to] = INDEX[value.index] || [];
+    if (ink) box.style.cssText = `--index: ${ink}; --index-to: ${to}`;
+    const top = box.appendChild(Object.assign(document.createElement("div"), { className: "move-top" }));
+    age = Object.assign(document.createElement("span"), { className: "move-age" });
+    top.append(Object.assign(document.createElement("b"), { textContent: "급등락 분석" }), age, question("급등락 분석", () => {
+      const list = document.createElement("ul");
+      MOVES_HELP.forEach(([name, text]) => {
+        const li = list.appendChild(document.createElement("li"));
+        li.append(Object.assign(document.createElement("b"), { textContent: name }), text);
+      });
+      return [list];
+    }));
+    const values = box.appendChild(Object.assign(document.createElement("div"), { className: "move-values" }));
+    const figure = (name, v) => {
+      const item = Object.assign(document.createElement("span"), { textContent: `${name} ` });
+      item.append(Object.assign(document.createElement("b"), { className: tone(v), textContent: `${signed(v)}%` }));
+      return item;
+    };
+    values.append(figure("등락", value.change), figure("지수 대비", value.excess));
+    box.append(...found.lines.map((line) => Object.assign(document.createElement("p"), { textContent: line })));
+    judge();
+  }, () => {});
+  return { box, judge };
+}
 function stockDetail(data) {
   document.title = data.name;
   document.getElementById("issue-bar").textContent = data.name;
@@ -58,6 +106,8 @@ function stockDetail(data) {
     gallery(figure);
   }
   backward(["stock", "session"], "시장");
+  const moves = moveBlock(data.symbol);
+  moves.judge(data.closes.at(-1)?.[1] ?? null);
   // 주가 카드는 종가 목록(`closes`)으로 만들고, 카드의 `live(shown)`에 정규장 다음 값을 건넨다. 실시간 사슬이 정규장을 마친 날을 더 담으면 그 종가를 붙인 목록으로 카드를 다시 만든다.
   const priceCard = (closes, ratios) => {
     const last = closes.length - 1;
@@ -199,6 +249,7 @@ function stockDetail(data) {
         made = fresh;
       }
       made.live(next);
+      moves.judge(next?.price ?? closes[closes.length - 1][1]);
     };
     show();
     marketed.then(({ map }) => {
@@ -208,6 +259,7 @@ function stockDetail(data) {
     });
     subscribe((found) => { points = found.points[data.index]; show(); }, true);
   }
+  page.append(moves.box);
   if (data.about) page.append(Object.assign(document.createElement("h4"), { innerHTML: "<mark>기업 설명</mark>" }),
                              Object.assign(document.createElement("p"), { textContent: data.about }));
   const news = headlines(box, data.symbol);

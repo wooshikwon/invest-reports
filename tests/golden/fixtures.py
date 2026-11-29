@@ -1,6 +1,6 @@
 """골든 캡처가 미니 앱에 돌려주는 지어낸 값.
 
-계좌 요약(`invest-account`)과 실시간 값(`invest-live`의 `premarket`·`afterhours`·`progress`·`index`), 종목 뉴스 기사(`invest-news`)를 모두 여기서 만든다.
+계좌 요약(`invest-account`)과 실시간 값(`invest-live`의 `premarket`·`afterhours`·`progress`·`index`), 종목 뉴스 기사와 급등락 사유(`invest-news`)를 모두 여기서 만든다.
 `split`은 v0.8 리포트 자료를 build.py가 지금 쓰는 모양(이슈 과거 맥락과 요약 카드 값을 `history.json`·`cards.json`으로 뺀 모양)으로 바꾼다.
 계좌 값과 신호등 값은 손으로 지어낸 상수와 고정 시드의 난수로 만들고, 실시간 체결가는 `r/market.json` 지도의 공개 종가에 종목마다 고정한 비율을 곱해 만든다.
 실제 계좌, 토스, Worker, 소유자 ID는 읽지 않는다. 모든 시각은 `NOW` 하나에서 나온다.
@@ -262,8 +262,34 @@ def news() -> list[dict]:
     return out
 
 
-def news_answer(data_root: Path, path: str, params: dict) -> tuple[int, bytes, str]:
-    """뉴스 Worker 공개 읽기의 (응답 코드, 본문, 형식). 지수 목록은 `worker/news.js`처럼 모든 회차의 지수 기사를 늦은 회차부터, 같은 회차 안에서는
+# 급등락 사유 SAMPLE. 회차 이름과 (종목, 등락, 초과 등락, 구간 첫 체결가, 방향, 기준, 지수)로 `GET /moves` 응답을 만든다. 값은 모두 지어낸 값이다.
+# NVDA는 최신 회차(11/19 18:00)에 오른 종목이고 구간 첫 체결가 140.00 대비 등락이 +6.00%이므로, 지금 체결가가 143.20(+2.29%)이면 절반(+3%) 아래, 146.00(+4.29%)이면 절반 위다.
+# META는 장중에만 크게 내렸다가 돌아온 종목(`peak`)이고, AMGN은 바이오 종목이다. AMD는 사유가 없는 종목이다.
+MOVE_LINES = {
+    "NVDA": ["엔비디아 주가가 회차 동안 6.00% 올라 나스닥 20종목 중앙값보다 4.10% 더 올랐다.", "차세대 AI 칩 출하를 한 분기 앞당긴다는 보도가 나온 뒤 매수가 몰렸다.",
+             "같은 날 메모리와 기판 공급사 주가도 함께 올랐다."],
+    "META": ["메타 주가가 장중 한때 나스닥 20종목 중앙값보다 5.40% 더 내렸다.", "보도로 확인된 사유가 없다."],
+    "AMGN": ["암젠 주가가 회차 동안 4.20% 올라 바이오 20종목 중앙값보다 3.60% 더 올랐다.", "비만 치료제 3상 결과 발표일을 확정했다는 보도가 나왔다."],
+}
+
+
+def move(round_name: str, ticker: str, change: float, excess: float, first: float, direction: str, basis: str, index: str) -> dict:
+    """뉴스 Worker `GET /moves?ticker=`가 돌려주는 사유 한 묶음."""
+    return {"id": f"{round_name}-{ticker}-m", "round": round_name, "time": f"{round_name[:10]}T{round_name[11:]}:00:00+09:00", "tickers": [ticker],
+            "lines": MOVE_LINES[ticker], "sources": [f"https://example.com/move/{ticker}"],
+            "values": {ticker: {"index": index, "change": change, "excess": excess, "high": max(change, 0.0), "low": min(change, 0.0), "first": first,
+                                "direction": direction, "basis": basis}}}
+
+
+def moves() -> dict:
+    """종목마다 최신 회차의 급등락 사유. 사유가 없는 종목은 키가 없다."""
+    return {"NVDA": move(NEWS_ROUND, "NVDA", 6.0, 4.1, 140.0, "up", "close", "nasdaq"),
+            "META": move(NEWS_ROUND, "META", -1.2, -2.3, 600.0, "down", "peak", "nasdaq"),
+            "AMGN": move(NEWS_ROUND, "AMGN", 4.2, 3.6, 420.0, "up", "close", "biotech")}
+
+
+def news_answer(data_root: Path, path: str, params: dict, reasons: dict | None = None) -> tuple[int, bytes, str]:
+    """뉴스 Worker 공개 읽기의 (응답 코드, 본문, 형식). 급등락 사유는 `reasons`(없으면 `moves()`)에서 그 종목의 사유를, 없으면 null을 준다. 지수 목록은 `worker/news.js`처럼 모든 회차의 지수 기사를 늦은 회차부터, 같은 회차 안에서는
     첫 종목의 변동률이 큰 기사부터, 같으면 ID 순으로, 변동률이 없는 기사는 그 회차의 맨 뒤에 놓고 `page`번째 장의 `NEWS_PAGE`편을 준다. 종목 목록은 그 종목을 단 최신 기사 `limit`편을
     회차 시작 시각이 늦은 기사부터, 같으면 ID 순으로 준다."""
     articles = sorted(news(), key=lambda a: (-a["start"].timestamp(), a["id"]))
@@ -278,6 +304,8 @@ def news_answer(data_root: Path, path: str, params: dict) -> tuple[int, bytes, s
                       "articles": [entry(a) for a in found[(page - 1) * NEWS_PAGE:page * NEWS_PAGE]]})
     if path == "list" and "ticker" in params:
         return reply({"articles": [entry(a) for a in articles if params["ticker"][0] in a["tickers"]][:int(params["limit"][0])]})
+    if path == "moves":
+        return reply((moves() if reasons is None else reasons).get(params["ticker"][0]))
     if path.startswith("articles/"):
         found = next((a for a in articles if a["id"] == path[len("articles/"):]), None)
         return reply({k: v for k, v in found.items() if k not in ("start", "moves")}) if found else (404, b"", "application/json")

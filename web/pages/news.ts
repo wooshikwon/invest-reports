@@ -10,10 +10,11 @@ import { marketed } from "../shared/data";
 import { linkStocks, stockNames } from "../shared/stocklink";
 import { ago, updated, weekday } from "../shared/format";
 import { keep as store, kept } from "../shared/keep";
-// 종목 뉴스를 그린다. 기사는 종목 뉴스 배치가 뉴스 Worker(`NEWS_URL`, `worker/news.js`)에 올린 것이고, 앱은 공개 읽기 세 경로만 쓴다.
+// 종목 뉴스를 그린다. 기사는 종목 뉴스 배치가 뉴스 Worker(`NEWS_URL`, `worker/news.js`)에 올린 것이고, 앱은 공개 읽기 네 경로만 쓴다.
 // `GET /list?index={지수}`와 `GET /list?ticker={티커}&limit={편수}`는 기사마다 ID, 회차 시작 시각(`time`), 종목, 제목, 머리 줄(요약), 첫 그림 주소(`image`), 첫 종목의 회차 구간 변동률(`move`)을 주고,
 // `GET /articles/{ID}`는 기사 한 편의 소제목 세 줄(`subheads`), 본문 HTML(`html`), 그림 주소와 사진 설명(`images`)을 더 준다. 목록의 머리 줄은 기사의 요약이고, 요약 없이 올린 기사는 첫 소제목이다. 본문 HTML은 build.py `issue_articles`가 만든 이슈 본문과 같은 조각이라
 // 본문 소제목(`h5`), 이슈 그래프 카드(`figure.issue-chart`), 단어표 용어 단추(`button.term`)가 들어 있다.
+// `GET /moves?ticker={티커}`는 최신 회차에 그 종목을 단 급등락 사유이고, 종목 상세의 급등락 분석 블록(`pages/stock.ts`)만 쓴다.
 // 리포트 화면의 상세 이슈 해설 절은 "주요 이슈 해설"과 "종목별 뉴스" 두 탭을 두고(`newsTab`), 종목 상세는 공시 상세 위에 주요 뉴스 절을 둔다(`headlines`).
 // 기사를 누르면 주소의 `news`에 기사 ID를 적어 뉴스 상세를 연다. 종목 상세에서 열면 `ticker`에 그 티커도 적는다.
 // 뉴스 상세 본문은 종목마다 처음 나오는 이름을 종목 상세로 가는 단추로 감싼다(`shared/stocklink.ts`). 이름은 `r/market.json` 지도 종목의 부르는 이름과 별칭이다.
@@ -33,6 +34,8 @@ export const newsList = (query) => ask(`/list?${query}`).then((value) => value.a
 // 기사는 늦은 회차부터, 같은 회차 안에서는 첫 종목의 회차 구간 변동률(`move`)이 큰 기사부터 온다.
 export const newsPage = (index, page = 1) => ask(`/list?index=${index}&page=${page}`);
 export const newsArticle = (id) => ask(`/articles/${encodeURIComponent(id)}`);
+// 급등락 사유 {ID, 회차, 회차 시작 시각(`time`), 종목, 줄(`lines`), 근거 주소, 종목 값(`values`)}이고, 최신 회차에 그 종목의 사유가 없으면 null이다.
+export const newsMove = (symbol) => ask(`/moves?ticker=${encodeURIComponent(symbol)}`);
 const empty = (text) => Object.assign(document.createElement("p"), { className: "empty", textContent: text });
 
 // 목록의 날짜 줄. "11월 19일 (목)"처럼 회차 날짜를 쓴다. `day`는 서울 시각의 "YYYY-MM-DD"다.

@@ -1,20 +1,22 @@
 // invest-news — invest-reports 미니 앱에 종목 뉴스 기사와 그림을 건네는 Cloudflare Worker.
 //
-// 종목 뉴스 배치는 회차를 마치면 `PUT /images/{이름}`으로 그림을, `POST /articles`로 기사를 올리고, 마지막에 `POST /rounds`로 회차를 등록한다.
-// 기사가 0편인 회차도 등록하므로, 등록한 회차 가운데 시작 시각이 가장 늦은 회차가 최신 회차다. 등록하기 전의 회차는 지수 목록에 보이지 않는다.
-// 기사와 목록 정보는 SQLite Durable Object `News`의 객체 하나(`news`)에 둔다. 그림은 `Images`에 두고, 그림을 올린 달(서울 시각)마다 객체 하나(`images-{YYYY-MM}`)를 쓴다.
+// 종목 뉴스 배치는 회차를 마치면 `PUT /images/{이름}`으로 그림을, `POST /articles`로 기사를, `POST /moves`로 급등락 사유를 올리고, 마지막에 `POST /rounds`로 회차를 등록한다.
+// 기사가 0편인 회차도 등록하므로, 등록한 회차 가운데 시작 시각이 가장 늦은 회차가 최신 회차다. 등록하기 전의 회차는 지수 목록에 보이지 않고, 그 회차의 사유도 돌려주지 않는다.
+// 기사와 목록 정보, 급등락 사유는 SQLite Durable Object `News`의 객체 하나(`news`)에 둔다. 그림은 `Images`에 두고, 그림을 올린 달(서울 시각)마다 객체 하나(`images-{YYYY-MM}`)를 쓴다.
 // `News`는 그림 이름마다 올린 달을 적어 두고, `GET /images/{이름}`은 그 달의 객체에서 그림을 읽는다.
 //
-// 공개 읽기는 네 경로다. 회차 시작 시각은 회차 이름으로 정한다(`{날짜}-06`은 그날 06:00 KST).
+// 공개 읽기는 다섯 경로다. 회차 시작 시각은 회차 이름으로 정한다(`{날짜}-06`은 그날 06:00 KST).
 // - `GET /list?index={nasdaq|biotech}&page={1~}`: 최신 회차의 이름·시작 시각, 등록한 회차의 지수 기사 수(`total`), 그 기사를 `PAGE_SIZE`편씩 나눈
 //   `page`번째 장(없으면 첫 장)의 기사. 기사는 회차 시작 시각이 늦은 회차부터 놓고, 같은 회차 안에서는 첫 종목(기사를 맡은 종목)의 회차 구간 변동률(`move`)이
 //   큰 기사부터, 변동률이 같으면 ID 순으로 놓으며, 변동률이 없는 기사는 그 회차의 맨 뒤에 놓는다
 // - `GET /list?ticker={티커}&limit={1~50}`: 그 종목을 단 최신 기사. 회차 시작 시각이 늦은 기사부터 놓는다
 // - `GET /articles/{ID}`: 기사 한 편. 소제목 줄(`subheads`)이 없이 올린 기사는 빈 목록을 돌려준다
 // - `GET /images/{이름}`: 그림
+// - `GET /moves?ticker={티커}`: 최신 회차에 그 종목을 단 급등락 사유 `{id, round, time, tickers, lines, sources, values}`(`time`은 회차 시작 시각). 없으면 null이다
 // 쓰기와 관리 요청은 비밀 헤더 `X-News-Secret`이 비밀 값 `NEWS_SECRET`과 같을 때만 받고, 다르면 401이다.
 // - `POST /articles`: 기사 한 편을 올린다. 같은 ID를 다시 올리면 덮어쓴다
 // - `POST /rounds`: 본문 `{"round": 회차}`의 회차를 등록한다
+// - `POST /moves`: 본문 `{"round": 회차, "reasons": [사유]}`로 그 회차의 급등락 사유를 모두 덮어쓴다. `reasons`는 빈 목록이어도 받는다
 // - `PUT /images/{이름}`: 그림을 그달 객체에 올린다
 // - `GET /admin/articles?round={회차}`: 회차의 기사 목록
 // - `DELETE /articles/{ID}`: 기사 한 편을 지운다
@@ -29,8 +31,12 @@ const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const TYPE = /^image\/[a-z0-9.+-]+$/;
 const INDICES = new Set(["nasdaq", "biotech"]);
+const DIRECTIONS = new Set(["up", "down"]);
+const BASES = new Set(["close", "peak"]);
 // 기사 제목 아래 소제목 줄 수의 상한.
 const SUBHEADS = 3;
+// 급등락 사유 한 묶음의 줄 수 상한.
+const LINES = 5;
 // 지수 목록 한 장의 기사 수.
 const PAGE_SIZE = 10;
 // SQLite Durable Object는 값 하나와 행 하나를 2MB까지 받는다. 기사 요청 본문과 그림 본문을 이 크기로 막는다.
@@ -78,9 +84,50 @@ function article(value) {
   };
 }
 
+// `POST /moves` 본문을 저장할 회차의 사유로 고른다. 항목이 하나라도 형식에 맞지 않으면 null이다.
+// 사유마다 `values`는 묶음의 종목마다 {지수, 등락, 초과 등락, 구간 최고·최저(구간 첫 체결가 대비 %), 구간 첫 체결가, 방향, 기준}이고, 묶음의 모든 종목을 담는다.
+function moveRound(value) {
+  if (!value || typeof value !== "object") return null;
+  const { round, reasons } = value;
+  const when = started(round);
+  const number = Number.isFinite;
+  const valid = when && Array.isArray(reasons)
+    && new Set(reasons.map((reason) => reason?.id)).size === reasons.length
+    && reasons.every((reason) => {
+      if (!reason || typeof reason !== "object") return false;
+      const { id, tickers, lines, sources, values } = reason;
+      return text(id) && ID.test(id)
+        && Array.isArray(tickers) && tickers.length && new Set(tickers).size === tickers.length && tickers.every((ticker) => text(ticker) && TICKER.test(ticker))
+        && Array.isArray(lines) && lines.length >= 1 && lines.length <= LINES && lines.every((line) => text(line) && line.trim())
+        && Array.isArray(sources) && sources.every((source) => text(source) && /^https?:\/\//.test(source))
+        && values && typeof values === "object" && !Array.isArray(values)
+        && Object.keys(values).length === tickers.length
+        && tickers.every((ticker) => {
+          const v = values[ticker];
+          return v && typeof v === "object" && INDICES.has(v.index) && DIRECTIONS.has(v.direction) && BASES.has(v.basis)
+            && [v.change, v.excess, v.high, v.low].every(number) && number(v.first) && v.first > 0;
+        });
+    });
+  if (!valid) return null;
+  return {
+    round, start: when.start,
+    reasons: reasons.map(({ id, tickers, lines, sources, values }) => ({
+      id, tickers,
+      body: {
+        lines, sources,
+        values: Object.fromEntries(tickers.map((ticker) => {
+          const { index, change, excess, high, low, first, direction, basis } = values[ticker];
+          return [ticker, { index, change, excess, high, low, first, direction, basis }];
+        })),
+      },
+    })),
+  };
+}
+
 // 기사와 목록 정보. 목록과 관리 요청에 쓰는 제목·머리 줄·종목·지수는 열로, 소제목 줄·본문 HTML·이슈 그래프 카드·단어표 용어·근거 기사·앞 기사는 `body` JSON으로 둔다.
 // 지수와 종목으로 기사를 찾는 표, 기사에 단 그림의 순서와 사진 설명을 적는 표, 그림 이름마다 올린 달을 적는 표, 등록한 회차의 표를 따로 둔다.
 // 회차 표가 비어 있으면 기사가 있는 회차를 모두 등록해 둔다.
+// 급등락 사유는 기사와 다른 표에 둔다. 사유마다 회차와 줄·근거 주소·종목 값(`body` JSON)을 두고, 회차와 종목으로 사유를 찾는 표를 따로 둔다. 지난 회차의 사유는 지우지 않는다.
 export class News extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -96,6 +143,10 @@ export class News extends DurableObject {
     sql.exec("CREATE INDEX IF NOT EXISTS article_images_name ON article_images (name)");
     sql.exec("CREATE TABLE IF NOT EXISTS images (name TEXT PRIMARY KEY, month TEXT NOT NULL)");
     sql.exec("CREATE TABLE IF NOT EXISTS rounds (round TEXT PRIMARY KEY, start INTEGER NOT NULL)");
+    sql.exec(`CREATE TABLE IF NOT EXISTS reasons (id TEXT PRIMARY KEY, round TEXT NOT NULL, start INTEGER NOT NULL,
+      tickers TEXT NOT NULL, body TEXT NOT NULL)`);
+    sql.exec("CREATE INDEX IF NOT EXISTS reasons_round ON reasons (round)");
+    sql.exec("CREATE TABLE IF NOT EXISTS reason_tickers (round TEXT NOT NULL, ticker TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY (round, ticker, reason))");
     if (!sql.exec("SELECT round FROM rounds LIMIT 1").toArray().length) {
       sql.exec("INSERT INTO rounds (round, start) SELECT round, MIN(start) FROM articles GROUP BY round");
     }
@@ -131,6 +182,32 @@ export class News extends DurableObject {
 
   remove(id) {
     return this.ctx.storage.transactionSync(() => this.#drop(id));
+  }
+
+  // 회차의 급등락 사유를 모두 지우고 새 사유를 쓴다. 다른 회차에 같은 ID의 사유가 있으면 그 사유도 지운다. 지운 사유 수를 돌려준다.
+  saveMoves({ round, start, reasons }) {
+    const sql = this.ctx.storage.sql;
+    return this.ctx.storage.transactionSync(() => {
+      const ids = reasons.map(({ id }) => id);
+      const gone = sql.exec(`SELECT id, round FROM reasons WHERE round = ? OR id IN (${ids.map(() => "?").join(", ") || "NULL"})`, round, ...ids).toArray();
+      for (const row of gone) {
+        sql.exec("DELETE FROM reason_tickers WHERE reason = ? AND round = ?", row.id, row.round);
+        sql.exec("DELETE FROM reasons WHERE id = ?", row.id);
+      }
+      for (const { id, tickers, body } of reasons) {
+        sql.exec("INSERT INTO reasons (id, round, start, tickers, body) VALUES (?, ?, ?, ?, ?)", id, round, start, JSON.stringify(tickers), JSON.stringify(body));
+        for (const ticker of tickers) sql.exec("INSERT INTO reason_tickers (round, ticker, reason) VALUES (?, ?, ?)", round, ticker, id);
+      }
+      return gone.length;
+    });
+  }
+
+  // 등록한 회차 가운데 시작 시각이 가장 늦은 회차에서 그 종목을 단 사유. 없으면 null이다.
+  move(ticker) {
+    const [row] = this.ctx.storage.sql.exec(`SELECT r.id, r.round, r.tickers, r.body FROM reasons r
+      JOIN reason_tickers t ON t.reason = r.id AND t.round = r.round
+      WHERE t.ticker = ? AND r.round = (SELECT round FROM rounds ORDER BY start DESC LIMIT 1) ORDER BY r.id LIMIT 1`, ticker).toArray();
+    return row ?? null;
   }
 
   #rows(where, ...bindings) {
@@ -274,6 +351,16 @@ async function guarded(request, env, url, path) {
     await newsStore(env).enroll(round, when.start);
     return reply({ round });
   }
+  if (method === "POST" && path === "moves") {
+    const body = await request.text();
+    if (new TextEncoder().encode(body).byteLength > LIMIT) return status(413);
+    let item = null;
+    try {
+      item = moveRound(JSON.parse(body));
+    } catch {}
+    if (!item) return status(400);
+    return reply({ round: item.round, reasons: item.reasons.length, replaced: await newsStore(env).saveMoves(item) });
+  }
   if (method === "PUT" && path.startsWith("images/")) {
     const name = tail(path, "images/");
     const type = (request.headers.get("Content-Type") || "").toLowerCase();
@@ -341,6 +428,15 @@ async function open(request, env, url, path) {
       images: row.images.map(({ name, caption }) => ({ url: address(url.origin, name), caption })),
       charts: body.charts, terms: body.terms, sources: body.sources, previous: body.previous,
     }, 200, fresh);
+  }
+  if (path === "moves") {
+    const ticker = query.get("ticker");
+    if (ticker === null || !TICKER.test(ticker)) return status(400, HEADERS);
+    const row = await newsStore(env).move(ticker);
+    if (!row) return reply(null, 200, fresh);
+    const body = JSON.parse(row.body);
+    return reply({ id: row.id, round: row.round, time: started(row.round).time, tickers: JSON.parse(row.tickers),
+                   lines: body.lines, sources: body.sources, values: body.values }, 200, fresh);
   }
   if (path.startsWith("images/")) {
     const name = tail(path, "images/");
