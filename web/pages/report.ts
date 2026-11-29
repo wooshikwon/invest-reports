@@ -158,8 +158,8 @@ function reportPage(body, listing, cards, history, given) {
   // 예측과 일정처럼 글자가 작은 그림은 눌러서 미니 앱 안에서 화면 폭으로 띄우고, 두 손가락으로 키우고 줄이며
   // 키운 그림은 한 손가락으로 옮긴다. 원래 크기에서 좌우로 밀면 같은 묶음의 이전·다음 그림으로 넘긴다.
   // 손가락을 움직이지 않고 한 번 누르면 닫는다.
-  // 이슈 목록 상자의 썸네일은 누르면 이슈를 열므로 띄우지 않는다.
-  report.querySelectorAll("img:not(.thumb)").forEach((img) => img.addEventListener("click", () => viewer(img)));
+  // 이슈 목록 상자의 그림(`cover`)과 이웃 이슈 칸의 썸네일(`thumb`)은 누르면 이슈를 열므로 띄우지 않는다.
+  report.querySelectorAll("img:not(.thumb, .cover)").forEach((img) => img.addEventListener("click", () => viewer(img)));
   // 뒤로 가기로 돌아온 화면은 그림을 모두 받아 문서 높이가 정해진 뒤 떠나기 전 화면 위치로 옮긴다. 그 사이에 사용자가 화면을 움직였거나 화면을 바꿨으면 옮기지 않는다.
   // 옮긴 뒤 2초 안에 늦게 그린 카드가 문서 높이를 바꾸면 다시 옮긴다. 사용자가 화면을 움직였거나 떠나기 전 위치에 닿았으면 더 옮기지 않는다.
   if (returned) {
