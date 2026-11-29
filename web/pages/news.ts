@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { backward } from "../shared/back";
 import { issueChart } from "../shared/gauge";
-import { EASE, GLIDE, atEdge, glide, motion, slider } from "../shared/motion";
+import { EASE, GLIDE, atEdge, glide, motion, slider, tabLine } from "../shared/motion";
 import { key, life, query, report, visit } from "../shared/route";
 import { feelPress, feelSlide } from "../shared/telegram";
 import { gallery, viewer } from "../shared/viewer";
@@ -141,14 +141,7 @@ export function newsTab(index) {
   box.append(meta, body);
   (own.at(-1) || head).after(box);
   const tip = head.querySelector(":scope > .help");
-  const line = Object.assign(document.createElement("span"), { className: "tabline" });
-  const tabs = ["주요 이슈 해설", "종목별 뉴스"].map((name, i) => {
-    const tab = Object.assign(document.createElement("button"), { type: "button", textContent: name });
-    tab.addEventListener("click", () => { if (i !== shown) { feelPress(); store("issue-tab", i); pick(i, true); } });
-    return tab;
-  });
-  const bar = Object.assign(document.createElement("i"), { className: "bar" });
-  line.append(tabs[0], tabs[1], bar);
+  const mark = tabLine(head, ["주요 이슈 해설", "종목별 뉴스"], (i) => { if (i !== shown) { feelPress(); store("issue-tab", i); pick(i, true); } });
   // 상세 이슈 해설 탭의 아래 줄. `section`이 만든 분석 완료 시각 줄에 물음표 단추를 오른쪽에 붙인다.
   let asof = own.find((node) => node.classList?.contains("issue-asof"));
   if (!asof && tip) {
@@ -160,17 +153,10 @@ export function newsTab(index) {
     asof.classList.add("meta");
     if (tip) asof.append(tip);
   }
-  head.replaceChildren(line);
-  head.classList.add("tabbed");
   let shown = -1, filled = false;
   const pick = (i, move) => {
     shown = i;
-    tabs.forEach((tab, j) => tab.classList.toggle("on", i === j));
-    if (!move) bar.style.transition = "none";
-    bar.style.width = `${tabs[i].offsetWidth}px`;
-    bar.style.transform = `translateX(${tabs[i].offsetLeft}px)`;
-    bar.offsetWidth;
-    bar.style.transition = "";
+    mark(i, move);
     own.forEach((node) => { node.hidden = i === 1; });
     box.hidden = i === 0;
     if (i && !filled) fill();

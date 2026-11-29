@@ -68,7 +68,7 @@ BLOCKS = """() => [...document.querySelectorAll('.news-box .pick')].filter((pick
 ROWS = "() => [...document.querySelectorAll('.headlines .pick h3')].filter((h) => { const r = h.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }).map((h) => h.textContent.trim())"
 PAGER = """() => { const pager = document.querySelector('.headlines .pager'); return pager && { numbers: [...pager.querySelectorAll('.numbers button')].map((b) => b.textContent),
   on: pager.querySelector('.numbers button.on')?.textContent, prev: !pager.querySelector('.prev').disabled, next: !pager.querySelector('.next').disabled }; }"""
-BAR = """() => { const bar = document.querySelector('h2.tabbed .bar').getBoundingClientRect(), on = document.querySelector('h2.tabbed .tabline > button.on');
+BAR = """() => { const bar = document.querySelector('h2.tabbed:has(+ .issue-asof) .bar').getBoundingClientRect(), on = document.querySelector('h2.tabbed:has(+ .issue-asof) .tabline > button.on');
   const box = on.getBoundingClientRect(); return { tab: on.textContent, bar: [bar.left, bar.width, bar.bottom], on: [box.left, box.width, box.bottom] }; }"""
 # 보이는 뉴스 상세 문단. 제목, 제목 안의 종목 스티커(없어야 한다), 소제목 줄과 그 글자 굵기, 제목·소제목 줄·그림·말머리의 차례, 그림 수, 이슈 해설 말머리 뒤 글(비어야 한다), 본문 소제목,
 # 그려진 그래프 카드 수, 용어 단추 수, 이전·다음 칸 제목.
@@ -97,14 +97,14 @@ def near(a: list, b: list) -> bool:
 def open_news(run, key: str):
     page = run.open(f"?r={key}")
     capture.turn(page, "이슈")
-    page.locator("h2.tabbed .tabline > button", has_text="종목별 뉴스").click()
+    page.locator("h2.tabbed:has(+ .issue-asof) .tabline > button", has_text="종목별 뉴스").click()
     capture.settle(page, 800)
     return page
 
 
 def swipe(page, dx, x0=None):
     """상세 이슈 해설 절의 탭 줄 아래를 손가락으로 가로로 민다(CDP 터치 이벤트). `dx`가 음수이면 왼쪽으로 민다. `x0`를 주면 그 자리에서 시작한다."""
-    box = page.locator("h2.tabbed").first.bounding_box()
+    box = page.locator("h2.tabbed:has(+ .issue-asof)").first.bounding_box()
     x0, y = 195 - dx / 2 if x0 is None else x0, box["y"] + box["height"] + 60
     cdp = page.context.new_cdp_session(page)
     point = lambda x: [{"x": x, "y": y, "id": 1}]
@@ -153,7 +153,7 @@ def main() -> int:
         page = run.open(f"?r={NASDAQ}")
         capture.turn(page, "이슈")
         before = page.evaluate(BAR)
-        page.locator("h2.tabbed .tabline > button", has_text="종목별 뉴스").click()
+        page.locator("h2.tabbed:has(+ .issue-asof) .tabline > button", has_text="종목별 뉴스").click()
         capture.settle(page, 800)
         after = page.evaluate(BAR)
         check("처음에는 상세 이슈 해설 탭을 고르고 막대가 그 탭 아래에 있다", before["tab"] == "주요 이슈 해설" and near(before["bar"][:2], before["on"][:2]), str(before))
@@ -230,10 +230,10 @@ def main() -> int:
         check("더 보기로 받은 기사의 뉴스 상세 앞뒤 기사는 그 기사가 든 열 편 안의 앞뒤 기사다", found["prev"] == NASDAQ_ALL[11] and found["next"] == NASDAQ_ALL[13], str(found))
         page.locator("button.back").click()
         capture.settle(page)
-        page.locator("h2.tabbed .tabline > button", has_text="종목별 뉴스").click()
+        page.locator("h2.tabbed:has(+ .issue-asof) .tabline > button", has_text="종목별 뉴스").click()
         capture.settle(page, 1200)
         check("뉴스 상세에서 돌아와 종목별 뉴스 탭을 열면 떠나기 전에 받은 만큼 기사를 보인다", page.evaluate(LIST) == NASDAQ_ALL, f"{len(page.evaluate(LIST))}편")
-        page.locator("h2.tabbed .tabline > button", has_text="주요 이슈 해설").click()
+        page.locator("h2.tabbed:has(+ .issue-asof) .tabline > button", has_text="주요 이슈 해설").click()
         capture.settle(page, 600)
         back = page.evaluate(BAR)
         check("상세 이슈 해설 탭으로 돌아오면 막대도 돌아온다", back["tab"] == "주요 이슈 해설" and near(back["bar"][:2], before["bar"][:2]), str(back))
@@ -258,7 +258,7 @@ def main() -> int:
         capture.turn(page, "이슈")
         capture.settle(page, 600)
         check("남긴 탭이 없으면 가장 늦은 리포트도 최근 회차 시각과 관계없이 주요 이슈 해설 탭으로 연다", page.evaluate(BAR)["tab"] == "주요 이슈 해설", str(page.evaluate(BAR)))
-        page.locator("h2.tabbed .tabline > button", has_text="종목별 뉴스").click()
+        page.locator("h2.tabbed:has(+ .issue-asof) .tabline > button", has_text="종목별 뉴스").click()
         capture.settle(page, 600)
         capture.turn(page, "시장")
         capture.settle(page, 400)
@@ -292,7 +292,7 @@ def main() -> int:
         check("소제목 줄 없이 올린 기사의 뉴스 상세에는 소제목 목록이 없다", found["subheads"] == [] and found["order"] == ["h3", "image", "h4"], str(found["order"]))
         page.locator("button.back").click()
         capture.settle(page)
-        state = page.evaluate("() => [document.querySelector('h2.tabbed .tabline > button.on')?.textContent, location.search]")
+        state = page.evaluate("() => [document.querySelector('h2.tabbed:has(+ .issue-asof) .tabline > button.on')?.textContent, location.search]")
         check("뉴스 상세에서 뒤로 가면 리포트 화면의 떠나기 전 탭(종목별 뉴스)으로 돌아온다", state == ["종목별 뉴스", f"?r={NASDAQ}"], str(state))
         run.close()
 
@@ -378,7 +378,7 @@ def main() -> int:
         page = open_news(run, NASDAQ)
         empty = page.evaluate("() => document.querySelector('.news-box .empty')?.textContent")
         check("Worker가 응답하지 않으면 종목 뉴스 탭에 빈 상태 문구가 보인다", empty == "종목 뉴스를 불러오지 못했다.", str(empty))
-        page.locator("h2.tabbed .tabline > button", has_text="주요 이슈 해설").click()
+        page.locator("h2.tabbed:has(+ .issue-asof) .tabline > button", has_text="주요 이슈 해설").click()
         capture.settle(page, 400)
         picks = page.locator(".issue-list .pick").filter(visible=True).count()
         check("Worker가 응답하지 않아도 상세 이슈 해설 탭은 그대로 보인다", picks > 0, f"이슈 상자 {picks}개")

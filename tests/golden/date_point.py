@@ -79,10 +79,10 @@ def shows(s) -> bool:
 
 def state(page):
     return page.evaluate("""() => ({
-      notes: (() => { const slides = [...document.querySelectorAll('.carousel.cards .track > .slide')], on = [...document.querySelectorAll('.carousel.cards .tabs button')].findIndex((b) => b.classList.contains('on'));
+      notes: (() => { const slides = [...document.querySelectorAll('.carousel.cards .track > .slide')], on = [...document.querySelectorAll('h2.tabbed:has(+ .carousel.cards) .tabline > button:not(.help)')].findIndex((b) => b.classList.contains('on'));
         return [...document.querySelectorAll('[data-point]')].map((n) => [n.dataset.point, slides.indexOf(n.closest('.slide')) !== on, n.dataset.note]); })(),
       aim: (() => { const b = document.querySelector('.carousel.cards button.aim'); return b && { disabled: b.disabled, on: b.classList.contains('on'), text: b.textContent.trim() }; })(),
-      tab: [...document.querySelectorAll('.carousel.cards .tabs button')].findIndex((b) => b.classList.contains('on')),
+      tab: [...document.querySelectorAll('h2.tabbed:has(+ .carousel.cards) .tabline > button:not(.help)')].findIndex((b) => b.classList.contains('on')),
       toast: document.querySelector('.toast')?.textContent ?? null,
     })""")
 
@@ -166,7 +166,7 @@ def main():
         swipe(page, -240)
         s = state(page)
         check("c 판단 전 최신: 밀면 예측과 일정 카드로 넘어가고 알림이 없다", s["tab"] == 1 and s["toast"] is None, s)
-        page.locator(".carousel.cards .tabs button").nth(2).click()
+        page.locator("h2.tabbed:has(+ .carousel.cards) .tabline > button:not(.help)").nth(2).click()
         page.wait_for_timeout(900)
         s = state(page)
         check("c 판단 전 최신: 권장 배율 탭을 누르면 넘어가고 알림이 없다", s["tab"] == 2 and s["toast"] is None and shows(s), s)
@@ -190,7 +190,7 @@ def main():
         check("d location.reload 0번", reloads == 0, reloads)
         check("d 새 판단 화면: 예측 단추가 열림", s["aim"] and not s["aim"]["disabled"], (s["aim"], page.url))
         to_cards(page)
-        page.locator(".carousel.cards .tabs button").nth(1).click()
+        page.locator("h2.tabbed:has(+ .carousel.cards) .tabline > button:not(.help)").nth(1).click()
         page.wait_for_timeout(900)
         s = state(page)
         check("d 새 판단의 예측과 일정 카드가 같은 화면에 그려짐", s["tab"] == 1 and s["toast"] is None, s)
@@ -206,7 +206,7 @@ def main():
         s = state(page)
         check("a3 판단 후 최신: 설명 절이 최신 판단이고 고른 카드의 절만 보인다", {pt for pt, *_ in s["notes"]} == {PENDING} and shows(s), s["notes"])
         for i in (1, 2, 0):
-            page.locator(".carousel.cards .tabs button").nth(i).click()
+            page.locator("h2.tabbed:has(+ .carousel.cards) .tabline > button:not(.help)").nth(i).click()
             capture.settle(page, 600)
             s = state(page)
             check(f"a3 {NOTE_OF[i]} 카드로 넘기면 그 절만 보인다", s["tab"] == i and shows(s), [s["tab"], s["notes"]])
@@ -233,18 +233,18 @@ def main():
         page = w.open()
         chosen = lambda: page.evaluate("""() => {
           const on = (q) => [...document.querySelectorAll(q)].findIndex((b) => b.classList.contains('on'));
-          return { cards: on('.carousel.cards .tabs button'), day: on('.days .strip button'),
-                   today: [...document.querySelectorAll('.days .strip button')].findIndex((b) => b.classList.contains('today')),
-                   news: on('h2.tabbed .tabline button'), macro: on('.carousel.indicators .tabs .strip button') }; }""")
+          return { cards: on('h2.tabbed:has(+ .carousel.cards) .tabline > button:not(.help)'), day: on('.days .strip button'),
+                   today: [...document.querySelectorAll('.days .strip button')].findIndex((b) => b.querySelector('small').textContent === '오늘'),
+                   news: on('h2.tabbed:has(+ .issue-asof) .tabline button'), macro: on('.carousel.indicators .tabs .strip button') }; }""")
         first = chosen()
         check("f 처음 항목: 주가 카드, 리포트 날짜, 첫 거시 지표", first["cards"] == 0 and first["day"] == first["today"] >= 0 and first["macro"] in (-1, 0), first)
 
         def move_all():
             # 다른 바로가기 페이지의 단추는 화면에 보이지 않으므로 문서에서 바로 누른다.
             press = lambda q, n: page.evaluate("([q, n]) => document.querySelectorAll(q)[n]?.click()", [q, n])
-            press(".carousel.cards .tabs button", 2)
+            press("h2.tabbed:has(+ .carousel.cards) .tabline > button:not(.help)", 2)
             press(".days .strip button", 0 if first["today"] else 1)
-            press("h2.tabbed .tabline button", 1 - first["news"])
+            press("h2.tabbed:has(+ .issue-asof) .tabline button", 1 - first["news"])
             press(".carousel.indicators .tabs .strip button", 1)
             capture.settle(page, 900)
             moved = chosen()

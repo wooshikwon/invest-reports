@@ -5,7 +5,7 @@ import { INDEX_NAME, INDEX_TITLE, ticker } from "../shared/chrome";
 import { candled } from "../shared/data";
 import { tone } from "../shared/format";
 import { subscribe } from "../shared/live";
-import { slider } from "../shared/motion";
+import { slider, tabLine } from "../shared/motion";
 import { rolled } from "../shared/roll";
 import { key, report } from "../shared/route";
 import { SESSION_NAME, afterEnd, closeAt, closedTag, sessionAt, sessionSeg, sessionTag, stale } from "../shared/session";
@@ -13,7 +13,7 @@ import { DIMS, PRICE, candleGroups, candleLate, candleOn, candleUnit, drawCandle
 import { feelPress } from "../shared/telegram";
 // 요약의 Outlook 그림 자리에 12M + Predictions(주가), Montecarlo(예측과 일정), Outlook(권장 배율) 순서로 넘기는 묶음을 둔다.
 // Montecarlo 그림은 원래 이벤트 캘린더 절에 있으므로 그 자리에서는 뺀다. 12M + Predictions가 없는 리포트는 두 장을 넘긴다.
-// 묶음 위에는 그림 이름 탭을 둔다. 탭을 누르면 그 그림으로 넘기고, 넘기면 보고 있는 그림의 탭을 밝힌다.
+// 절 제목 자리에는 그림 이름 탭 줄을 둔다(`tabLine`). 탭을 누르면 그 그림으로 넘기고, 넘기면 보고 있는 그림의 탭을 고른 탭으로 쓴다.
 // 그림 카드 값(`given`, `build.py`가 쓴 `r/{키}/cards.json`. 그 파일이 없는 지난 리포트는 리포트 끝의 `#cards`)이 있는 리포트는 그림 대신 주가, 예측과 일정, 권장 배율 카드 세 장을 넘긴다.
 export function figures(given = null, view = { aim: false, stage: () => ({ state: "done", text: "예측" }), watch() {} }) {
   const data = report.querySelector("#cards");
@@ -26,17 +26,11 @@ export function figures(given = null, view = { aim: false, stage: () => ({ state
       set.live(found, key.split("-")[1]);
       ticker.innerHTML = set.quote();
     }, true);
-    const bar = document.createElement("div");
-    bar.className = "tabs";
-    set.names.forEach((name, i) => {
-      const button = Object.assign(document.createElement("button"), { textContent: name });
-      button.addEventListener("click", () => box.go(i));
-      bar.appendChild(button);
-    });
-    const change = (i) => [...bar.children].forEach((button, j) => button.classList.toggle("on", i === j));
     // 카드마다 한 장이고, 장의 높이는 보고 있는 장에 맞춘다. `slides`는 카드 이름마다의 장이라, 리포트 화면이 그 장의 카드 아래에 설명 절을 붙인다.
-    const head = report.querySelector("h2"), box = slider(set.slides, head, { change, name: "cards", feel: true, fit: true, home: 0 });
-    box.prepend(bar);
+    const head = report.querySelector("h2"), mark = tabLine(head, set.names, (i) => box.go(i));
+    let drawn = false;
+    const change = (i) => { mark(i, drawn); drawn = true; };
+    const box = slider(set.slides, head, { change, name: "cards", feel: true, fit: true, home: 0 });
     const slides = Object.fromEntries(set.names.map((name, i) => [name, box.querySelector(".track").children[i]]));
     return { box, slides, label: () => set.label() };
   }
@@ -45,16 +39,10 @@ export function figures(given = null, view = { aim: false, stage: () => ({ state
   if (!chart || !tree) return;
   const shown = [[predict, "주가"], [tree, "예측과 일정"], [chart, "권장 배율"]].filter(([img]) => img);
   shown.forEach(([img]) => (img.closest("p") || img).remove());
-  const bar = document.createElement("div");
-  bar.className = "tabs";
-  shown.forEach(([, name], i) => {
-    const button = Object.assign(document.createElement("button"), { textContent: name });
-    button.addEventListener("click", () => box.go(i));
-    bar.appendChild(button);
-  });
-  const change = (i) => [...bar.children].forEach((button, j) => button.classList.toggle("on", i === j));
-  const box = slider(shown.map(([img]) => [img]), report.querySelector("h2"), { change, feel: true, home: 0 });
-  box.prepend(bar);
+  const head = report.querySelector("h2"), mark = tabLine(head, shown.map(([, name]) => name), (i) => box.go(i));
+  let drawn = false;
+  const change = (i) => { mark(i, drawn); drawn = true; };
+  const box = slider(shown.map(([img]) => [img]), head, { change, feel: true, home: 0 });
 }
 
 // 요약 절의 그림 카드 세 장(주가, 예측과 일정, 권장 배율)을 만든다. 카드 이름 탭에는 "주가", "예측과 일정", "권장 배율"로 쓴다. `data`는 `build.py` `summary_cards`의 값이다.

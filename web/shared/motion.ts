@@ -37,6 +37,30 @@ export const home = (keep = null) => homes.forEach((entry) => {
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) home(); });
 
+// 절 제목(`head`)의 글자 자리에 `names`의 이름마다 탭을 둔 탭 줄을 두고, 탭을 누르면 그 번호로 `choose`를 부른다. 절 제목의 원래 글자는 `data-title`에 남긴다.
+// 돌려주는 `mark(i, move)`는 i번 탭을 고른 탭으로 쓰고 탭 아래 막대를 그 탭 아래로 옮긴다. `move`가 아니면 막대를 움직임 없이 옮긴다.
+export function tabLine(head, names, choose) {
+  const line = Object.assign(document.createElement("span"), { className: "tabline" });
+  const tabs = names.map((name, i) => {
+    const tab = Object.assign(document.createElement("button"), { type: "button", textContent: name });
+    tab.addEventListener("click", () => choose(i));
+    return tab;
+  });
+  const bar = Object.assign(document.createElement("i"), { className: "bar" });
+  line.append(...tabs, bar);
+  head.dataset.title = head.textContent.trim();
+  head.replaceChildren(line);
+  head.classList.add("tabbed");
+  return (i, move) => {
+    tabs.forEach((tab, j) => tab.classList.toggle("on", i === j));
+    if (!move) bar.style.transition = "none";
+    bar.style.width = `${tabs[i].offsetWidth}px`;
+    bar.style.transform = `translateX(${tabs[i].offsetLeft}px)`;
+    bar.offsetWidth;
+    bar.style.transition = "";
+  };
+}
+
 // 슬라이드마다 노드 목록을 받아 좌우로 넘기는 묶음을 만들고 `after` 뒤에 둔다. 묶음 상자를 돌려준다.
 // `fit`이면 넘기기가 멈춘 뒤와 슬라이드 높이가 바뀐 뒤 묶음 높이를 보고 있는 슬라이드에 맞춘다. `change`가 있으면 보고 있는
 // 슬라이드가 바뀔 때마다 그 번호로 `change`를 부른다. `start`번 슬라이드부터 보여 준다.

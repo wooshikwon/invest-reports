@@ -175,7 +175,7 @@ def main():
                                 else (got["text"] == text and got["pre"]) if stage == "pre"
                                 else (got["text"].startswith("예측 중 ") and got["text"].endswith("%") and got["running"]))
                 check(f"p2 {case['name']} {stage}: 단추 글자", bool(good), got)
-                notes = page.evaluate("() => { const slides = [...document.querySelectorAll('.carousel.cards .track > .slide')], on = [...document.querySelectorAll('.carousel.cards .tabs button')].findIndex((b) => b.classList.contains('on')); return [...document.querySelectorAll('[data-point]')].map((n) => [n.dataset.point, slides.indexOf(n.closest('.slide')) !== on, n.dataset.note]); }")
+                notes = page.evaluate("() => { const slides = [...document.querySelectorAll('.carousel.cards .track > .slide')], on = [...document.querySelectorAll('h2.tabbed:has(+ .carousel.cards) .tabline > button:not(.help)')].findIndex((b) => b.classList.contains('on')); return [...document.querySelectorAll('[data-point]')].map((n) => [n.dataset.point, slides.indexOf(n.closest('.slide')) !== on, n.dataset.note]); }")
                 check(f"p2 {case['name']} {stage}: 예측을 켜기 전에도 주가 카드의 설명 절(현재 상태)이 보임", dp.shows({"notes": notes, "tab": 0}), notes)
                 faded = page.evaluate("() => [...document.querySelectorAll('[data-note]')].map((n) => n.classList.contains('stale'))")
                 # 판단 날짜 지점의 정규장이 끝난 뒤(pre)와 판단 배치가 도는 동안(running)만 회색이다. 월요일 배치도 도는 동안은 회색이다.
@@ -184,7 +184,7 @@ def main():
                 page.locator(".carousel.cards button.aim").first.click()
                 capture.settle(page, 500)
                 on = label(page)
-                notes = page.evaluate("() => { const slides = [...document.querySelectorAll('.carousel.cards .track > .slide')], on = [...document.querySelectorAll('.carousel.cards .tabs button')].findIndex((b) => b.classList.contains('on')); return [...document.querySelectorAll('[data-point]')].map((n) => [n.dataset.point, slides.indexOf(n.closest('.slide')) !== on, n.dataset.note]); }")
+                notes = page.evaluate("() => { const slides = [...document.querySelectorAll('.carousel.cards .track > .slide')], on = [...document.querySelectorAll('h2.tabbed:has(+ .carousel.cards) .tabline > button:not(.help)')].findIndex((b) => b.classList.contains('on')); return [...document.querySelectorAll('[data-point]')].map((n) => [n.dataset.point, slides.indexOf(n.closest('.slide')) !== on, n.dataset.note]); }")
                 check(f"p2 {case['name']} {stage}: 눌러서 예측이 켜지고 현재 상태 절이 보임",
                       bool(on and on["on"] and not on["disabled"] and dp.shows({"notes": notes, "tab": 0}) and len({pt for pt, *_ in notes}) == 1), (on, notes))
                 if case is WEEKDAY and stage == "running":
