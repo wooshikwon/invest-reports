@@ -110,7 +110,7 @@ export function summaryCards(data, view) {
   // 그림을 누르면 누른 자리의 거래일로 '현재' 표시를 옮기고 머리 글씨를 그날 정규장 종가와 전날 대비 등락률로 바꾼다(`picked`). 기준 가격 날짜 종가나 그 뒤 실시간 값 자리를 누르면
   // 처음 상태로 돌아온다. 세션 단추나 예측 단추를 누르거나 고른 거래일이 기간 밖으로 나가도 처음 상태로 돌아온다.
   // 예측 단추(`aim`)를 켜면 판단의 예측과 지난 리포트의 예측을 그리고, '현재' 표시를 가장 늦은 값에 찍으며 세션 단추를 모두 끈다. 처음에는 리포트 화면이 건넨 상태(`view.aim`)로 연다.
-  // 켠 카드는 위 줄에 "25거래일 뒤 예측 중앙값"을, 가운데 줄에 그 값을 지수색 그라데이션으로 쓰고 지수색 점 뒤에 기준 가격 대비 등락률을 적는다.
+  // 켠 카드는 값 줄에 25거래일 뒤 예측 중앙값을 지수색 그라데이션으로 쓰고 지수색 점 뒤에 기준 가격 대비 등락률을, 그 뒤에 흐린 작은 글씨로 "25거래일 뒤 예측 중앙값"을 적는다. 지난 거래일을 누른 동안에는 "11/4 판단 · 25거래일 뒤"처럼 그 판단의 날짜를 적는다.
   // 켠 카드에서 지난 거래일을 누르면 그날 종가를 기준 가격으로 내린 판단(`r/rewind-{지수}/cards.json`의 프레임)의 예측 범위와 50% 선을 오늘 판단의 예측 대신 그리고,
   // '현재' 표시를 그날 종가에 찍으며, 머리 글씨를 그 판단의 25거래일 뒤 예측 중앙값과 그날 기준 가격 대비 등락률로 바꾼다. 그날 판단이 없는 거래일은 눌러도 바뀌지 않는다.
   // 기준 가격 날짜 종가나 그 뒤 자리를 누르면 오늘 판단의 예측으로 돌아온다.
@@ -124,6 +124,8 @@ export function summaryCards(data, view) {
     // 주가 카드의 맥락 글씨(세션 이름과 체결 시각)는 카드에 두지 않고 `status`로 내주어, 탭 줄 아래 줄에 둔다(`figures`).
     const c = card(""), s = c.svg, clipId = "price-clip", title = c.title;
     c.ctx.remove();
+    // 값 줄 끝의 덧글(`note`). 예측을 켠 카드가 큰 글씨의 뜻을 적는다.
+    const note = c.box.querySelector(".val").appendChild(Object.assign(document.createElement("span"), { className: "note" }));
     c.box.querySelector(".val b").className = "";
     // `track`은 그림에 잇는 사슬의 값들이고, `picked`는 그림을 눌러 고른 자리(종가 거래일 번호 `i`, 켠 카드면 그날 판단 `f`)다.
     let late = false, chosen = false, track = [], picked = null, aim = false, want = !!view.aim, first = true;
@@ -355,13 +357,17 @@ export function summaryCards(data, view) {
       title.append(seg.box);
       head = () => {
         const g = aim ? active() : null, p = g?.predict, tip = track.at(-1), rate = (a, b) => Math.round((a / b - 1) * 1e4) / 100;
-        const ink = !!p && (!picked || !!picked.f), value = p?.q50.at(-1);
+        const ink = !!p && (!picked || !!picked.f), value = p?.q50.at(-1), { latest } = sessions();
+        // 탭 줄 아래 줄의 세션 이름과 체결 시각은 사슬의 가장 늦은 값의 것이다. 휴장 판정은 지금 보이는 값이 사슬의 가장 늦은 값일 때만 한다. 정규장 단추로 고른 지난 정규장 값은 그 시각 그대로 쓴다.
+        const front = !!tip && tip[2] === latest[2] && tip[3] === latest[3];
+        const status = () => (front && stale(tip[3], tip[2]) ? closedTag() : sessionTag(tip[2], tip[1]));
+        note.textContent = !ink ? "" : picked ? `${+g.day.slice(5, 7)}/${+g.day.slice(8, 10)} 판단 · 25거래일 뒤` : "25거래일 뒤 예측 중앙값";
         c.box.classList.toggle("ext", !p && !picked && !!tip && tip[2] !== "regular");
         c.box.classList.toggle("ink", ink);
         c.box.querySelector(".val b").className = ink ? "ink" : "";
         if (ink) {
           c.box.querySelector(".state").className = "state";
-          return c.head(`${signed((value / g.base - 1) * 100)}%`, fmt(value), picked ? `${+g.day.slice(5, 7)}/${+g.day.slice(8, 10)} 판단 · 25거래일 뒤 예측 중앙값` : "25거래일 뒤 예측 중앙값");
+          return c.head(`${signed((value / g.base - 1) * 100)}%`, fmt(value), tip ? status() : sessionTag("regular", sessionAt("정규장", closeAt(dates[last]))));
         }
         const i = picked?.i ?? last;
         if (picked || !tip) {
@@ -369,10 +375,9 @@ export function summaryCards(data, view) {
           c.box.querySelector(".state").className = `state ${tone(move)}`;
           return c.head(`${signed(move, 2)}%`, fmt(hist[i]), sessionTag("regular", sessionAt("정규장", closeAt(dates[i]))));
         }
-        // 휴장 판정은 지금 보이는 값이 사슬의 가장 늦은 값일 때만 한다. 정규장 단추로 고른 지난 정규장 값은 그 시각 그대로 쓴다.
-        const move = rate(tip[0], tip[6]), { latest } = sessions(), front = tip[2] === latest[2] && tip[3] === latest[3];
+        const move = rate(tip[0], tip[6]);
         c.box.querySelector(".state").className = `state ${tone(move)}`;
-        c.head(`${signed(move, 2)}%`, fmt(tip[0]), front && stale(tip[3], tip[2]) ? closedTag() : sessionTag(tip[2], tip[1]));
+        c.head(`${signed(move, 2)}%`, fmt(tip[0]), status());
       };
       head();
     };

@@ -555,6 +555,8 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
 .gauge .state i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .gauge .note { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--dim);
                font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 요약 절 주가 카드의 덧글은 값 줄의 남은 폭만 차지해 줄을 바꾸지 않고, 넘치면 끝을 줄인다. */
+.gauge.summary .val .note { flex: 1 1 0; }
 /* 그림은 모두 같은 높이의 칸에 가운데로 그려, 장마다 그림과 해설의 위치가 같다. */
 .gauge > svg { display: block; width: 100%; height: auto; margin: 10px 0 6px; overflow: visible; }
 .gauge p { margin: 20px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--hint); }
