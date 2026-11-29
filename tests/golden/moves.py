@@ -172,7 +172,7 @@ def main() -> int:
         # 종목별 뉴스 탭에는 사유가 없다.
         page = run.open(f"?r={NASDAQ}")
         capture.turn(page, "이슈")
-        page.locator("h2.tabbed:has(+ .issue-asof) .tabline > button", has_text="종목별 뉴스").click()
+        page.locator("h2[data-title^=상세] .tabline > button", has_text="종목별 뉴스").click()
         capture.settle(page, 800)
         check("종목별 뉴스 탭에는 급등락 분석 블록이 없다", page.locator(".move-box").count() == 0, str(page.locator(".move-box").count()))
         run.close()
