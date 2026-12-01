@@ -1,37 +1,15 @@
 // @ts-nocheck
-import { masthead } from "../shared/chrome";
 import { glide, homing, slider } from "../shared/motion";
-import { key, life, report, visit } from "../shared/route";
+import { life, report, visit } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 이벤트 캘린더를 발표가 주가에 닿는 거래일마다 한 장으로 모아 넘기는 묶음으로 바꾸고, 위에 날짜 띠를 둔다.
 // 날짜 띠에는 리포트 날짜 뒤 35일까지 이벤트가 있는 날짜와 리포트 날짜를 두고, 리포트 날짜 전에는 `build.py`가 넣은 지난 이벤트의 날짜를 모두 둔다.
 // 거래일은 `build.py`가 소제목에 단 `data-day`를 쓰고, 35일 뒤 이벤트는 지운다. 예측과 예측과 일정 카드도 같은 거래일에 일정을 둔다. 처음에는 리포트 날짜를 보여 주고,
 // 그날 이벤트가 없으면 빈 안내 한 줄을 둔다. 날짜를 누르면 그 날짜의 장으로 넘어가고, 절 제목 줄의 "오늘 보기" 단추를 누르면 리포트 날짜의 장으로 넘어간다. 이벤트는 소제목과 갈래 블록을 늘 펼쳐 둔다.
-// 날짜를 꾹 누르면 그 날짜 위에 말풍선을 띄운다. 말풍선에는 그 날짜의 리포트로 가는 단추를 둔다.
-// 지난 리포트에서 `title` 절의 제목부터 다음 절 제목 앞까지를 상자 하나에 담아 막을 씌우고, 막 위에 `target` 리포트로 가는 단추를 둔다.
-// 지난 리포트의 이벤트 캘린더는 그 리포트 날짜에서 본 예정이라, 날짜를 오가며 보면 지금 보는 리포트의 날짜와 헷갈린다.
-export function freeze(title, target) {
-  const head = [...report.querySelectorAll("h2")].find((h) => h.textContent.trim() === title);
-  if (!head) return;
-  const wrap = Object.assign(document.createElement("div"), { className: "frozen" });
-  head.before(wrap);
-  for (let node = head; node && !(node !== head && node.tagName === "H2");) {
-    const next = node.nextElementSibling;
-    wrap.append(node);
-    node = next;
-  }
-  const go = Object.assign(document.createElement("button"), { type: "button", className: "latest" });
-  go.innerHTML = '최신 리포트로 가기<svg width="6" height="10" viewBox="0 0 6 10" aria-hidden="true"><path d="M1 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  go.addEventListener("click", () => { feelPress(); visit(target); });
-  // 단추는 절 제목 앞에 두어, 제목 뒤 노드를 날짜 묶음으로 나누는 `events`가 단추를 건드리지 않는다.
-  wrap.prepend(go);
-}
 export function events(date, listing) {
   const head = [...report.querySelectorAll("h2")].find((h) => h.textContent.trim() === "이벤트 캘린더");
   if (!head) return;
   head.classList.add("events");
-  // 지난 리포트에서는 절 바깥을 미는 동작으로 장을 넘기지 않는다. 절을 덮는 막은 `freeze`가 먼저 씌워 둔다.
-  const frozen = document.documentElement.classList.contains("past");
   const shift = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
   const last = shift(date, 35);
   const groups = new Map([[date, []]]);
@@ -100,7 +78,7 @@ export function events(date, listing) {
   const rail = Object.assign(document.createElement("div"), { className: "days-rail" });
   rail.append(bar);
   head.after(rail);
-  const box = slider(days.map((day) => groups.get(day)), rail, { fit: true, start: first, change, name: "events", area: frozen ? null : head, feel: true, home: first });
+  const box = slider(days.map((day) => groups.get(day)), rail, { fit: true, start: first, change, name: "events", area: head, feel: true, home: first });
   box.prepend(rail);
   // 묶음이 처음 장으로 돌아가면 날짜 띠도 미끄러뜨리지 않고 리포트 날짜로 바로 옮긴다.
   homing(box, () => { aim = null; reach(first, true); });
@@ -187,57 +165,6 @@ export function events(date, listing) {
       visit(target, target === source ? { issue } : { issue, at: listing[source].date });
     });
   });
-  // `own`은 그 날짜의 같은 지수 리포트로 가는 단추를 만든다. 그 날짜의 리포트가 없거나 보고 있는 리포트이면 아무것도 만들지 않는다.
-  const index = key.split("-")[1];
-  const own = (day) => {
-    const name = Object.keys(listing).find((name) => listing[name].index === index && listing[name].date === day);
-    if (!name || name === key) return null;
-    const go = Object.assign(document.createElement("button"), { type: "button" });
-    go.innerHTML = `이날 리포트 보기${arrow}`;
-    go.addEventListener("click", () => { feelPress(); visit(name); });
-    return go;
-  };
-  // 날짜를 450ms 동안 8px 넘게 움직이지 않고 누르고 있으면 그 날짜의 리포트를 여는 단추를 말풍선으로 띄운다. 말풍선을 띄운 누르기는 날짜를 고르지 않는다.
-  // 그 날짜의 리포트가 없거나 보고 있는 리포트인 날짜는 말풍선을 띄우지 않고, 손을 떼면 그 날짜를 고른다.
-  // 말풍선 밖을 누르거나 띠를 밀면 말풍선을 닫는다.
-  let bubble = null, pressing = null, held = false;
-  const unpop = () => { bubble?.remove(); bubble = null; };
-  const pop = (button, go) => {
-    unpop();
-    feelPress();
-    bubble = Object.assign(document.createElement("div"), { className: "bubble" });
-    bubble.append(go);
-    document.body.append(bubble);
-    // 말풍선은 날짜 상자 위에 두고, 위쪽이 머리 상자에 가리면 아래에 둔다. 화면 양 끝에서 12px 안쪽에 두고, 꼬리는 날짜 상자 가운데를 가리킨다.
-    // 말풍선은 커지며 나타나므로 크기는 줄어든 상자가 아닌 실제 크기로 잰다.
-    const at = button.getBoundingClientRect(), size = { width: bubble.offsetWidth, height: bubble.offsetHeight };
-    const left = Math.min(innerWidth - 12 - size.width, Math.max(12, at.left + at.width / 2 - size.width / 2));
-    const below = at.top - size.height - 10 < masthead.getBoundingClientRect().bottom;
-    bubble.classList.toggle("below", below);
-    bubble.style.left = `${left + scrollX}px`;
-    bubble.style.top = `${(below ? at.bottom + 10 : at.top - size.height - 10) + scrollY}px`;
-    bubble.style.setProperty("--tail", `${at.left + at.width / 2 - left}px`);
-  };
-  addEventListener("pointerdown", (event) => { if (bubble && !bubble.contains(event.target)) unpop(); }, { capture: true, passive: true, signal: life.signal });
-  bar.addEventListener("scroll", unpop, { passive: true });
-  [...strip.children].forEach((button, i) => {
-    const lift = () => { clearTimeout(pressing?.timer); pressing = null; };
-    button.addEventListener("pointerdown", (event) => {
-      held = false;
-      pressing = { x: event.clientX, y: event.clientY, timer: setTimeout(() => {
-        lift();
-        const go = own(days[i]);
-        if (!go) return;
-        held = true;
-        pop(button, go);
-      }, 450) };
-    }, { passive: true });
-    button.addEventListener("pointermove", (event) => {
-      if (pressing && Math.hypot(event.clientX - pressing.x, event.clientY - pressing.y) > 8) lift();
-    }, { passive: true });
-    ["pointerup", "pointercancel", "pointerleave"].forEach((type) => button.addEventListener(type, lift, { passive: true }));
-    button.addEventListener("contextmenu", (event) => event.preventDefault());
-  });
   const choose = (i) => {
     hold();
     if (i === seen) return;
@@ -245,10 +172,7 @@ export function events(date, listing) {
     reach(i);
     box.go(i);
   };
-  [...strip.children].forEach((button, i) => button.addEventListener("click", () => {
-    if (held) { held = false; return; }
-    choose(i);
-  }));
+  [...strip.children].forEach((button, i) => button.addEventListener("click", () => choose(i)));
   // 절 제목 줄 오른쪽 끝의 "오늘 보기" 단추는 리포트 날짜를 고른다. 절 제목의 글자는 `data-title`에 남긴다.
   const today = Object.assign(document.createElement("button"), { type: "button", className: "today", textContent: "오늘 보기" });
   today.addEventListener("click", () => { feelPress(); choose(first); });

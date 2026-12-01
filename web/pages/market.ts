@@ -13,7 +13,7 @@ import { feelPress } from "../shared/telegram";
 // 차례로 읽고, 정규장 값이 있으면 그 값이 마지막 정규장이 된다. 세션 단추는 처음에 사슬의 가장 늦은
 // 애프터마켓(초승달)·주간거래('晝')·프리마켓(새벽) 값과 마지막 정규장 대비 등락률을 칸과 말풍선에 쓰고, 누르면 마지막 정규장의 체결가와 그 앞 종가 대비 등락률(해)로 바꾸며 다시 누르면 돌아온다. 정규장 다음 값이 없으면 단추를 두지 않고 정규장 값을 쓴다.
 // 실시간 애프터장 값이 없으면 `map`의 애프터장 체결가(`after`)를 마지막 종가 날짜의 애프터마켓 값으로 쓴다. 정규장 다음 값이 없는 종목은 등락률 자리에 "–"를 쓰고 회색으로 칠한다.
-// 위 줄에는 고른 값의 세션과 체결 시각을 쓰고, 그 값이 멈춰 있으면(`stale`) "휴장"과 지금 시각을 쓴다. 지난 리포트는 실시간 값을 잇지 않는다.
+// 위 줄에는 고른 값의 세션과 체결 시각을 쓰고, 그 값이 멈춰 있으면(`stale`) "휴장"과 지금 시각을 쓴다.
 // 사용자가 단추를 누르기 전에는 정규장 다음 값을 고른다.
 // 칸 색은 고른 값의 등락률로 정한다. 오르면 빨강, 내리면 파랑이고, 보합의 회색에서 등락률이 클수록 채도를 올려 2.5%에서 가장 선명하다. 칸이 작아 글씨가 넘치면 글씨를 줄이고,
 // 그래도 넘치면 이름 대신 티커를 쓰고, 다음에 등락률을, 끝으로 티커를 뺀다.
@@ -35,12 +35,11 @@ export function indexMap(head, map, index, date, watch) {
   }).filter(Boolean).sort((a, b) => b.cap - a.cap);
   if (!stocks.length) return head.remove();
   head.after(box);
-  const past = document.documentElement.classList.contains("past");
   // `points`는 그 지수의 실시간 날짜 지점별 값이다. `late`는 정규장 다음 단추를 고르면 참이고, `chosen`은 사용자가 단추를 누른 뒤 참이다.
   let points = null, seen = null, late = false, chosen = false;
-  const run = (stock) => chain(past ? null : points, stock.series, (value) => value.stocks?.[stock.symbol] ?? null);
+  const run = (stock) => chain(points, stock.series, (value) => value.stocks?.[stock.symbol] ?? null);
   // 지수의 사슬. 지도 날짜에서 출발해 체결가가 있는 종목이 하나라도 있는 값을 잇는다. 위 줄 글씨와 단추의 세션을 정한다.
-  const lead = () => chain(past ? null : points, [[map.dates[n], 1]], (value) => (Object.values(value.stocks || {}).some((v) => v != null) ? 1 : null));
+  const lead = () => chain(points, [[map.dates[n], 1]], (value) => (Object.values(value.stocks || {}).some((v) => v != null) ? 1 : null));
   // 정규장 다음 단추의 세션. 사슬의 가장 늦은 값이 없으면 지도 값의 애프터장 체결가가 있을 때만 애프터마켓이다.
   const kindOf = () => {
     const { regular, late: next } = lead();
@@ -55,9 +54,8 @@ export function indexMap(head, map, index, date, watch) {
     return value == null ? [null, null] : [value, (value / regular.price - 1) * 100];
   };
   const seg = sessionSeg((on) => { late = on; chosen = true; draw(); });
-  // 세션 단추는 지난 리포트가 아니면 항상 둔다. 사슬의 가장 늦은 값이 정규장 값이면(`kindOf`가 `null`) 해 그림 하나가 눌러도 반응하지 않는다.
+  // 세션 단추는 항상 둔다. 사슬의 가장 늦은 값이 정규장 값이면(`kindOf`가 `null`) 해 그림 하나가 눌러도 반응하지 않는다.
   const segment = () => {
-    if (past) { seg.box.remove(); late = false; seg.mark(false); return; }
     const kind = kindOf();
     seg.rename(kind ?? "regular");
     if (!kind) late = false;
@@ -78,14 +76,12 @@ export function indexMap(head, map, index, date, watch) {
       tile.classList.toggle("move", !!value && moveShown(value, moves.time, quote(tile.stock)[0] ?? run(tile.stock).regular.price));
     });
   };
-  if (!past) {
-    box.style.setProperty("--index", INDEX[index][0]);
-    newsMoves(index).then((found) => {
-      if (life.signal.aborted || !found?.time) return;
-      moves = found;
-      outline();
-    }, () => {});
-  }
+  box.style.setProperty("--index", INDEX[index][0]);
+  newsMoves(index).then((found) => {
+    if (life.signal.aborted || !found?.time) return;
+    moves = found;
+    outline();
+  }, () => {});
   const untip = () => { tip?.tile.classList.remove("on"); tip?.remove(); tip = null; };
   // 위 줄 기준 시각 글씨. 고른 값이 멈춰 있으면(`stale`) "휴장"과 지금 시각을 쓴다.
   const stamp = () => {
@@ -168,10 +164,8 @@ export function indexMap(head, map, index, date, watch) {
     const stock = tile.stock, [now, move] = quote(stock);
     tip = Object.assign(document.createElement("div"), { className: "bubble quote" });
     tip.tile = tile;
-    // 종목 상세는 늘 최신 값을 보이므로, 지난 리포트의 말풍선에는 상세로 가는 단추를 두지 않는다.
-    const past = document.documentElement.classList.contains("past");
     tip.innerHTML = `<b></b><p class="price"><span></span><span class="${tone(move ?? 0)}"></span></p><p class="lead"></p>`
-      + (past ? "" : '<button type="button">자세히 보기<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>');
+      + '<button type="button">자세히 보기<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>';
     tip.querySelector("b").textContent = stock.name;
     const [value, change] = tip.querySelectorAll("p.price span");
     value.textContent = now != null ? price(now, "달러") : `${SESSION_NAME[kindOf()]} 체결 없음`;
@@ -180,7 +174,7 @@ export function indexMap(head, map, index, date, watch) {
     lead.textContent = (stock.about || "").split(/(?<=다\.)\s+/)[0];
     lead.hidden = !stock.about;
     const session = !seg.box.isConnected ? {} : { session: !late ? "regular" : kindOf() ?? "regular" };
-    tip.querySelector("button")?.addEventListener("click", () => { feelPress(); visit(key, { stock: stock.symbol, ...session }); });
+    tip.querySelector("button").addEventListener("click", () => { feelPress(); visit(key, { stock: stock.symbol, ...session }); });
     board.append(tip);
     tile.classList.add("on");
     // 키보드로 누르면 누른 자리가 없으므로 칸 가운데에 띄운다.

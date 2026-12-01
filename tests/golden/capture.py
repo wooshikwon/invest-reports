@@ -1,4 +1,4 @@
-"""미니 앱 화면 열한 개를 띄워 화면마다 `main`의 정규화한 HTML과 PNG를 저장한다.
+"""미니 앱 화면 아홉 개를 띄워 화면마다 `main`의 정규화한 HTML과 PNG를 저장한다.
 
     python3 tests/golden/capture.py --ref v0.8 --out ~/data/invest-reports/golden/v0.8
     python3 tests/golden/capture.py --ref /path/to/built --out /tmp/golden-new --only asset,trades
@@ -201,10 +201,6 @@ def calendar(run):
     return page
 
 
-def past(run):
-    return run.open("?r=20261118-nasdaq")
-
-
 def market(run):
     page = run.open()
     turn(page, "시장")
@@ -240,7 +236,7 @@ def nonowner(run):
 
 
 SCREENS = {screen.__name__: screen for screen in
-           (latest, issue, calendar, past, market, stock, asset, trades, glossary, nonowner)}
+           (latest, issue, calendar, market, stock, asset, trades, glossary, nonowner)}
 
 
 def dom(page) -> str:

@@ -16,6 +16,7 @@ import { tg } from "./telegram";
 export let query = new URLSearchParams(location.search);
 // 지수 단추로 고른 리포트는 주소의 `r`로 다시 연다. 텔레그램은 다시 연 뒤에도 처음 받은 `start_param`을 그대로 주므로 `r`을 먼저 읽는다.
 // 홈 화면 바로가기는 `start_param` 없이 미니 앱을 열므로, 키가 없으면 리포트를 받기 전에 `r/index.json`에서 키를 정한다. 키는 지수 단추로 마지막에 고른 지수(`index`, 없으면 나스닥)의 가장 늦은 리포트다.
+// 날짜가 붙은 키(`{YYYYMMDD}-{지수}`)는 이슈 화면에서만 그 리포트를 가리킨다. 다른 화면은 그 지수의 가장 늦은 리포트 키로 바꿔 쓰므로, 리포트 화면은 늘 지수의 가장 늦은 리포트를 그린다.
 // 주소에 `issue`가 있으면 리포트 대신 그 번호의 이슈 하나를 보이는 이슈 화면을 그리고, `at`이 있으면 히스토리에서 그 날짜 항목을 고른다.
 // 주소에 `stock`이 있으면 이슈 화면과 같은 틀에 그 티커의 종목 상세를 그린다.
 // 주소에 `news`가 있으면 같은 틀에 그 ID의 종목 뉴스 기사를 그린다. `ticker`가 있으면 종목 상세에서 연 기사이고, 이전·다음 기사를 그 종목의 기사 목록에서 고른다.
@@ -69,7 +70,7 @@ export let life = new AbortController();
 // 뒤로 가기로 돌아온 화면이면 `returned`가 참이다. 처음 연 문서는 브라우저가 알려 주는 이동 종류로, 그 자리에서 다시 그린 화면은 기록 이동(`popstate`)인지로 정한다.
 export let returned = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
 // 지수 단추와 뒤로 가기는 문서를 다시 열지 않고 그 자리에서 화면을 다시 그린다(`reshow`). 리포트 키와 깊이는 바뀐 기록에서 다시 읽는다.
-// 앞 화면은 새 화면을 그리기 직전에 걷는다(`leave`). 지수 단추, 과거 리포트 띠, 시세 줄, 바로가기 알약, 뒤로 가기 띠, 말풍선, 그림 카드의 지수색 칠을 지우고,
+// 앞 화면은 새 화면을 그리기 직전에 걷는다(`leave`). 지수 단추, 시세 줄, 바로가기 알약, 뒤로 가기 띠, 말풍선, 그림 카드의 지수색 칠을 지우고,
 // 실시간 값을 받는 곳을 비운 뒤 화면을 맨 위로 옮긴다.
 export const leave = () => {
   forget();
@@ -77,11 +78,10 @@ export const leave = () => {
   unpress();
   document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .back-edge, .back-ring, nav.jump, body > .bubble").forEach((node) => node.remove());
   document.getElementById("index-ink")?.ownerSVGElement.remove();
-  document.documentElement.classList.remove("past", "edging");
+  document.documentElement.classList.remove("edging");
   masthead.classList.remove("stuck", "belled");
   topGlass.classList.remove("off");
   report.classList.remove("flow");
-  document.getElementById("past").textContent = "";
   ticker.textContent = "";
   pageName.textContent = "";
   scrollTo(0, 0);
@@ -111,8 +111,15 @@ export function present() {
     paint();
     if (depth > 0 && !query.get("issue") && !query.get("news") && !query.get("alerts") && !symbol && !trades) backEdge();
   };
-  (/^\d{8}-[a-z]+$/.test(key) ? Promise.resolve(key) : listed.then((listing) => latest(listing, trades || (INDEX[key] ? key : INDEX[kept("index")] ? kept("index") : "nasdaq")))).then((found) => {
+  const dated = /^\d{8}-[a-z]+$/.test(key);
+  const index = trades || (dated ? key.split("-")[1] : INDEX[key] ? key : INDEX[kept("index")] ? kept("index") : "nasdaq");
+  (dated && query.get("issue") ? Promise.resolve(key) : listed.then((listing) => latest(listing, index))).then((found) => {
     if (!found) throw new Error("no report");
+    // 주소의 `r`이 가장 늦은 리포트가 아니었으면 기록의 주소도 그 키로 바꿔, 다시 연 화면과 뒤로 가기가 같은 리포트를 연다.
+    if (query.get("r") && query.get("r") !== found) {
+      query.set("r", found);
+      history.replaceState(history.state, "", `?${query}`);
+    }
     key = found;
     if (trades) {
       arrive();

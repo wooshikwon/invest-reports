@@ -76,7 +76,6 @@ OTHER = f"?r={BIOTECH}"
 SCREENS = {
     "latest": ("", f"?r={fixtures.BASE_KEY}", OTHER, None, 1, "base"),
     "issue": (f"?r={fixtures.BASE_KEY}&issue=1", f"?r={fixtures.BASE_KEY}&issue=1", f"?r={fixtures.BASE_KEY}&issue=2", None, 1, "base"),
-    "past": ("?r=20261118-nasdaq", "?r=20261118-nasdaq", OTHER, None, 1, "base"),
     "market": ("", f"?r={fixtures.BASE_KEY}", OTHER, "시장", 1, "base"),
     "asset": ("", f"?r={fixtures.BASE_KEY}", OTHER, "자산", 1, "base"),
     "stock": (f"?r={fixtures.BASE_KEY}&stock=NVDA", f"?r={fixtures.BASE_KEY}&stock=NVDA", f"?r={fixtures.BASE_KEY}&stock=NVDA", None, 1, "base"),

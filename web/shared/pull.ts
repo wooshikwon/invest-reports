@@ -7,7 +7,7 @@ import { feelPress, haptic } from "./telegram";
 // 리포트는 `report.html`과 `r/index.json`의 `parts`에 적힌 `history.json`·`cards.json`을 새로 받는다.
 // 새로 받기가 손을 떼기 전에 끝나도 호는 계속 돈다. 손을 떼면 본문은 웹뷰의 튕김으로 제자리로 돌아가고, 표시는 위쪽 높이 바로 아래로 옮겨 붙어 돈다(`hold`).
 // 새로 받기가 끝나면 미니 앱을 다시 연다.
-// 다시 연 문서는 `sessionStorage`의 `pulled`를 읽어 표시를 같은 자리에 두고, 앞 문서에서 돌던 각도부터 호를 이어 돌린다. 과거 리포트 띠도 앞 문서처럼 먼저 세운다.
+// 다시 연 문서는 `sessionStorage`의 `pulled`를 읽어 표시를 같은 자리에 두고, 앞 문서에서 돌던 각도부터 호를 이어 돌린다.
 // 리포트는 앞 문서가 막 새로 받은 사본을 서버에 다시 묻지 않고 쓰고, 다 그릴 때까지 본문을 감춘다. 리포트를 다 그리면(`landed`) 본문이 나타나고
 // 새로고침 완료 동작을 보인 뒤 표시가 0.45초에 걸쳐 작아지며 사라진다(`slow`).
 // 110px에 닿기 전에 떼면 새로 받지 않고, 표시는 본문과 함께 올라가며 흐려진다. 새로 받기에 실패하면 다시 열지 않고 표시를 감춘다.
@@ -71,7 +71,7 @@ export function initPull() {
     hold();
     Promise.all([fetching, new Promise((done) => setTimeout(done, 250))]).then(([ok]) => {
       if (ok) {
-        sessionStorage.setItem("pulled", JSON.stringify({ spun, past: document.documentElement.classList.contains("past") }));
+        sessionStorage.setItem("pulled", JSON.stringify({ spun }));
         return location.reload();
       }
       fetching = null;
@@ -90,7 +90,6 @@ export function initPull() {
   // 새로고침 완료 동작은 호를 온전한 원으로 닫고 원 둘레에서 흰 고리를 한 번 퍼뜨리는 것이다. 고리가 거의 퍼진 뒤 표시를 닫는다.
   if (pulled) {
     fetching = Promise.resolve(true);
-    if (pulled.past) document.documentElement.classList.add("past");
     pull.querySelector("svg").style.animationDelay = `${-((Date.now() - pulled.spun) % 800)}ms`;
     pull.classList.add("spin", "hold", "ready");
     pull.style.opacity = 1;

@@ -182,8 +182,8 @@ function stockDetail(data) {
       const kind = kindOf();
       seg.rename(kind ?? "regular");
       seg.mark(late);
-      // 마지막 종가를 보는 지난 리포트가 아닌 화면은 마지막 종가 뒤의 값이 없어도 해 그림 단추를 두고, 눌러도 반응하지 않는다.
-      if (shown || (stop === last && !document.documentElement.classList.contains("past"))) top.append(seg.box); else seg.box.remove();
+      // 마지막 종가를 보는 화면은 마지막 종가 뒤의 값이 없어도 해 그림 단추를 두고, 눌러도 반응하지 않는다.
+      if (shown || stop === last) top.append(seg.box); else seg.box.remove();
       const closed = on && stale(shown[4]);
       asof.textContent = closed ? closedText() : on ? shown[1] : sessionAt("정규장", closeAt(closes[stop][0]));
       asof.dataset.kind = closed ? "closed" : on ? kind : "regular";

@@ -105,8 +105,8 @@ export const chain = (points: Record<string, any> | null | undefined, closes: [s
   return { regular, late };
 };
 
-// 실시간 값을 쓰는 리포트(가장 늦은 리포트)를 보는 동안에만 정시마다 받는다. 지난 리포트(`past`)는 연 때 한 번만 받는다.
-const live = () => hooks.length > 0 && !document.documentElement.classList.contains("past");
+// 실시간 값을 쓰는 화면이 있는 동안 정시마다 받는다.
+const live = () => hooks.length > 0;
 const tick = () => ask().then((changed) => hooks.forEach(({ hook, each, signal }) => signal.aborted || (changed || each) && hook(found)));
 
 // 화면은 `subscribe(hook)`으로만 실시간 값을 받는다. 받아 둔 값이 있으면 그 값으로, 없으면 받은 뒤 `hook`을 부르고, 그 뒤로는 값이 바뀐 회차에만 다시 부른다.

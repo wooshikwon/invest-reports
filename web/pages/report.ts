@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { assets } from "./asset";
-import { events, freeze } from "./calendar";
+import { events } from "./calendar";
 import { issueCharts, section } from "./issue";
 import { indicators } from "./macro";
 import { indexMap } from "./market";
@@ -84,11 +84,6 @@ function reportPage(body, listing, cards, history, given) {
     }, true);
   }
   const date = entry ? entry.date : `${key.slice(0, 4)}-${key.slice(4, 6)}-${key.slice(6, 8)}`;
-  if (!isLatest) {
-    const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    document.getElementById("past").textContent = `${Math.max(1, Math.round((Date.parse(today) - Date.parse(date)) / 864e5))}일 전 리포트 탐색 중`;
-    document.documentElement.classList.add("past");
-  }
   report.innerHTML = body;
   const outlook = [...report.querySelectorAll("h2")].find((h) => h.textContent.trim() === "1개월 지수 방향 예측");
   // 리포트의 "1개월 지수 방향 예측" 절은 "지수와 예측"이라는 제목으로 보인다. 제목으로 절을 찾는 코드는 이 제목을 쓴다.
@@ -137,8 +132,6 @@ function reportPage(body, listing, cards, history, given) {
   const land = !focus && landKey === key;
   if (land) sessionStorage.removeItem("land");
   if (!focus) {
-    // 노드를 옮기면 넘기기 묶음의 스크롤 위치가 처음으로 돌아가므로, 막을 씌울 상자는 묶음을 만들기 전에 만든다.
-    if (document.documentElement.classList.contains("past")) freeze("이벤트 캘린더", latest(listing, key.split("-")[1]));
     events(date, listing);
     help();
     newsTab(index);
