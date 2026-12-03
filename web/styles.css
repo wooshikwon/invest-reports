@@ -542,7 +542,7 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
 .gauge.summary .state.up { color: #ff5c5c; }
 .gauge.summary .state.down { color: #5b9bff; }
 .gauge.ink .state i { background: var(--index-ink); }
-:is(.gauge.summary .val b.ink, .gauge.ink .state span) { background: var(--index-ink); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:is(.gauge.summary .val b.ink, .gauge.ink .state span, .gauge .ctx.ink) { background: var(--index-ink); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .gauge.summary .val b .sep { margin: 0 .28em; font-weight: 400; color: var(--dim); }
 /* 예측과 일정 카드는 25~75% 범위 오른쪽에 10~90% 범위(`wide`)를 작은 회색 글씨로 덧붙인다. */
 .gauge.summary .val b .wide { margin-left: 10px; font-size: 13px; font-weight: 600; color: var(--hint); -webkit-text-fill-color: var(--hint); }
