@@ -37,9 +37,11 @@ SECTIONS = """() => ({ heads: [...document.querySelectorAll('#report > h2')].map
 MARK = """() => { const take = (n) => { const c = getComputedStyle(n); return [c.fontSize, c.fontWeight, c.backgroundImage, c.color]; };
   const probe = document.querySelector('#report .issue-page.on').appendChild(document.createElement('h4')).appendChild(document.createElement('mark'));
   const want = take(probe); probe.parentNode.remove(); return [want, take(document.querySelector('.move-box .move-top mark'))]; }"""
-# 지도의 보이는 칸마다 [티커, 테두리 표식, 그림자].
-TILES = """() => [...document.querySelectorAll('.indexmap .board > button')].filter((t) => t.offsetParent)
-  .map((t) => [t.stock.symbol, t.classList.contains('move'), getComputedStyle(t).boxShadow])"""
+# 지도의 보이는 칸마다 [티커, 테두리 표식, 테두리 방향, 테두리 칠, 테두리 안쪽 여백, 그림자]. 테두리는 칸의 `::after`가 그린다.
+TILES = """() => [...document.querySelectorAll('.indexmap .board > button')].filter((t) => t.offsetParent).map((t) => {
+  const ring = getComputedStyle(t, '::after');
+  return [t.stock.symbol, t.classList.contains('move'), t.classList.contains('up') ? 'up' : t.classList.contains('down') ? 'down' : null,
+          ring.content === 'none' ? null : ring.backgroundImage, ring.content === 'none' ? null : ring.top, getComputedStyle(t).boxShadow]; })"""
 # 실제 회차(2026-11-25 06:00)에 AMD가 받은 사유 줄. 종목 상세 블록 스크린숏에 쓴다.
 AMD_LINES = ["AMD 주가가 6.8% 내려 지수보다 5.39%포인트 더 내렸다.",
              "AMD는 23일(현지 시각) 재매도용 주식 3억 3,693만 주를 증권거래위원회에 등록했고, 이 가운데 3억 2,000만 주는 오픈AI와 메타의 워런트 주식이다.",
@@ -47,6 +49,8 @@ AMD_LINES = ["AMD 주가가 6.8% 내려 지수보다 5.39%포인트 더 내렸�
              "같은 24일에 엔비디아가 전날 31% 오른 뒤 5%가량 내려 상승분을 되돌리면서 반도체주가 함께 내렸다.",
              "AMD·마이크론·브로드컴도 이날 7%가량 내렸다."]
 NASDAQ_INK, BIOTECH_INK = "rgb(143, 188, 230)", "rgb(174, 156, 230)"
+# 지도 칸의 급등락 테두리. 오름 분석은 장미색에서 살구색, 내림 분석은 하늘색에서 보라 기운 파랑이다.
+RING = {"up": "linear-gradient(135deg, rgb(245, 154, 156), rgb(245, 192, 142))", "down": "linear-gradient(135deg, rgb(143, 208, 240), rgb(163, 160, 242))"}
 
 
 def check(name: str, ok: bool, detail=""):
@@ -200,8 +204,10 @@ def main() -> int:
         tiles = page.evaluate(TILES)
         marked = sorted(t[0] for t in tiles if t[1])
         check("나스닥 지도는 블록이 보이는 종목의 칸만 테두리를 두른다", marked == ["META", "NVDA"], str(marked))
-        check("테두리는 나스닥 지수색 안쪽 2px다", all(t[2] == f"{NASDAQ_INK} 0px 0px 0px 2px inset" for t in tiles if t[1]), str([t for t in tiles if t[1]]))
-        check("테두리가 없는 칸은 그림자가 없다", all(t[2] == "none" for t in tiles if not t[1]), str({t[2] for t in tiles if not t[1]}))
+        rings = {t[0]: t[2:] for t in tiles if t[1]}
+        check("오름 사유(NVDA)는 빨강 계열, 내림 사유(META)는 파랑 계열 그라데이션 테두리다",
+              rings == {"NVDA": ["up", RING["up"], "0px", "none"], "META": ["down", RING["down"], "0px", "none"]}, str(rings))
+        check("테두리가 없는 칸은 방향 표식, 테두리, 그림자가 없다", all(t[2:] == [None, None, None, "none"] for t in tiles if not t[1]), str({tuple(t[2:]) for t in tiles if not t[1]}))
         capture.top(page, page.locator("main h2", has_text="한 눈에 보기"))
         page.locator(".indexmap").filter(visible=True).first.screenshot(path=str(shots / "map.png"))
         page.locator("main h2", has_text="한 눈에 보기").filter(visible=True).first.locator("button.help").click()
@@ -212,9 +218,9 @@ def main() -> int:
         capture.settle(page, 400)
         page.locator(".indexmap .board > button.move").filter(visible=True).first.click()
         capture.settle(page, 400)
-        picked = page.evaluate("() => { const t = document.querySelector('.indexmap .board > button.on'); return [t.classList.contains('move'), getComputedStyle(t).boxShadow]; }")
-        check("테두리 칸을 누르면 흰 3px 선택 표시 안쪽에 지수색 테두리가 이어진다",
-              picked[0] and picked[1] == f"rgba(255, 255, 255, 0.85) 0px 0px 0px 3px inset, {NASDAQ_INK} 0px 0px 0px 5px inset", str(picked))
+        picked = page.evaluate("() => { const t = document.querySelector('.indexmap .board > button.on'), ring = getComputedStyle(t, '::after'); return [t.classList.contains('move'), getComputedStyle(t).boxShadow, ring.top, ring.paddingTop]; }")
+        check("테두리 칸을 누르면 흰 3px 선택 표시 안쪽에 급등락 테두리 2px가 이어진다",
+              picked == [True, "rgba(255, 255, 255, 0.85) 0px 0px 0px 3px inset", "3px", "2px"], str(picked))
         page.mouse.click(5, 5)
         plain = page.evaluate("() => { const t = [...document.querySelectorAll('.indexmap .board > button')].find((t) => t.offsetParent && !t.classList.contains('move')); t.click(); return getComputedStyle(t).boxShadow; }")
         check("테두리 없는 칸의 선택 표시는 흰 3px다", plain == "rgba(255, 255, 255, 0.85) 0px 0px 0px 3px inset", plain)
@@ -239,7 +245,7 @@ def main() -> int:
         page = run.open(f"?r={LATEST_BIOTECH}")
         capture.turn(page, "시장")
         tiles = page.evaluate(TILES)
-        check("바이오 지도는 AMGN 칸만 바이오 지수색 테두리를 두른다", [t for t in tiles if t[1]] == [["AMGN", True, f"{BIOTECH_INK} 0px 0px 0px 2px inset"]], str([t for t in tiles if t[1]]))
+        check("바이오 지도는 AMGN 칸만 오름 테두리를 두른다", [t for t in tiles if t[1]] == [["AMGN", True, "up", RING["up"], "0px", "none"]], str([t for t in tiles if t[1]]))
         asked = [path for path in server.news_asked if path.startswith("/moves")]
         check("바이오 지도의 /moves 요청은 한 번이다", asked == ["/moves?index=biotech"], str(asked))
         run.close()

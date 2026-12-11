@@ -649,10 +649,17 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
 .indexmap .board > button :is(b, span) { overflow-wrap: normal; }
 .indexmap .board > button b { font-weight: 700; }
 .indexmap .board > button span { white-space: nowrap; font-size: .86em; font-weight: 600; color: rgba(255, 255, 255, .78); font-variant-numeric: tabular-nums; }
-/* 종목 상세에 급등락 분석 블록이 보이는 종목의 칸은 지수색 안쪽 2px 테두리를, 말풍선을 띄운 칸은 흰 안쪽 3px 테두리를 두른다. 두 표시가 겹치면 흰 테두리 안쪽에 지수색 2px를 잇는다. */
-.indexmap .board > button.move { box-shadow: inset 0 0 0 2px var(--index); }
+/* 종목 상세에 급등락 분석 블록이 보이는 종목의 칸은 안쪽 2px 테두리를, 말풍선을 띄운 칸은 흰 안쪽 3px 테두리를 두른다. 두 표시가 겹치면 흰 테두리 안쪽에 급등락 테두리 2px를 잇는다.
+   급등락 테두리는 오름 분석(`up`)이면 장미색에서 살구색으로, 내림 분석(`down`)이면 하늘색에서 보라 기운 파랑으로 가는 그라데이션이다. 지수색처럼 밝은 두 색을 이어, 칸 바탕의 진한 빨강·파랑과 겹쳐도 테두리가 드러난다.
+   그라데이션은 box-shadow로 그리지 못하므로 칸을 덮는 `::after`의 바탕에 칠하고, 안쪽 2px만 남기도록 가운데를 마스크로 뺀다. */
+.indexmap .board > button.up { --move: #f59a9c; --move-to: #f5c08e; }
+.indexmap .board > button.down { --move: #8fd0f0; --move-to: #a3a0f2; }
+.indexmap .board > button.move::after { content: ""; position: absolute; inset: 0; padding: 2px; border-radius: inherit; pointer-events: none;
+                                        background: linear-gradient(135deg, var(--move), var(--move-to));
+                                        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+                                        mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 .indexmap .board > button.on { box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .85); }
-.indexmap .board > button.move.on { box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .85), inset 0 0 0 5px var(--index); }
+.indexmap .board > button.move.on::after { inset: 3px; border-radius: 2px; }
 .bubble.quote { padding: 12px 14px 6px; width: min(280px, calc(100vw - 48px)); box-sizing: border-box; }
 .bubble.quote b { position: relative; z-index: 1; display: block; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap;
                   overflow: hidden; text-overflow: ellipsis; }

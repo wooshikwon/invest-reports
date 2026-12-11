@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { newsMoves } from "./news";
-import { INDEX, masthead } from "../shared/chrome";
+import { masthead } from "../shared/chrome";
 import { price, signed, tone } from "../shared/format";
 import { key, life, visit } from "../shared/route";
 import { chain } from "../shared/live";
@@ -20,7 +20,8 @@ import { feelPress } from "../shared/telegram";
 // 칸을 누르면 누른 자리 위(위에 자리가 없으면 아래)에 말풍선을 띄워 종목 이름, 고른 값과 등락률, 종목 설명 첫 문장을 쓰고, 말풍선의 단추로 그 종목의 상세 화면(`stock`)을 연다.
 // 단추가 있으면 상세 화면 주소에 고른 세션(`session`)을 적어 상세 화면의 주가 카드가 같은 세션으로 열리게 한다.
 // 말풍선을 띄운 종목의 칸은 흰 테두리로 표시한다. 같은 칸을 다시 누르거나 지도 밖을 누르면 말풍선을 닫는다.
-// 가장 늦은 리포트는 종목 뉴스 회차의 급등락 사유(`pages/news.ts` `newsMoves`)를 지수마다 한 번 받아, 종목 상세의 급등락 분석 블록이 보이는 종목의 칸에 지수색(`INDEX[index][0]`) 테두리를 두른다.
+// 가장 늦은 리포트는 종목 뉴스 회차의 급등락 사유(`pages/news.ts` `newsMoves`)를 지수마다 한 번 받아, 종목 상세의 급등락 분석 블록이 보이는 종목의 칸에 테두리를 두른다.
+// 테두리는 사유의 방향(`direction`)이 오름이면 빨강 계열(`up`), 내림이면 파랑 계열(`down`) 그라데이션이다.
 // 판정은 블록과 같은 함수(`shared/moves.ts` `moveShown`)이고, 지금 체결가는 칸에 쓴 값의 체결가, 그 값이 없으면 정규장 값이다. 실시간 값을 받을 때마다 다시 판정하고, Worker가 답하지 않으면 테두리를 두르지 않는다.
 // `watch(hook)`은 실시간 값을 받을 때마다 그 지수의 날짜 지점별 값(`points`)으로 `hook`을 부른다.
 export function indexMap(head, map, index, date, watch) {
@@ -73,10 +74,12 @@ export function indexMap(head, map, index, date, watch) {
     if (!moves) return;
     board.querySelectorAll(":scope > button").forEach((tile) => {
       const value = moves.tickers[tile.stock.symbol];
-      tile.classList.toggle("move", !!value && moveShown(value, moves.time, quote(tile.stock)[0] ?? run(tile.stock).regular.price));
+      const shown = !!value && moveShown(value, moves.time, quote(tile.stock)[0] ?? run(tile.stock).regular.price);
+      tile.classList.toggle("move", shown);
+      tile.classList.toggle("up", shown && value.direction === "up");
+      tile.classList.toggle("down", shown && value.direction !== "up");
     });
   };
-  box.style.setProperty("--index", INDEX[index][0]);
   newsMoves(index).then((found) => {
     if (life.signal.aborted || !found?.time) return;
     moves = found;
