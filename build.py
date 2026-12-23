@@ -348,7 +348,7 @@ def card_frame(date: str, folder: Path, scale: float) -> dict | None:
 
     `base`는 기준 가격에 `scale`(`card_scale`)을 곱한 값이다.
     `days`는 기준 가격 날짜에서 시작하는 거래일, `predict`는 그 거래일마다 25·50·75% 가격, `tree`는 수익률 분위수(%)와 발표일이 같은 사안의 묶음·가로축 날짜,
-    `chart`는 체류 적분 밀도다. 가로축의 첫 날짜는 기준 가격 날짜가 아니라 리포트 날짜로 적는다.
+    `chart`는 체류 적분 밀도와 그날의 배율 민감도(`sensitivity`)다. 민감도를 적지 않은 리포트의 `chart`에는 `sensitivity`가 없다. 가로축의 첫 날짜는 기준 가격 날짜가 아니라 리포트 날짜로 적는다.
     """
     path = folder / "system" / "simulation.json"
     simulation = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
@@ -369,6 +369,7 @@ def card_frame(date: str, folder: Path, scale: float) -> dict | None:
                      "events": [[day, names, month_day(days[day])] for day, names in sorted(same.items())],
                      "ticks": [[t, month_day(days[t] if t else date)] for t in range(0, horizon + 1, TICK_STEP)]},
             "chart": {**{k: density[k] for k in ("low", "high", "points", "mean")},
+                      **{k: density[k] for k in ("sensitivity",) if k in density},
                       **{k: [round(v, 4) for v in density[k]] for k in ("today", "quiet")}}}
 
 

@@ -399,3 +399,14 @@ def test_carried_issue_keeps_the_cover_of_the_report_that_wrote_it(tmp_path):
     marked = build.mark_issue_carry(body, bundles, "nasdaq", out)
     assert '<h3 data-cover="r/20261123-nasdaq/issue-2-2.webp" data-issue="x" data-summary="요약이다.">1. 옮긴 이슈</h3>' in marked
     assert "옛 본문" in marked and "오늘 본문" not in marked
+
+
+def test_card_frame_carries_the_sensitivity_only_when_the_report_has_it(tmp_path):
+    (tmp_path / "system").mkdir()
+    (tmp_path / "path-bands.json").write_text(json.dumps({"price_base": 100.0}), encoding="utf-8")
+    density = {"low": -0.9, "high": 0.9, "points": 3, "mean": -0.1, "today": [0.0, 1.0, 0.0], "quiet": [0.0, 1.0, 0.0]}
+    for extra in ({}, {"sensitivity": 1.25}):
+        simulation = {"quantiles": {"days": ["2026-12-22", "2026-12-23"], **{f"q{q}": [0.0, 0.0] for q in (5, 10, 25, 50, 75, 90, 95)}},
+                      "issues": [], "density": {**density, **extra}}
+        (tmp_path / "system" / "simulation.json").write_text(json.dumps(simulation), encoding="utf-8")
+        assert build.card_frame("2026-12-23", tmp_path, 1.0)["chart"] == {**density, **extra}

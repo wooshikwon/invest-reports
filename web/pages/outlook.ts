@@ -508,15 +508,16 @@ export function summaryCards(data, view) {
   })();
 
   // 권장 배율: 경로마다의 평균 배율 분포를 오늘 판단(판단 색)과 이슈가 없을 때의 기준(회색)으로 그리고, 평균 배율에 세로선을 긋는다.
+  // 배율은 1 + 민감도 × 체류 적분이다. 분포의 가로축, 평균, 밴드 눈금에 같은 민감도(`sensitivity`, 없는 리포트는 1)를 곱한다.
   const chart = (() => {
     const c = card("지수 추종 = 1.0", true), s = c.svg;
     const L = 4, R = W - 4, T = 22;
     return {
       box: c.box,
       show(f) {
-        const den = f.chart, n = den.points, m = 1 + den.mean;
+        const den = f.chart, n = den.points, k = den.sensitivity ?? 1, m = 1 + k * den.mean;
         c.head("", m.toFixed(3));
-        const xs = Array.from({ length: n }, (_, i) => 1 + den.low + (den.high - den.low) * i / (n - 1));
+        const xs = Array.from({ length: n }, (_, i) => 1 + k * (den.low + (den.high - den.low) * i / (n - 1)));
         const X = (v) => L + (v - xs[0]) / (xs[n - 1] - xs[0]) * (R - L), peak = Math.max(...den.today, ...den.quiet);
         const Y = (v) => B - v / peak * (B - T);
         const area = (values) => `M${X(xs[0])} ${B}L${values.map((v, i) => `${X(xs[i])} ${Y(v)}`).join("L")}L${X(xs[n - 1])} ${B}Z`;
@@ -526,9 +527,10 @@ export function summaryCards(data, view) {
         s.append(shape("line", { x1: X(1), x2: X(1), y1: T, y2: B, stroke: "#A7ABB0", "stroke-width": 1, "stroke-dasharray": "2 3" }));
         s.append(shape("line", { x1: X(m), x2: X(m), y1: T, y2: B, stroke: color, "stroke-width": 1.6 }));
         s.append(shape("line", { x1: L, x2: R, y1: B, y2: B, stroke: DIMS }));
-        [[0.5, "E 큰 하락"], [0.75, "D 하락"], [1, "C 횡보"], [1.25, "B 상승"], [1.5, "A 큰 상승"]].forEach(([v, text]) => {
+        [[-0.5, "E 큰 하락"], [-0.25, "D 하락"], [0, "C 횡보"], [0.25, "B 상승"], [0.5, "A 큰 상승"]].forEach(([center, text]) => {
+          const v = 1 + k * center;
           s.append(shape("line", { x1: X(v), x2: X(v), y1: B, y2: B + 4, stroke: DIMS }));
-          s.append(shape("text", { x: X(v), y: B + 17, "font-size": 11, fill: Math.abs(v - m) < 0.125 ? "#EAEAEA" : DIMS, "text-anchor": "middle" }, text));
+          s.append(shape("text", { x: X(v), y: B + 17, "font-size": 11, fill: Math.abs(center - den.mean) < 0.125 ? "#EAEAEA" : DIMS, "text-anchor": "middle" }, text));
         });
       },
     };
