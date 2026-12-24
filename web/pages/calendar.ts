@@ -5,7 +5,7 @@ import { feelPress } from "../shared/telegram";
 // 이벤트 캘린더를 발표가 주가에 닿는 거래일마다 한 장으로 모아 넘기는 묶음으로 바꾸고, 위에 날짜 띠를 둔다.
 // 날짜 띠에는 리포트 날짜 뒤 35일까지 이벤트가 있는 날짜와 리포트 날짜를 두고, 리포트 날짜 전에는 `build.py`가 넣은 지난 이벤트의 날짜를 모두 둔다.
 // 거래일은 `build.py`가 소제목에 단 `data-day`를 쓰고, 35일 뒤 이벤트는 지운다. 예측과 예측과 일정 카드도 같은 거래일에 일정을 둔다. 처음에는 리포트 날짜를 보여 주고,
-// 그날 이벤트가 없으면 빈 안내 한 줄을 둔다. 날짜를 누르면 그 날짜의 장으로 넘어가고, 절 제목 줄의 "오늘 보기" 단추를 누르면 리포트 날짜의 장으로 넘어간다. 이벤트는 소제목과 갈래 블록을 늘 펼쳐 둔다.
+// 그날 이벤트가 없으면 빈 안내 한 줄을 둔다. 날짜를 누르면 그 날짜의 장으로 넘어가고, 다른 날짜를 보는 동안 절 제목 줄에 뜨는 "오늘 보기" 단추를 누르면 리포트 날짜의 장으로 넘어간다. 이벤트는 소제목과 갈래 블록을 늘 펼쳐 둔다.
 export function events(date, listing) {
   const head = [...report.querySelectorAll("h2")].find((h) => h.textContent.trim() === "이벤트 캘린더");
   if (!head) return;
@@ -63,7 +63,13 @@ export function events(date, listing) {
     else sliding = glide(bar.scrollLeft, left, (x) => (bar.scrollLeft = x), () => (sliding = null));
   };
   bar.addEventListener("touchstart", () => { sliding?.(); sliding = null; }, { passive: true });
+  // 절 제목 줄 오른쪽 끝의 "오늘 보기" 단추는 리포트 날짜를 고르고, 리포트 날짜를 보는 동안에는 숨긴다. 절 제목의 글자는 `data-title`에 남긴다.
+  const today = Object.assign(document.createElement("button"), { type: "button", className: "today", textContent: "오늘 보기" });
+  today.addEventListener("click", () => { feelPress(); choose(first); });
+  head.dataset.title = head.textContent.trim();
+  head.append(today);
   const change = (i) => {
+    today.hidden = i === first;
     [...strip.children].forEach((button, j) => button.classList.toggle("on", i === j));
     seen = i;
     if (aim === null) reach(i); else if (aim === i) aim = null;
@@ -173,9 +179,4 @@ export function events(date, listing) {
     box.go(i);
   };
   [...strip.children].forEach((button, i) => button.addEventListener("click", () => choose(i)));
-  // 절 제목 줄 오른쪽 끝의 "오늘 보기" 단추는 리포트 날짜를 고른다. 절 제목의 글자는 `data-title`에 남긴다.
-  const today = Object.assign(document.createElement("button"), { type: "button", className: "today", textContent: "오늘 보기" });
-  today.addEventListener("click", () => { feelPress(); choose(first); });
-  head.dataset.title = head.textContent.trim();
-  head.append(today);
 }
