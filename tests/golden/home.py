@@ -6,9 +6,9 @@
 - 투자 페이지의 내 투자는 고른 지수의 평가금 합계와 총자산 대비 비중을 쓴다. 홈 값을 받지 못하면 비중 대신 그 사실을 쓴다.
 - 자산 상세 내역 화면의 첫 절은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다.
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
-- 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림을 한 목록에 쓴다. 누르면 자산 상세 내역 화면과 그 지수의 거래 내역 화면을 연다. 투자 페이지에서 끈 투자 알림도 목록에 남는다. 본인이 아니면 알림 설정만 있다.
+- 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림을 한 목록에 쓴다. 누르면 자산 상세 내역 화면과 그 지수의 거래 내역 화면을 연다. 투자 페이지에서 끈 투자 알림도 목록에 남는다. 누른 알림은 흐려지고, 읽지 않은 알림이 있는 동안 알림 단추에 빨간 점이 있다. 본인이 아니면 알림 설정만 있다.
 - 거래 상자는 화면의 60%를 넘지 않고, 띄운 동안 뒤의 페이지는 움직이지 않는다.
-- 자산 상세 내역 단추는 보던 달의 자산 상세 내역 화면을 열고, 뒤로 가면 보던 달의 홈으로 돌아온다. 자산 상세 내역 화면은 달을 넘기며 그림 카드 세 장, 그 아래 알림, 거래, 지출 예정을 보인다.
+- 자산 상세 내역 단추는 보던 달의 자산 상세 내역 화면을 열고, 뒤로 가면 보던 달의 홈으로 돌아온다. 자산 상세 내역 화면은 달을 넘기며 그림 카드 세 장과 거래를 보인다. 첫 절의 은행·카드 알림과 마지막 절의 정기 지출 항목은 어느 달에서나 같다.
 - 지수 밖 종목은 나스닥 화면의 상세 보유 종목에만 있고, 지수 금액에 들어가지 않는다.
 - 홈 서버가 500·503·504를 답하면 이유와 다시 시도 단추를 쓰고, 답을 되찾으면 홈을 그린다. 그린 뒤에 끊기면 그린 값 위에 그 사실과 값의 시각을 쓴다.
 - 달력은 달을 넘기고, 달마다 주의 수가 달라도 높이가 같다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓴다. 거래가 없는 달은 빈 안내를 쓴다.
@@ -53,9 +53,9 @@ LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySele
 def tight(server):
     """미납·잔고 부족 알림, 아홉 자리 금액, 긴 이름을 넣은 홈 값."""
     value = server.home
-    value["notices"] = [{"kind": "unpaid", "text": "카드 하나 대금 498,200원이 결제일에 다 빠져나가지 않았어요. 남은 금액은 120,000원이에요.", "date": "2026-11-16", "amount": 120000},
-                        {"kind": "short", "text": "11월 25일 카드 하나 대금보다 생활비 통장 잔고가 적어요.", "date": "2026-11-25", "amount": 123456789, "group": "g-x1"},
-                        {"kind": "stale", "text": "카드 하나의 값이 사흘 넘게 들어오지 않았어요."}]
+    value["notices"] = [{"id": "n-unpaid", "kind": "unpaid", "text": "카드 하나 대금 498,200원이 결제일에 다 빠져나가지 않았어요. 남은 금액은 120,000원이에요.", "date": "2026-11-16", "amount": 120000},
+                        {"id": "n-short", "kind": "short", "text": "11월 25일 카드 하나 대금보다 생활비 통장 잔고가 적어요.", "date": "2026-11-25", "amount": 123456789, "group": "g-x1"},
+                        {"id": "n-stale", "kind": "stale", "text": "카드 하나의 값이 사흘 넘게 들어오지 않았어요."}]
     value["accounts"][0]["balance"], value["cards"][0]["unpaid"], value["upcoming"][0]["amount"] = 1234567890, 123456789, 123456789
     value["entries"] += [{"id": "x1", "date": "2026-11-11", "time": "11:11", "kind": "spend", "source": "c1", "name": "이름이 아주 길어서 한 줄에 다 들어가지 않는 가맹점", "category": "확인 필요", "item": "이름이 아주 길어서 한 줄에 다 들어가지 않는 산 물건 이름 외 12개", "amount": 123456789, "group": "g-x1"},
                          {"id": "x2", "date": "2026-11-11", "time": "11:12", "kind": "income", "source": "a1", "name": "큰 입금", "category": "기타 수입", "item": "", "amount": 987654321, "group": "g-x2"}]
@@ -386,7 +386,7 @@ def monthly(t: Bench) -> None:
     server.home_status = None
     page.locator(".ledger [data-retry]").click()
     capture.settle(page)
-    t.check("지난 달에는 지출 예정 절이 없다", page.locator(".ledger h2:not(.tabbed):not(.asset-head)").all_inner_texts() == ["거래"] and page.locator(".ledger .notices").count() == 0, page.locator(".ledger h2").all_inner_texts())
+    t.check("지난 달에도 거래와 정기 지출 항목만 있다", page.locator(".ledger h2:not(.tabbed):not(.asset-head)").all_inner_texts() == ["거래", "정기 지출 항목"] and page.locator(".ledger .notices").count() == 0, page.locator(".ledger h2").all_inner_texts())
     t.shot(page, "ledger-past-390", True)
     page.locator(".ledger .month .prev").click()
     t.check("거래가 없는 달은 빈 안내", title.inner_text() == "2026년 9월" and page.locator(".ledger .empty").all_inner_texts() == ["지출이 없어요", "거래가 없어요"], page.locator(".ledger .empty").all_inner_texts())
@@ -399,8 +399,10 @@ def monthly(t: Bench) -> None:
     t.check("새로 고쳐도 보던 달을 연다", title.inner_text() == "2026년 8월", title.all_inner_texts())
     for _ in range(3):
         page.locator(".ledger .month .next").click()
-    dues = rows(page, ".home-dues")
-    t.check("이번 달은 지출 예정을 함께 보인다", title.inner_text() == "2026년 11월" and dues == {"카드 하나 대금": "−372,100원", "정기 상대 하나": "−700,000원"} and page.locator(".ledger h2:not(.tabbed):not(.asset-head)").all_inner_texts() == ["거래", "지출 예정"] and "2건 · 1,072,100원" in page.locator(".home-dues").inner_text(), dues)
+    dues, marks = rows(page, ".home-regulars"), page.locator(".home-regulars mark").all_inner_texts()
+    small = page.locator(".home-regulars .asset-item").nth(1).locator("small").all_inner_texts()
+    t.check("정기 지출 항목은 주기마다 건수와 합계를 쓴다", title.inner_text() == "2026년 11월" and marks == ["매월 2건 · 850,000원", "매년 1건"], marks)
+    t.check("정기 지출 항목마다 결제일과 종료일, 계좌를 쓴다", dues == {"정기 상대 하나": "−700,000원", "나누어 내는 물건": "−150,000원", "해마다 내는 회비": "금액 모름"} and small == ["매월 30일 · 2027.2.1까지", "저축 통장"], (dues, small))
     context.close()
 
     server, context, page = t.open()
@@ -430,6 +432,7 @@ def hiding(t: Bench) -> None:
     before = mine.count()
     mine.locator(".hide").click()
     after = mine.count()
+    t.check("투자 페이지에서 끈 알림은 읽은 알림이다", "gate-nasdaq" in page.evaluate("localStorage.getItem('alerts-read')"))
     bell(page)
     t.check("투자 페이지에서 끈 알림도 알림 화면에는 있다", (before, after) == (1, 0) and page.locator(".alert-tabs .pick", has_text="옵티마이저 게이트").count() == 1, (before, after))
     page.locator("button.back").click()
@@ -441,7 +444,7 @@ def hiding(t: Bench) -> None:
     page.locator(".home .month .next").click()
     capture.settle(page, 900)
     ledger(page)
-    t.check("일정만 있는 달도 자산 상세 내역 화면으로 연다", page.locator(".ledger .month h4").inner_text() == "2026년 12월" and "예정된 지출이 없어요" in page.locator(".home-dues").inner_text(), page.locator(".ledger .month h4").inner_text())
+    t.check("일정만 있는 달도 자산 상세 내역 화면으로 연다", page.locator(".ledger .month h4").inner_text() == "2026년 12월" and "거래가 없어요" in page.locator(".home-entries").inner_text(), page.locator(".ledger .month h4").inner_text())
     context.close()
 
 
@@ -467,6 +470,9 @@ def alerts(t: Bench) -> None:
     server, context, page = t.open(setup=tight)
     top = lambda selector: page.locator(selector).first.bounding_box()["y"]
     t.check("홈에는 알림이 없다", page.locator(".page.home .signal").count() == 0 and "카드 대금 미납" not in page.locator("main").inner_text())
+    fresh = lambda: "new" in page.locator(".alert-bell").get_attribute("class").split()
+    t.check("읽지 않은 알림이 있으면 알림 단추에 빨간 점", fresh() and page.locator(".alert-bell").get_attribute("aria-label") == "알림, 읽지 않은 알림 있음")
+    t.shot(page, "bell-390")
     page.evaluate("window.__same = 1")
     asked = len(page.requests)
     page.locator(".alert-bell").click()
@@ -498,12 +504,15 @@ def alerts(t: Bench) -> None:
     capture.settle(page)
     text = page.locator(".ledger .notices").last.inner_text()
     t.check("미납 알림은 그 달의 자산 상세 내역 화면을 연다", page.locator(".ledger .month h4").inner_text() == "2026년 11월" and "남은 금액은 120,000원이에요" in text, text)
-    order = [top(selector) for selector in (".ledger .asset-head", ".asset-more", ".ledger .month", ".ledger .home-total", ".ledger .tabline", ".home-charts", ".ledger .notices", ".home-entries")]
-    t.check("내 투자, 달 이름, 합계, 그림 탭, 그림, 알림, 거래 순서", order == sorted(order), order)
+    order = [top(selector) for selector in (".ledger .asset-head", ".asset-more", ".ledger .notices", ".ledger .month", ".ledger .home-total", ".ledger .tabline", ".home-charts", ".home-entries", ".home-regulars")]
+    t.check("내 투자, 알림, 달 이름, 합계, 그림 탭, 그림, 거래 순서", order == sorted(order), order)
     t.shot(page, "ledger-alerts-390", True)
     page.locator("button.back").click()
     capture.settle(page)
     t.check("자산 상세 내역에서 뒤로 가면 알림 화면", page.locator("#issue-bar").inner_text() == "알림" and pick.count() == len(titles), pick.count())
+    faded = page.locator(".alert-tabs .pick.read h3")
+    t.check("누른 알림만 흐려진다", faded.all_inner_texts() == ["카드 대금 미납"] and float(faded.locator("..").evaluate("(node) => getComputedStyle(node).opacity")) < .6, faded.all_inner_texts())
+    t.shot(page, "alerts-read-390")
     pick.filter(has_text="조건부 게이트").click()
     page.wait_for_load_state("networkidle")
     capture.settle(page)
@@ -514,6 +523,26 @@ def alerts(t: Bench) -> None:
         capture.settle(page)
         seen = page.locator("#issue-bar").inner_text() if want == "알림" else page.locator("nav.jump button.on").inner_text().strip()
         t.check(f"거래 내역 화면에서 뒤로 가면 {want}", seen == want, seen)
+    t.check("하나라도 읽지 않았으면 빨간 점이 남는다", fresh())
+    for i in range(len(titles)):
+        bell(page)
+        if "read" in pick.nth(i).get_attribute("class").split():
+            page.locator("button.back").click()
+            capture.settle(page)
+            continue
+        pick.nth(i).click()
+        page.wait_for_load_state("networkidle")
+        capture.settle(page)
+        for _ in range(2):
+            page.locator("button.back").click()
+            page.wait_for_load_state("networkidle")
+            capture.settle(page)
+    t.check("다 읽으면 빨간 점이 없다", not fresh() and page.locator(".alert-bell").get_attribute("aria-label") == "알림")
+    t.check("읽은 기록에는 알림의 번호만 있다", "미납" not in stored(page) and "498,200" not in stored(page))
+    server.home["notices"].append({"id": "n-new", "kind": "short", "text": "새로 생긴 알림이에요.", "date": "2026-11-26", "amount": 1000})
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    t.check("새 알림이 오면 빨간 점이 다시 붙는다", fresh())
     context.close()
 
     server, context, page = t.open(setup=lambda server: server.home.update(notices=[]), broken=True)

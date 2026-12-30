@@ -7,7 +7,7 @@ import { figure, signed, tone, weekday } from "../shared/format";
 import { slider, tabLine } from "../shared/motion";
 import { roll } from "../shared/roll";
 import { SESSION_NAME, closeAt, closedTag, sessionAt, sessionTag, stale } from "../shared/session";
-import { keep, kept } from "../shared/keep";
+import { READ, keep, kept } from "../shared/keep";
 import { homeHeld } from "../shared/homefeed";
 import { key, life, visit } from "../shared/route";
 import { DIMS, PRICE, nearest, nowMark, onTap, shape } from "../shared/svg";
@@ -116,6 +116,9 @@ const askStrip = (cards) => (cards.length ? '<div class="carousel asks"><div cla
     + '<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
   + `${gateBody(color, name, text)}</div></div>`).join("") + "</div></div>" : "");
 // 걷은 알림 카드(`날짜:카드`)를 기기의 목록에 더한다. 목록은 최근 30장만 남긴다.
+// 읽은 알림의 번호 목록. 알림 화면에서 누른 알림과, 투자 페이지에서 누르거나 걷은 알림을 적는다. 적으면 알림 단추의 빨간 점을 다시 그리게 한다(`READ`). 목록은 최근 100개만 남긴다.
+export const wasRead = (id) => (kept(READ) || []).includes(id);
+export const read = (id) => { keep(READ, [...new Set([...(kept(READ) || []), id])].slice(-100)); document.dispatchEvent(new Event(READ)); };
 const hideAsk = (ask) => keep(ASKS, [...(kept(ASKS) || []), ask].slice(-30));
 // 시각 `time`의 기준 시각 글씨. 요약 절의 그림 카드처럼 "정규장, 2026.11.21. 23:43 KST"로 쓰고, 뉴욕 시각으로 세션을 정해 그 세션의 색으로 칠한다.
 // 04:00~09:30 ET는 프리마켓, 09:30~16:00 ET는 정규장이고, 그 밖은 애프터마켓이다.
@@ -411,8 +414,10 @@ export function assetPage(page) {
     const unit = event.target.closest("[data-unit]");
     if (unit && unit.dataset.unit !== view.unit) { feelSlide(); view.unit = unit.dataset.unit; remember(); fill(...last); }
     const hide = event.target.closest(".asks .hide");
-    if (hide) { feelPress(); hideAsk(hide.closest("[data-ask]").dataset.ask); return fill(...last); }
-    if (event.target.closest(".asset-trades, .asks [data-ask]")) { feelPress(); visit(key, { trades: key.split("-")[1] }); }
+    const ask = event.target.closest(".asks [data-ask]");
+    if (ask) read(ask.dataset.ask);
+    if (hide) { feelPress(); hideAsk(ask.dataset.ask); return fill(...last); }
+    if (ask || event.target.closest(".asset-trades")) { feelPress(); visit(key, { trades: key.split("-")[1] }); }
     const sum = event.target.closest(".asset-sum");
     if (sum) hush(sum);
   });

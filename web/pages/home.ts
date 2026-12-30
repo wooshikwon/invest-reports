@@ -1,13 +1,14 @@
 // @ts-nocheck
-import { HOME_DENIED, assetFlagged, refused } from "../shared/account";
+import { HOME_DENIED, account, assetFlagged, assetSaved, refused } from "../shared/account";
 import { homeFeed, homeHeld } from "../shared/homefeed";
+import { READ } from "../shared/keep";
 import { beat } from "../shared/live";
 import { rolled } from "../shared/roll";
 import { life } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 홈 페이지를 만들고 본인 계정이면 `show(page, true)`로 리포트 화면에 넣는다(`report.ts` `owned`).
 // 투자 페이지의 표시(`ASSET_FLAG`)가 있는 기기는 리포트 화면을 열자마자 홈을 넣고, 표시가 없는 기기는 invest-home Worker가 본인으로 확인한 뒤에 넣는다. Worker가 403을 답하면 홈을 빼고 받아 둔 값을 지운다.
-// 리포트 화면을 열 때와 미니 앱으로 돌아올 때, 홈이 보이는 동안 1분마다 홈 값을 새로 받는다.
+// 리포트 화면을 열 때와 미니 앱으로 돌아올 때, 홈이 보이는 동안 1분마다 홈 값과, 알림 단추가 쓰는 계좌 요약을 새로 받는다.
 export function homes(show) {
   const { signal } = life;
   const page = Object.assign(document.createElement("div"), { className: "page home" });
@@ -45,13 +46,25 @@ export function homes(show) {
     failed = "";
     put(true);
     draw(true);
+    ring();
   }, (why, error) => {
     failed = why;
     // Worker는 본인을 확인한 뒤에만 403이 아닌 상태를 답하므로, 상태가 있으면 본인 기기다.
     if (/^\d+$/.test(error.message)) put(true);
     draw();
   });
-  const { load } = feed;
+  // 알림 단추의 빨간 점은 홈 값과 계좌 요약을 받을 때마다, 알림을 읽을 때마다 다시 그린다.
+  let stock = assetSaved();
+  const ring = () => { if (homeHeld()) import("./home-view").then((chunk) => signal.aborted || !homeHeld() || chunk.ring(homeHeld(), stock)); };
+  document.addEventListener(READ, ring, { signal });
+  const load = () => {
+    account().catch(() => null).then((data) => {
+      if (signal.aborted || !data) return;
+      stock = data;
+      ring();
+    });
+    return feed.load();
+  };
   page.addEventListener("click", (event) => {
     const retry = event.target.closest("[data-retry]");
     if (!retry) return;

@@ -1,5 +1,5 @@
 /* 홈은 위에서부터 달력, 거래, 지출 예정, 확인할 거래, 일정 제안을 둔다. 달력 아래에는 고른 날짜의 체크리스트와 일정을, 거래 절 아래에는 자산 상세 내역 화면을 여는 긴 단추를 둔다.
-   자산 상세 내역 화면(`.ledger`)은 첫 절에 총자산과 그 항목을, 둘째 절에 달 이름 줄, 그 달의 합계, 탭으로 넘기는 그림 카드 세 장, 알림을 두고, 거래와 지출 예정 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과,
+   자산 상세 내역 화면(`.ledger`)은 첫 절에 총자산과 그 항목, 은행·카드 알림을, 둘째 절에 달 이름 줄, 그 달의 합계, 탭으로 넘기는 그림 카드 세 장을 두고, 거래와 정기 지출 항목 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과,
    긴 단추는 거래 내역 단추와, 자산 상세 내역 화면의 알림과 제안은 거래 내역 화면의 신호등 카드·주문 요청 블록과, 달 이름 줄과 요일 줄은 조회 기간 달력과, 그림 카드와 탭 줄은 투자 페이지의 그림 카드 묶음과 같은 모양이다(`asset-view.css`). */
 .home .notices:empty { display: none; }
 .page.home > .notices { margin-top: 14px; }
@@ -36,7 +36,8 @@
 .home-legend span { display: flex; align-items: center; gap: 5px; }
 /* 고른 날짜의 체크리스트와 일정은 말머리 아래에 쓴다. */
 .home-day { margin-top: 32px; }
-.home-day mark { margin-top: 14px; }
+:is(.home-day, .home-regulars) mark { margin-top: 14px; }
+.home-regulars .rows + mark { margin-top: 24px; }
 /* 할 일은 오른쪽 끝에 체크 표시를 둔다. 하지 않은 일은 빈 원, 한 일은 채운 원이고, 한 일의 이름은 흐리게 쓴다. */
 .home .task { align-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .home .task.still { cursor: default; }
@@ -87,12 +88,13 @@
 .home-detail .answer .said { margin-top: 12px; color: var(--dim); }
 .home-detail .answer .said::before { content: "내 메모: "; }
 .home-detail .answer .said + p { margin-top: 4px; color: var(--text); }
-/* 알림 화면의 알림 탭은 종목별 뉴스 목록과 같은 모양이고, 제목 앞에 신호등을 둔다. */
+/* 알림 화면의 알림 탭은 종목별 뉴스 목록과 같은 모양이고, 제목 앞에 신호등을 둔다. 읽은 알림은 흐리게 쓴다. */
 .alerts-page > h2:first-child { margin-top: 18px; }
 .alert-tabs { margin-top: 0; }
 .alert-tabs .lead { margin-top: 16px; }
 .alert-tabs .pick:first-child { padding-top: 20px; }
 .alert-tabs .pick h3 .lamp { display: inline-block; margin-right: 8px; box-shadow: none; vertical-align: 2px; }
+.alert-tabs .pick.read .text { opacity: .45; }
 .alert-tabs .notices { margin: 14px 0; }
 .alert-tabs .issue-asof { margin-top: 14px; }
 .alert-tabs .empty { margin-top: 20px; }

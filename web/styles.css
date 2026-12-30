@@ -157,6 +157,8 @@ main.unveil { animation: unveil .2s ease-out; }
 .alert-bell { position: absolute; top: 50%; right: -6px; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -18px; padding: 0; border: 0;
               background: none; color: var(--hint); cursor: pointer; }
 .alert-bell svg { width: 21px; height: 21px; }
+/* 읽지 않은 알림이 있으면 종 오른쪽 위에 빨간 점을 붙인다. */
+.alert-bell.new::after { content: ""; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 2px var(--bg); }
 /* 알림 화면은 제목 자리에 알림과 설정 두 탭을 둔다. 설정 탭은 알림 종류마다 한 줄에 이름과 설명, 오른쪽 끝의 켜고 끄는 단추를 둔다. 켠 단추는 지수 단추와 같은 크기에 지수색을 칠한다. */
 .alerts-page .lead { color: var(--hint); font-size: 14px; }
 .alerts-page .row { display: flex; align-items: center; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); }
