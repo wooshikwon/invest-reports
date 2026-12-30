@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { homeAsk } from "./account";
-// 홈 값의 요청과 보관. 홈 페이지(`pages/home.ts`), 투자 페이지(`pages/asset.ts`), 월별 내역 화면(`pages/ledger.ts`)이 함께 쓴다.
+// 홈 값의 요청과 보관. 홈 페이지(`pages/home.ts`), 투자 페이지(`pages/asset.ts`), 자산 상세 내역 화면(`pages/ledger.ts`)이 함께 쓴다.
 // 은행·카드 내역과 일정은 기기에 적지 않고, 받은 값(`held`)은 문서가 열려 있는 동안만 기억해 그 자리에서 다시 그린 화면이 쓴다.
 // 서버가 메모를 읽는 동안에는 `WAIT`마다 새로 받아 처리 결과를 보인다.
 const WAIT = 3000;

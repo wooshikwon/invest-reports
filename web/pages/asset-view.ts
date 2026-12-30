@@ -26,8 +26,8 @@ export const CHEVRON = '<svg width="18" height="18" viewBox="0 0 16 16" aria-hid
 // 켜고 끄는 단추와 할 일 줄의 체크 표시.
 export const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6"/><path d="M5.2 8.2l1.9 1.9 3.7-3.9"/></svg>';
 export const assetDay = (date) => `${+date.slice(5, 7)}.${+date.slice(8, 10)}`;
-// 투자 페이지와 거래 내역 화면의 고른 상태. 금액 단위(`unit`), 총자산에서 카드 사용액을 빼는지(`minus`), 판단 선을 보이는지(`judge`), 수익률 카드를 금액가중으로 그리는지(`money`),
-// 수익률 카드의 기준일(`since`, 첫날이면 `null`), 거래 내역의 출처 필터(`filter`)와 조회 기간(`period`, 최근 3개월이면 `null`)을 기기의 `asset-view`에 남긴다(`keep.ts`). 두 화면은 같은 금액 단위를 쓴다.
+// 투자 페이지, 거래 내역 화면, 자산 상세 내역 화면의 고른 상태. 금액 단위(`unit`), 총자산에서 카드 사용액을 빼는지(`minus`), 판단 선을 보이는지(`judge`), 수익률 카드를 금액가중으로 그리는지(`money`),
+// 수익률 카드의 기준일(`since`, 첫날이면 `null`), 거래 내역의 출처 필터(`filter`)와 조회 기간(`period`, 최근 3개월이면 `null`)을 기기의 `asset-view`에 남긴다(`keep.ts`). 세 화면은 같은 금액 단위를 쓴다.
 // 상태를 바꾼 화면은 바꾼 값(`change`)만 넘기고, 남기는 쪽이 기기에 적힌 값을 다시 읽어 그 값만 바꿔 적는다.
 export const assetView = () => {
   const saved = kept("asset-view") || {};
@@ -36,6 +36,16 @@ export const assetView = () => {
            filter: TRADE_SOURCE[saved.filter] ? saved.filter : "all", period: saved.period?.start && saved.period?.end ? saved.period : null };
 };
 export const assetRemember = (change) => keep("asset-view", { ...assetView(), ...change });
+// 원화로 쓴 총자산. 은행 잔고(홈 값 `home`)와 증권 평가액, 증권 현금(계좌 요약 `stock`)의 합이고, 달러는 요약을 만든 시각의 환율로 바꾼다.
+export const assetWhole = (home, stock) => {
+  const krw = (v, currency) => (currency === "USD" ? v * stock.rate : v), add = (list, value) => list.reduce((sum, one) => sum + value(one), 0);
+  return add(home.accounts, (a) => a.balance) + add(stock.items, (it) => krw(it.value, it.currency)) + add(Object.entries(stock.accounts), ([currency, held]) => krw(held.cash, currency));
+};
+// 평가 금액을 가렸는지(`on`). 투자 페이지와 자산 상세 내역 화면이 함께 쓴다. 미니 앱을 닫을 때까지만 기억하고 기기에는 적지 않으므로, 미니 앱을 열 때마다 보이는 채로 시작한다. 평가 금액을 누르면 가리고 다시 누르면 보인다.
+export const veil = { on: false };
+// 내 투자 절의 큰 값. 가렸을 때 쓸 글씨와 값의 글씨(`figures`)를 함께 두고, `hush`가 누른 큰 값을 가리거나 보인다.
+export const assetSum = (figures) => `<div class="asset-sum${veil.on ? " veil" : ""}" role="button" tabindex="0"><b class="veiled">평가 금액 보기</b>${figures}</div>`;
+export const hush = (box) => { feelPress(); veil.on = !veil.on; box.classList.toggle("veil", veil.on); };
 // 금액 단위 단추. 칸마다 `data-unit`에 통화를 적고, 고른 칸을 밝게 칠한다.
 export const assetUnits = (unit) => '<div class="seg">' + [["USD", "$"], ["KRW", "원"]].map(([currency, label]) =>
   `<button type="button" data-unit="${currency}"${currency === unit ? ' class="on"' : ""}>${label}</button>`).join("") + "</div>";
@@ -318,21 +328,18 @@ export function assetCards(perf, index, times = {}, pin = { day: null }, view = 
 
 // 투자 페이지(`page`)를 그리는 함수를 돌려준다. 공개 화면 `asset.ts`가 Worker가 건넨 계좌 요약(`data`)마다 이 함수를 부른다.
 export function assetPage(page) {
-  // 보고 있는 그림 카드(`card`)는 기기에 남기지 않고, 페이지를 1분마다 다시 그리는 동안만 쓴다. 총자산의 항목을 펼쳤는지(`open`)도 남기지 않아, 화면을 열 때마다 접혀 있다. 처음 항목으로 돌리는 규칙은 `motion.ts` `homing`이 정한다.
-  const view = { ...assetView(), card: 0, open: false }, remember = () => assetRemember({ unit: view.unit, minus: view.minus, judge: view.judge, money: view.money, since: view.since });
-  // 평가 금액의 가림을 벗겼는지(`bare`)는 미니 앱을 닫을 때까지만 기억하고 기기에는 적지 않으므로, 미니 앱을 열 때마다 보이는 채로 시작한다. 평가 금액을 누르면 가리고 다시 누르면 보인다.
-  let last = null, bare = true;
-  // 첫 절 내 투자는 총자산을 큰 값으로 쓰고, 그 아래 자세히 보기 단추를 누르면 총자산을 이루는 항목마다 합계와 세부 이름, 세부 금액을 펼친다. 은행과 카드 값은 홈 값(`homeHeld`)에서, 증권 값은 계좌 요약에서 읽는다.
-  // 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이다. 카드 사용액은 출금될 때까지 은행 잔고에 남아 있으므로, 카드 사용액 빼기 단추를 켜면(`minus`) 총자산에서 뺀다.
-  // 증권 평가액은 지수마다 나누고 보고 있는 지수의 줄을 밝게 쓴다. 대기자금(SGOV)은 증권 현금에 넣는다. 홈 값이 없으면 합계 자리에 그 사실을 쓰고 증권 항목만 둔다. `lost`는 홈 값을 받지 못했는지다.
-  // 그 아래에는 알림 카드 묶음(주문 요청과 집행 신호등)과 그림 카드를 둔다. 금액은 제목 오른쪽 단위 단추로 고른 단위로 쓰고, 계좌 요약과 홈 값을 새로 받을 때마다 다시 쓴다.
-  // 둘째 절 상세 보유 종목은 보고 있는 리포트 지수의 종목(`sector`)을 쓰고, 그 아래 거래 내역 단추를 둔다. 어느 지수에도 들지 않는 종목(`sector`가 없는 종목)은 나스닥 화면의 종목 줄 끝에만 보이고,
-  // 그림 카드의 배율과 수익률에 넣지 않는다.
+  // 보고 있는 그림 카드(`card`)는 기기에 남기지 않고, 페이지를 1분마다 다시 그리는 동안만 쓴다. 처음 항목으로 돌리는 규칙은 `motion.ts` `homing`이 정한다.
+  const view = { ...assetView(), card: 0 }, remember = () => assetRemember({ unit: view.unit, judge: view.judge, money: view.money, since: view.since });
+  let last = null;
+  // 첫 절 내 투자는 보고 있는 리포트 지수의 종목(`sector`)만 모아 평가금 합계를 쓰고, 그 아래 회색 글씨로 그 합계가 총자산(`assetWhole`)에서 차지하는 비중을 쓴다. 홈 값이 없으면 비중 자리에 그 사실을 쓴다. `lost`는 홈 값을 받지 못했는지다.
+  // 그 아래에는 알림 카드 묶음(주문 요청과 집행 신호등)과 그림 카드를 둔다. 금액은 제목 오른쪽 단위 단추로 고른 단위로 쓰고, 계좌 요약과 홈 값을 새로 받을 때마다 다시 쓴다. 총자산의 항목은 자산 상세 내역 화면(`home-view.ts` `holding`)에 있다.
+  // 둘째 절 상세 보유 종목은 같은 지수의 종목을 쓰고, 그 아래 거래 내역 단추를 둔다.
+  // 어느 지수에도 들지 않는 종목(`sector`가 없는 종목)은 나스닥 화면의 종목 줄 끝에만 보이고, 그림 카드의 배율과 수익률에 넣지 않는다.
   // 그림 카드에서 고른 날짜는 화면을 닫을 때까지 기억해, 새 계좌 요약을 받아 다시 그려도 그 날짜로 그린다.
   const pin = { day: null };
   const fill = (data, lost = false) => {
     last = [data, lost];
-    const index = key.split("-")[1], { rate, accounts } = data, unit = view.unit;
+    const index = key.split("-")[1], { rate } = data, unit = view.unit;
     // 금액은 고른 단위로 바꿔 쓴다. 다른 통화 금액은 요약을 만든 시각의 환율로 바꾼다.
     const into = (v, currency) => (currency === unit ? v : unit === "KRW" ? v * rate : v / rate);
     const change = (v, r) => `<span class="${tone(v)}">${assetSign(v)}${assetMoney(v, unit, true)} (${Math.abs(r * 100).toFixed(1)}%)</span>`;
@@ -343,33 +350,20 @@ export function assetPage(page) {
       return { ...item, value, profit: into(item.profit, item.currency) };
     });
     const mine = held.filter((item) => item.sector === index), apart = index === "nasdaq" ? held.filter((item) => !item.sector) : [];
-    const home = homeHeld(), total = (lines) => lines.reduce((sum, [, v]) => sum + v, 0), worth = (list) => list.reduce((sum, it) => sum + it.value, 0);
-    const bank = home?.accounts.map((a) => [a.name, into(a.balance, "KRW")]), owed = home?.cards.filter((c) => c.detail).map((c) => [c.name, into(c.unpaid, "KRW")]);
-    const stray = held.filter((it) => it.sector !== "sgov" && !INDEX_NAME[it.sector]);
-    const shares = Object.entries(INDEX_NAME).map(([sector, name]) => [name, worth(held.filter((it) => it.sector === sector)), sector === index]);
-    if (stray.length) shares.push([stray.length > 1 ? "그 외" : stray[0].name, worth(stray)]);
-    const cash = [["현금", into(accounts.KRW?.cash || 0, "KRW")], ["달러", into(accounts.USD?.cash || 0, "USD")], ["SGOV", worth(held.filter((it) => it.sector === "sgov"))]];
-    const money = (v) => `${v < 0 ? "−" : ""}${assetMoney(v, unit)}`;
-    const part = (name, lines, off) => `<div class="asset-part${off ? " off" : ""}"><strong><span>${name}</span><span>${money(total(lines))}</span></strong>`
-      + lines.map(([label, v, on]) => `<small${on ? ' class="on"' : ""}><span>${assetText(label)}</span><span>${money(v)}</span></small>`).join("") + "</div>";
-    const sum = home && total(bank) + total(shares) + total(cash) - (view.minus ? total(owed) : 0);
-    const figures = home ? `<b>${money(sum)}</b>`
-      : `<b class="none">${lost ? "합계 없음" : "합계 계산 중"}</b><span class="share">${lost ? "은행 값을 받지 못해 증권 값만 보인다" : "은행 값을 불러오는 중이다"}</span>`;
+    const home = homeHeld(), whole = home ? assetWhole(home, data) : 0, value = mine.reduce((sum, it) => sum + it.value, 0);
+    const share = home ? `총자산 대비 ${+(whole > 0 ? value / into(whole, "KRW") * 100 : 0).toFixed(1)}%` : lost ? "은행 값을 받지 못해 비중을 셈하지 못했다" : "은행 값을 불러오는 중이다";
     const item = (it, sub) => assetRow(assetText(it.name), sub, assetMoney(it.value, unit), change(it.profit, it.rate));
-    const minus = home ? `<button type="button" class="check${view.minus ? " on" : ""}" aria-pressed="${view.minus}">${CHECK}<span>카드 사용액 빼기</span></button>` : "";
-    page.innerHTML = `<h2 class="asset-head">내 투자<span class="tools">${minus}${assetUnits(unit)}</span></h2><div class="asset-sum${bare ? "" : " veil"}" role="button" tabindex="0"><b class="veiled">평가 금액 보기</b>`
-      + `${figures}</div><button type="button" class="asset-more" aria-expanded="${view.open}">${view.open ? "접기" : "자세히 보기"}${CARET}</button><div class="asset-parts"${view.open ? "" : " hidden"}>${home ? part("은행 잔고", bank) + part("출금 전 카드 사용액", owed, view.minus) : ""}${part("증권 평가액", shares)}${part("증권 현금", cash)}</div>${askStrip(askCards(data, index, unit))}`
-      + `<h2>상세 보유 종목</h2>`
+    page.innerHTML = `<h2 class="asset-head">내 투자${assetUnits(unit)}</h2>${assetSum(`<b>${assetMoney(value, unit)}</b><span class="share">${share}</span>`)}${askStrip(askCards(data, index, unit))}<h2>상세 보유 종목</h2>`
       + (mine.length ? mine.map((it) => item(it, assetShares(it.quantity))).join("") : `<p class="status">${INDEX_NAME[index]} 종목을 들고 있지 않다.</p>`)
       + apart.map((it) => item(it, `${assetShares(it.quantity)} · 배율 계산 제외`)).join("")
       + `<button type="button" class="asset-trades">거래 내역${CHEVRON}</button>`;
-    if (home) roll(page.querySelector(".asset-sum b:not(.veiled)"), `total-sum-${unit}`);
+    roll(page.querySelector(".asset-sum b:not(.veiled)"), `${index}-sum-${unit}`);
     // 배율 카드의 현재 배율은 그 지수 종목의 평가액(Worker가 실시간 체결가로 다시 평가한 값)으로 셈한 섹터 배율(지수 노출 ÷ 평가액 합)이다. 종목마다 지수 대비 배수(`multiple`)는 계좌 요약에 있다.
     const sector = data.items.filter((item) => item.sector === index), capital = sector.reduce((sum, item) => sum + item.value, 0);
     const current = capital > 0 && sector.every((item) => Number.isFinite(item.multiple)) ? sector.reduce((sum, item) => sum + item.value * item.multiple, 0) / capital : null;
     const base = data.performance?.sectors?.[index], perf = base?.leverage ? { ...base, leverage: { ...base.leverage, current } } : base;
     const cards = assetCards(perf, index, { live: data.live?.time || data.time, futures: data.live?.futures, rate }, pin, view, remember);
-    const above = page.querySelector(".asks") || page.querySelector(".asset-parts");
+    const above = page.querySelector(".asks") || page.querySelector(".asset-sum");
     if (!cards.length) return above.insertAdjacentHTML("afterend", '<p class="status">그림 값이 아직 없다.</p>');
     // 그림 카드 위에는 카드 이름 탭 줄을 둔다(`tabLine`). 탭을 누르면 그 카드로 넘기고, 넘기면 보고 있는 카드의 탭을 고른 탭으로 쓴다.
     // 카드마다의 맥락 글씨(세션 이름과 기준 시각)는 카드에서 빼 탭 줄 아래 줄(`meta`)에 모으고, 보고 있는 카드의 글씨만 보인다.
@@ -419,13 +413,11 @@ export function assetPage(page) {
   page.addEventListener("click", (event) => {
     const unit = event.target.closest("[data-unit]");
     if (unit && unit.dataset.unit !== view.unit) { feelSlide(); view.unit = unit.dataset.unit; remember(); fill(...last); }
-    if (event.target.closest(".asset-head .check")) { feelSlide(); view.minus = !view.minus; remember(); fill(...last); }
     const hide = event.target.closest(".asks .hide");
     if (hide) { feelPress(); return hideAsk(hide.closest("[data-ask]").dataset.ask); }
     if (event.target.closest(".asset-trades, .asks [data-ask]")) { feelPress(); visit(key, { trades: key.split("-")[1] }); }
-    if (event.target.closest(".asset-more")) { feelPress(); view.open = !view.open; fill(...last); }
     const sum = event.target.closest(".asset-sum");
-    if (sum) { feelPress(); bare = !bare; sum.classList.toggle("veil", !bare); }
+    if (sum) hush(sum);
   });
   return fill;
 }

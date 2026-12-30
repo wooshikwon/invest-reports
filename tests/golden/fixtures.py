@@ -170,8 +170,8 @@ def home() -> dict:
             {"id": "g-가맹점 다", "group": "g-가맹점 다", "name": "가맹점 다", "kind": "spend", "entries": ["e10"], "ready": True, "category": "쇼핑", "guess": "청소용품을 산 돈으로 보여요",
              "reason": "주문 알림의 상품이 먼지 봉투예요.", "regular": None}],
         "memos": [],
-        "wealth": [{"month": "2026-08", "invest": 31000000, "bank": None}, {"month": "2026-09", "invest": 33500000, "bank": None},
-                   {"month": "2026-10", "invest": 36200000, "bank": 13900000}, {"month": "2026-11", "invest": 35800000, "bank": 14845600}],
+        "wealth": [{"month": "2026-08", "invest": 31000000, "stocks": 24000000, "bank": None}, {"month": "2026-09", "invest": 33500000, "stocks": 25500000, "bank": None},
+                   {"month": "2026-10", "invest": 36200000, "stocks": 28700000, "bank": 13900000}, {"month": "2026-11", "invest": 35800000, "stocks": 26100000, "bank": 14845600}],
     })
 
 

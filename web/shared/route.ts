@@ -25,7 +25,7 @@ export let query = new URLSearchParams(location.search);
 // 알림 단추로 연 화면은 그 지수의 최신 리포트 키를 `r`에, 지수를 `trades`에 적은 주소로 기록을 바꾼다.
 // 봇 대화창 알림의 단추가 `start_param`으로 지수 키(`nasdaq`, `biotech`)를 주면 그 지수의 가장 늦은 리포트를 연다.
 // 주소에 `alerts`가 있으면 같은 틀에 알림 설정 화면을 그린다.
-// 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 월별 내역 화면을 그린다.
+// 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 자산 상세 내역 화면을 그린다.
 export const opened = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || query.get("tgWebAppStartParam") || "";
 export const trades = ["nasdaq", "biotech"].find((index) => query.get("trades") === index || (!query.get("r") && opened === `trades-${index}`)) || "";
 export let key = query.get("r") || (trades ? "" : opened);
@@ -65,7 +65,7 @@ export const visit = (target, more = {}) => {
   Object.entries(more).forEach(([name, value]) => params.set(name, value));
   location.search = params.toString();
 };
-// 월별 내역 화면은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
+// 자산 상세 내역 화면은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
 export const descend = (month) => {
   history.replaceState({ ...history.state, y: scrollY }, "");
   const params = new URLSearchParams(location.search);

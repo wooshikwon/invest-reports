@@ -88,12 +88,12 @@ def main():
         capture.settle(page)
         capture.turn(page, "투자")
 
-        # 총자산: 은행 잔고와 모든 보유 종목, 원화·달러 현금을 원화로 더한 값을 쓴다.
+        # 내 투자: 고른 지수 종목의 평가액을 원화로 더한 값을 쓴다.
         sum_text = lambda: page.locator(".asset-sum b:not(.veiled)").first.text_content()
         rate = account["rate"]
         won = lambda v, c: v * rate if c == "USD" else v
-        expected = sum(won(it["value"], it["currency"]) for it in account["items"]) + sum(won(a["cash"], c) for c, a in account["accounts"].items()) + sum(a["balance"] for a in server.home["accounts"])
-        check("A1 총자산은 은행 잔고와 모든 보유 종목, 현금의 합계", abs(int(sum_text().replace(",", "").replace("원", "")) - round(expected)) <= 1, [sum_text(), round(expected)])
+        expected = sum(won(it["value"], it["currency"]) for it in account["items"] if it["sector"] == "nasdaq")
+        check("A1 내 투자는 고른 지수 종목의 평가액 합계", abs(int(sum_text().replace(",", "").replace("원", "")) - round(expected)) <= 1, [sum_text(), round(expected)])
 
         # 판단 보기 단추: 두 수익률 카드의 판단 선(지수색)을 함께 감추고 보이며, 상태를 기기에 남긴다.
         judged = lambda: page.evaluate("""(cards) => [...document.querySelectorAll(cards + ' .slide')].slice(0, 2)
