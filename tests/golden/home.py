@@ -26,6 +26,7 @@ from playwright.sync_api import sync_playwright
 
 import capture
 import fixtures
+import runtime
 
 PAGES = ["홈", "투자", "지수", "이슈", "시장"]
 # 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대는 보지 않는다.
@@ -758,6 +759,29 @@ def unread(t: Bench) -> None:
     context.close()
 
 
+def switched(t: Bench) -> None:
+    """홈과 투자의 화면 조각을 불러오는 사이 다른 리포트로 넘기면, 떠난 화면은 새 화면에 손길을 걸지 않는다."""
+    server, context, page = t.open()
+    context.add_init_script(runtime.COUNT)
+    held = []
+    page.reload(wait_until="networkidle")
+    capture.settle(page)
+    page.evaluate(runtime.SWAP, runtime.OTHER)
+    # 창(`window`)에는 시험 도구가 거는 손길이 있어 문서의 손길만 견준다.
+    want = page.evaluate("__counts().document")
+    context.route(re.compile(r"/assets/(home|asset)-view-.*\.js"), lambda route: held.append(route))
+    page.goto(capture.APP, wait_until="commit")
+    page.wait_for_selector("nav.jump button")
+    page.wait_for_timeout(500)
+    page.evaluate(runtime.SWAP, runtime.OTHER)
+    for route in held:
+        route.fallback()
+    capture.settle(page, 800)
+    got = page.evaluate("__counts().document")
+    t.check("떠난 화면의 손길이 남지 않는다", held and got == want and page.locator("#home-asks").count() == 1, (len(held), want, got))
+    context.close()
+
+
 def beat(t: Bench) -> None:
     """홈이 보이는 동안 1분마다 정시 3초 뒤에 홈 값을 받고, 다른 페이지로 넘기면 받지 않는다."""
     server, context, page = t.open(clock=fixtures.NOW + dt.timedelta(seconds=30))
@@ -808,7 +832,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, hiding, calendar, checks, monthly, spending, charts, recent, plans, reviews, memos, stale, busy, unread, beat, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, hiding, calendar, checks, monthly, spending, charts, recent, plans, reviews, memos, stale, busy, unread, switched, beat, layout360, layout390)}
 
 
 def main() -> int:

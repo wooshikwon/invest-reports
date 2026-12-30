@@ -20,7 +20,7 @@ export function mount(root, { month, signal }) {
     const now = JSON.stringify([{ ...data, time: failed && data.time }, failed]);
     if (now === seen) return;
     seen = now;
-    (paint ||= import("./home-view").then((chunk) => chunk.ledgerPage(page, feed, month))).then((view) => {
+    (paint ||= import("./home-view").then((chunk) => signal.aborted || chunk.ledgerPage(page, feed, month))).then((view) => {
       if (signal.aborted || !homeHeld()) return;
       const fill = () => view({ data: homeHeld(), failed });
       if (roll) rolled(fill); else fill();

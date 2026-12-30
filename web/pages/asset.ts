@@ -31,7 +31,7 @@ export function assets(show) {
     }
     drawn = data;
     seen = JSON.stringify(data);
-    (paint ||= import("./asset-view").then((chunk) => chunk.assetPage(page))).then((draw) => signal.aborted || (roll ? rolled(() => draw(data, lost)) : draw(data, lost)));
+    (paint ||= import("./asset-view").then((chunk) => signal.aborted || chunk.assetPage(page))).then((draw) => signal.aborted || (roll ? rolled(() => draw(data, lost)) : draw(data, lost)));
   };
   const home = homeFeed(signal, (value) => { lost = !value; if (drawn) fill(drawn, true); }, () => { lost = true; if (drawn) fill(drawn); });
   fill(assetSaved());

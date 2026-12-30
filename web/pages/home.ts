@@ -32,7 +32,7 @@ export function homes(show) {
     const now = JSON.stringify([{ ...last, time: failed && last.time }, stock === undefined ? "" : stock, failed]);
     if (now === seen) return;
     seen = now;
-    (paint ||= import("./home-view").then((chunk) => chunk.homePage(page, { act: feed.act, load }))).then((view) => {
+    (paint ||= import("./home-view").then((chunk) => signal.aborted || chunk.homePage(page, { act: feed.act, load }))).then((view) => {
       if (signal.aborted || !homeHeld()) return;
       const fill = () => view({ data: homeHeld(), stock, failed });
       if (roll) rolled(fill); else fill();
