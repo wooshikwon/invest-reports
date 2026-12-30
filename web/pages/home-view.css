@@ -14,7 +14,7 @@
 .home .asset-item .badge { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, .08); font-size: 12px; font-weight: 700; color: var(--hint); white-space: nowrap; }
 /* 달력은 본문 폭을 일곱 칸으로 나누고, 칸마다 날짜, 별 표시, 지출액, 수입액을 한 줄씩 쓴다. 줄 높이를 고정해 값이 없는 칸도 높이가 같다.
    날짜 판의 높이는 여섯 주(한 주 71.5px)로 고정하고, 주가 적은 달은 주 사이를 고르게 벌린다. 그래서 달을 넘겨도 달력 아래의 일정이 위아래로 움직이지 않는다.
-   고른 날짜는 이벤트 캘린더의 날짜 띠처럼 밝은 바탕의 둥근 상자에 담고, 오늘은 날짜에 밑줄을 긋는다. */
+   고른 날짜는 이벤트 캘린더의 날짜 띠처럼 밝은 바탕의 둥근 상자에 담고, 오늘은 날짜에 밑줄을 긋는다. 일요일과 공휴일의 날짜는 빨간색이다. */
 .page.home > .month { margin-top: 22px; }
 .home-total { margin: 16px 0 24px; color: var(--hint); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
 .home-total b { margin-right: 10px; color: var(--accent); }
@@ -25,6 +25,7 @@
                      font: inherit; line-height: 1.25; font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .home .grid button.on { background: rgba(255, 255, 255, .16); }
 .home .grid b { font-size: 14px; font-weight: 600; }
+.home .grid .rest b { color: #ff5c5c; }
 .home .grid .today b { text-decoration: underline 2px; text-underline-offset: 4px; }
 .home .grid small { height: 14px; color: var(--hint); font-size: 10.5px; line-height: 14px; letter-spacing: -.2px; white-space: nowrap; }
 .home .grid .marks { display: flex; justify-content: center; align-items: center; gap: 2px; height: 8px; margin: 4px 0 2px; }

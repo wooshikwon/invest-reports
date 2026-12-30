@@ -271,6 +271,10 @@ def calendar(t: Bench) -> None:
             and cell("2026-11-02").locator("small").all_inner_texts() == ["−1.1만", "+310만"], cell("2026-11-02").inner_text())
     order = page.evaluate("[...document.querySelectorAll('.page.home > *')].slice(0, 6).map((n) => n.classList[0])")
     t.check("달력 제목은 없고, 표시의 뜻은 요일 줄 위에 있다", order == ["notices", "month", "home-total", "home-key", "week", "carousel"] and "일정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
+    red = page.evaluate("[...document.querySelectorAll('.home [data-day] b')].filter((b) => getComputedStyle(b).color === 'rgb(255, 92, 92)').map((b) => b.parentNode.dataset.day)")
+    dates = page.evaluate("[...document.querySelectorAll('.home [data-day]')].map((node) => node.dataset.day)")
+    t.check("일요일과 공휴일의 날짜만 빨간색", red == [date for date in dates if dt.date.fromisoformat(date).weekday() == 6 or date in server.home["holidays"]] and "2026-10-05" in red
+            and "공휴일" in cell("2026-10-09").get_attribute("aria-label"), red)
     cell("2026-11-02").click()
     t.check("고른 날짜의 할 일 칸에는 거래가 없다", "3,100,000원" not in day.inner_text() and "체크리스트" in day.inner_text(), day.inner_text())
     high = lambda: page.evaluate("[document.querySelector('.home-months').offsetHeight, Math.round(document.querySelector('.home-day').getBoundingClientRect().top + scrollY)]")

@@ -169,14 +169,15 @@ export function homePage(page, feed) {
   let last = null, today = "", months = [], box = null, drawn = "";
   const send = sender(feed.act);
 
-  // 달력의 한 달. 날짜 칸에 날짜, 표시, 지출액, 수입액을 위에서 아래로 쓴다. 표시는 이벤트 캘린더의 별이고, 일정이 있으면 지수색, 지출 예정이 있으면 회색이다.
-  const grid = (month, { days, events, upcoming }) => {
+  // 달력의 한 달. 날짜 칸에 날짜, 표시, 지출액, 수입액을 위에서 아래로 쓴다. 표시는 이벤트 캘린더의 별이고, 일정이 있으면 지수색, 지출 예정이 있으면 회색이다. 일요일과 공휴일(`holidays`, 대체공휴일 포함)의 날짜는 빨간색이다.
+  const grid = (month, { days, events, upcoming, holidays }) => {
     const [y, m] = month.split("-").map(Number), lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), count = new Date(Date.UTC(y, m, 0)).getUTCDate();
     return "<i></i>".repeat(lead) + Array.from({ length: count }, (_, i) => {
       const day = `${month}-${String(i + 1).padStart(2, "0")}`, { spend = 0, income = 0 } = days[day] || {};
       const plans = events.filter((e) => e.date === day).length, dues = upcoming.filter((u) => u.date === day).length;
-      const label = [longDay(day), plans && `일정 ${plans}건`, dues && `지출 예정 ${dues}건`, spend && `지출 ${won(spend)}`, income && `수입 ${won(income)}`].filter(Boolean).join(", ");
-      return `<button type="button" data-day="${day}"${day === today ? ' class="today"' : ""} aria-label="${label}"><b>${i + 1}</b>`
+      const names = [day === today && "today", ((lead + i) % 7 === 0 || holidays.includes(day)) && "rest"].filter(Boolean).join(" ");
+      const label = [longDay(day), holidays.includes(day) && "공휴일", plans && `일정 ${plans}건`, dues && `지출 예정 ${dues}건`, spend && `지출 ${won(spend)}`, income && `수입 ${won(income)}`].filter(Boolean).join(", ");
+      return `<button type="button" data-day="${day}"${names && ` class="${names}"`} aria-label="${label}"><b>${i + 1}</b>`
         + `<span class="marks">${plans ? '<i class="plan"></i>' : ""}${dues ? '<i class="due"></i>' : ""}</span>`
         + `<small>${spend ? `−${brief(spend)}` : ""}</small><small class="up">${income ? `+${brief(income)}` : ""}</small></button>`;
     }).join("");
