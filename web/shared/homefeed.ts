@@ -1,6 +1,9 @@
 // @ts-nocheck
-import { homeAsk } from "./account";
-// 홈 값의 요청과 보관. 홈 페이지(`pages/home.ts`), 투자 페이지(`pages/asset.ts`), 자산 상세 내역 화면(`pages/ledger.ts`)이 함께 쓴다.
+import { account, assetSaved, homeAsk } from "./account";
+import { beat } from "./live";
+import { rolled } from "./roll";
+import { feelPress } from "./telegram";
+// 홈 값의 요청과 보관. 홈 페이지(`pages/home.ts`), 투자 페이지(`pages/asset.ts`), 자산 상세 내역 화면(`pages/ledger.ts`), 알림 화면(`pages/alerts.ts`)이 함께 쓴다.
 // 은행·카드 내역과 일정은 기기에 적지 않고, 받은 값(`held`)은 문서가 열려 있는 동안만 기억해 그 자리에서 다시 그린 화면이 쓴다.
 // 서버가 메모를 읽는 동안에는 `WAIT`마다 새로 받아 처리 결과를 보인다.
 const WAIT = 3000;
@@ -40,4 +43,46 @@ export function homeFeed(signal, heard, lost) {
   ears.add(ear);
   signal.addEventListener("abort", () => ears.delete(ear), { once: true });
   return { load, act };
+}
+// 자산 상세 내역 화면과 알림 화면의 본문(`page`)을 홈 값과 계좌 요약으로 그린다. 받아 둔 홈 값이 있으면 바로 그리고, 화면을 열 때와 미니 앱으로 돌아올 때, 화면이 보이는 동안 1분마다 두 값을 새로 받는다.
+// 화면을 그리는 글씨와 단추는 홈 조각(`pages/home-view.ts`)에 있고, Worker가 홈 값을 건넨 뒤에야 조각을 불러온다. `open(chunk, feed)`는 조각에서 본문을 그리는 함수를 만든다. `head`는 값을 받기 전 안내 위에 쓰는 제목이다.
+export function homeScreen(page, signal, head, open) {
+  // 계좌 요약(`stock`)은 받기 전이면 `undefined`, 받지 못했으면 `null`이다. 한 번 받은 요약은 받지 못한 회차에도 그대로 둔다.
+  let stock = assetSaved() ?? undefined, failed = "", seen = null, paint = null;
+  const status = (text, more = "") => { page.innerHTML = `${head}<p class="status">${text}</p>${more}`; };
+  const draw = (roll = false) => {
+    if (!held) return status(failed || "내역을 불러오고 있어요.", failed ? '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>' : "");
+    const now = JSON.stringify([{ ...held, time: failed && held.time }, stock === undefined ? "" : stock, failed]);
+    if (now === seen) return;
+    seen = now;
+    (paint ||= import("../pages/home-view").then((chunk) => signal.aborted || open(chunk, feed))).then((view) => {
+      if (signal.aborted || !held) return;
+      const fill = () => view({ data: held, stock, failed });
+      if (roll) rolled(fill); else fill();
+    });
+  };
+  const feed = homeFeed(signal, (data) => {
+    failed = "";
+    if (data) return draw(true);
+    status("본인 계정에서만 볼 수 있어요.");
+  }, (why) => { failed = why; draw(); });
+  const renew = () => {
+    account().catch(() => null).then((data) => {
+      if (signal.aborted) return;
+      stock = data ?? stock ?? null;
+      if (held) draw(true);
+    });
+    return feed.load();
+  };
+  page.addEventListener("click", (event) => {
+    const retry = event.target.closest("[data-retry]");
+    if (!retry) return;
+    feelPress();
+    retry.disabled = true;
+    renew().finally(() => { retry.disabled = false; });
+  });
+  draw();
+  renew();
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") renew(); }, { signal });
+  beat(1, renew, () => true, signal)();
 }

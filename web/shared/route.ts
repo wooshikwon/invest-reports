@@ -24,7 +24,7 @@ export let query = new URLSearchParams(location.search);
 // 주소에 `trades`가 있거나 집행 알림의 단추가 `start_param`으로 `trades-{지수}`를 주면 같은 틀에 그 지수의 거래 내역 화면을 그린다.
 // 알림 단추로 연 화면은 그 지수의 최신 리포트 키를 `r`에, 지수를 `trades`에 적은 주소로 기록을 바꾼다.
 // 봇 대화창 알림의 단추가 `start_param`으로 지수 키(`nasdaq`, `biotech`)를 주면 그 지수의 가장 늦은 리포트를 연다.
-// 주소에 `alerts`가 있으면 같은 틀에 알림 설정 화면을 그린다.
+// 주소에 `alerts`가 있으면 같은 틀에 알림 화면을 그린다.
 // 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 자산 상세 내역 화면을 그린다.
 export const opened = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || query.get("tgWebAppStartParam") || "";
 export const trades = ["nasdaq", "biotech"].find((index) => query.get("trades") === index || (!query.get("r") && opened === `trades-${index}`)) || "";
@@ -45,33 +45,23 @@ export function initHistory() {
 // 옮기기 직전의 화면 위치(`y`)도 자기 기록에 적는다. 브라우저는 리포트를 받아 그리기 전에 화면 위치를 되돌리려다 실패하므로, 되돌리기는 페이지가 맡는다.
   history.scrollRestoration = "manual";
 }
-// 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 설정 화면(`alerts`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
+// 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 화면(`alerts`), 자산 상세 내역 화면(`ledger`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
+const address = (target, more) => {
+  const params = new URLSearchParams(location.search);
+  ["issue", "at", "stock", "session", "trades", "news", "ticker", "page", "alerts", "ledger"].forEach((name) => params.delete(name));
+  Object.entries({ r: target, ...more }).forEach(([name, value]) => params.set(name, value));
+  return params.toString();
+};
 export const visit = (target, more = {}) => {
   history.replaceState({ ...history.state, y: scrollY }, "");
   sessionStorage.setItem("depth", depth + 1);
   sessionStorage.setItem("from", (query.get("issue") || query.get("news") || trades) && !more.stock ? "" : key);
-  const params = new URLSearchParams(location.search);
-  params.delete("issue");
-  params.delete("at");
-  params.delete("stock");
-  params.delete("session");
-  params.delete("trades");
-  params.delete("news");
-  params.delete("ticker");
-  params.delete("page");
-  params.delete("alerts");
-  params.delete("ledger");
-  params.set("r", target);
-  Object.entries(more).forEach(([name, value]) => params.set(name, value));
-  location.search = params.toString();
+  location.search = address(target, more);
 };
-// 자산 상세 내역 화면은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
-export const descend = (month) => {
+// 알림 화면(`alerts`)과 자산 상세 내역 화면(`ledger`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
+export const descend = (more) => {
   history.replaceState({ ...history.state, y: scrollY }, "");
-  const params = new URLSearchParams(location.search);
-  params.set("r", key);
-  params.set("ledger", month);
-  history.pushState({ depth: depth + 1, from: key }, "", `?${params}`);
+  history.pushState({ depth: depth + 1, from: key }, "", `?${address(key, more)}`);
   reshow(false);
 };
 export const fail = (message) => { report.innerHTML = `<p class="status">${message}</p>`; };
@@ -88,7 +78,7 @@ export const leave = () => {
   forget();
   unglos();
   unpress();
-  document.querySelectorAll(".index-pick, .index-menu, .alert-bell, #home-asks, .back-edge, .back-ring, nav.jump, body > .bubble").forEach((node) => node.remove());
+  document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .back-edge, .back-ring, nav.jump, body > .bubble").forEach((node) => node.remove());
   document.getElementById("index-ink")?.ownerSVGElement.remove();
   document.documentElement.classList.remove("edging");
   masthead.classList.remove("stuck", "belled", "plain");

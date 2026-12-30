@@ -1,11 +1,8 @@
-/* 홈은 위에서부터 달력, 거래, 지출 예정, 확인할 거래, 일정 제안을 두고, 알림은 머리 상자의 홈 제목 위(`#home-asks`)에 둔다. 달력 아래에는 고른 날짜의 체크리스트와 일정을, 거래 절 아래에는 자산 상세 내역 화면을 여는 긴 단추를 둔다.
-   자산 상세 내역 화면(`.ledger`)은 첫 절에 총자산과 그 항목을, 둘째 절에 달 이름 줄, 그 달의 합계, 탭으로 넘기는 그림 카드 세 장, 알림을 두고, 거래와 지출 예정 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과, 홈의 알림은 투자 페이지의 알림 카드 묶음과,
+/* 홈은 위에서부터 달력, 거래, 지출 예정, 확인할 거래, 일정 제안을 둔다. 달력 아래에는 고른 날짜의 체크리스트와 일정을, 거래 절 아래에는 자산 상세 내역 화면을 여는 긴 단추를 둔다.
+   자산 상세 내역 화면(`.ledger`)은 첫 절에 총자산과 그 항목을, 둘째 절에 달 이름 줄, 그 달의 합계, 탭으로 넘기는 그림 카드 세 장, 알림을 두고, 거래와 지출 예정 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과,
    긴 단추는 거래 내역 단추와, 자산 상세 내역 화면의 알림과 제안은 거래 내역 화면의 신호등 카드·주문 요청 블록과, 달 이름 줄과 요일 줄은 조회 기간 달력과, 그림 카드와 탭 줄은 투자 페이지의 그림 카드 묶음과 같은 모양이다(`asset-view.css`). */
-/* 알림 자리는 홈이 열려 있을 때만 보인다. 묶음의 카드 테두리가 잘리지 않게 머리 상자와 띄운다. */
-#home-asks { padding: 4px 0 14px; }
-#home-asks:empty, main:not(:has(#masthead.plain)) > #home-asks, :root.issue #home-asks { display: none; }
-#home-asks .asks { margin: 0; }
-#home-asks .notices + .asks { margin-top: 10px; }
+.home .notices:empty { display: none; }
+.page.home > .notices { margin-top: 14px; }
 .ledger .notices { margin-top: 18px; }
 .ledger > .notices:first-child { margin-bottom: 28px; }
 .ledger > .notices:first-child + h2::before { content: none; }
@@ -16,12 +13,14 @@
 .home .asset-item.aside strong, .home .asset-item.aside > :last-child strong { font-weight: 500; color: var(--dim); }
 .home .asset-item .badge { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, .08); font-size: 12px; font-weight: 700; color: var(--hint); white-space: nowrap; }
 /* 달력은 본문 폭을 일곱 칸으로 나누고, 칸마다 날짜, 별 표시, 지출액, 수입액을 한 줄씩 쓴다. 줄 높이를 고정해 값이 없는 칸도 높이가 같다.
+   날짜 판의 높이는 여섯 주(한 주 71.5px)로 고정하고, 주가 적은 달은 주 사이를 고르게 벌린다. 그래서 달을 넘겨도 달력 아래의 일정이 위아래로 움직이지 않는다.
    고른 날짜는 이벤트 캘린더의 날짜 띠처럼 밝은 바탕의 둥근 상자에 담고, 오늘은 날짜에 밑줄을 긋는다. */
 .page.home > .month { margin-top: 22px; }
 .home-total { margin: 16px 0 24px; color: var(--hint); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
 .home-total b { margin-right: 10px; color: var(--accent); }
 .home-total b:last-child { margin-right: 0; }
 .home .carousel.home-months { margin: 6px 0 0; }
+.home-months .grid { height: 429px; align-content: space-between; }
 .home .grid button { display: flex; flex-direction: column; align-items: center; min-width: 0; margin: 2px 0; padding: 4px 0; border: 0; border-radius: 8px; background: none; color: var(--text);
                      font: inherit; line-height: 1.25; font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .home .grid button.on { background: rgba(255, 255, 255, .16); }
@@ -36,6 +35,7 @@
 .home-legend { display: flex; gap: 10px; margin: 0 0 0 auto; color: var(--dim); font-size: 12px; }
 .home-legend span { display: flex; align-items: center; gap: 5px; }
 /* 고른 날짜의 체크리스트와 일정은 말머리 아래에 쓴다. */
+.home-day { margin-top: 32px; }
 .home-day mark { margin-top: 14px; }
 /* 할 일은 오른쪽 끝에 체크 표시를 둔다. 하지 않은 일은 빈 원, 한 일은 채운 원이고, 한 일의 이름은 흐리게 쓴다. */
 .home .task { align-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -70,9 +70,9 @@
 .home-charts .bars button.on :is(small, .label) { color: var(--text); font-weight: 700; }
 .home .more svg { width: 10px; }
 .home .more[aria-expanded="true"] svg { transform: rotate(180deg); }
-/* 거래 상자는 위에서부터 제안과 이유, 거래, 분류, 메모를 둔다. 정기 항목을 고치는 제안은 이전 값을 흐리게 긋고 새 값을 이어 쓴다. */
-.home-detail .card { max-height: 82vh; }
-.home-detail h3 { margin-bottom: 14px; }
+/* 거래 상자는 위에서부터 제안과 이유, 거래, 분류, 메모를 둔다. 상자 안을 내려도 이름과 닫기 단추는 맨 위에 남는다. 정기 항목을 고치는 제안은 이전 값을 흐리게 긋고 새 값을 이어 쓴다. */
+.home-detail .card { max-height: 60vh; }
+.home-detail h3 { position: sticky; top: -20px; z-index: 1; margin: -20px -20px 4px; padding: 20px 20px 10px; background: #222226; }
 .home-detail .trade { margin-bottom: 18px; padding-bottom: 14px; }
 .home-detail .trade .rows { margin-top: 6px; }
 .home-detail .act { margin-top: 10px; }
@@ -87,3 +87,12 @@
 .home-detail .answer .said { margin-top: 12px; color: var(--dim); }
 .home-detail .answer .said::before { content: "내 메모: "; }
 .home-detail .answer .said + p { margin-top: 4px; color: var(--text); }
+/* 알림 화면의 알림 탭은 종목별 뉴스 목록과 같은 모양이고, 제목 앞에 신호등을 둔다. */
+.alerts-page > h2:first-child { margin-top: 18px; }
+.alert-tabs { margin-top: 0; }
+.alert-tabs .lead { margin-top: 16px; }
+.alert-tabs .pick:first-child { padding-top: 20px; }
+.alert-tabs .pick h3 .lamp { display: inline-block; margin-right: 8px; box-shadow: none; vertical-align: 2px; }
+.alert-tabs .notices { margin: 14px 0; }
+.alert-tabs .issue-asof { margin-top: 14px; }
+.alert-tabs .empty { margin-top: 20px; }

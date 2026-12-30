@@ -53,10 +53,10 @@ h2.asset-head { display: flex; justify-content: space-between; align-items: cent
 .asks .gate p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; height: 2.8em; }
 .asks .hide { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0;
               background: none; color: var(--hint); cursor: pointer; }
-:is(.signal, .trade) .lamp { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-:is(.signal, .trade) .lamp.green { background: #30d158; box-shadow: 0 0 8px rgba(48, 209, 88, .55); }
-:is(.signal, .trade) .lamp.orange { background: #ff9f0a; box-shadow: 0 0 8px rgba(255, 159, 10, .55); }
-:is(.signal, .trade) .lamp.red { background: #ff453a; box-shadow: 0 0 8px rgba(255, 69, 58, .55); }
+:is(.signal, .trade, .pick) .lamp { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+:is(.signal, .trade, .pick) .lamp.green { background: #30d158; box-shadow: 0 0 8px rgba(48, 209, 88, .55); }
+:is(.signal, .trade, .pick) .lamp.orange { background: #ff9f0a; box-shadow: 0 0 8px rgba(255, 159, 10, .55); }
+:is(.signal, .trade, .pick) .lamp.red { background: #ff453a; box-shadow: 0 0 8px rgba(255, 69, 58, .55); }
 /* 그림 카드의 이름 탭 줄은 절 사이 띠 없이 위 내용에서 32px 띄운다. */
 #report > .page > h2.asset-tabs { margin-top: 32px; }
 #report > .page > h2.asset-tabs::before { content: none; }

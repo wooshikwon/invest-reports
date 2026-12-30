@@ -6,11 +6,12 @@
 - 투자 페이지의 내 투자는 고른 지수의 평가금 합계와 총자산 대비 비중을 쓴다. 홈 값을 받지 못하면 비중 대신 그 사실을 쓴다.
 - 자산 상세 내역 화면의 첫 절은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다.
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
-- 은행·카드 알림과 두 지수의 투자 알림은 홈 제목 위의 옆으로 넘기는 한 묶음에 있고, 홈에서만 보인다. 누르면 자산 상세 내역 화면과 그 지수의 거래 내역 화면을 연다. 투자 알림의 ✕는 그 카드만 걷는다.
+- 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림을 한 목록에 쓴다. 누르면 자산 상세 내역 화면과 그 지수의 거래 내역 화면을 연다. 투자 페이지에서 끈 투자 알림도 목록에 남는다. 본인이 아니면 알림 설정만 있다.
+- 거래 상자는 화면의 60%를 넘지 않고, 띄운 동안 뒤의 페이지는 움직이지 않는다.
 - 자산 상세 내역 단추는 보던 달의 자산 상세 내역 화면을 열고, 뒤로 가면 보던 달의 홈으로 돌아온다. 자산 상세 내역 화면은 달을 넘기며 그림 카드 세 장, 그 아래 알림, 거래, 지출 예정을 보인다.
 - 지수 밖 종목은 나스닥 화면의 상세 보유 종목에만 있고, 지수 금액에 들어가지 않는다.
 - 홈 서버가 500·503·504를 답하면 이유와 다시 시도 단추를 쓰고, 답을 되찾으면 홈을 그린다. 그린 뒤에 끊기면 그린 값 위에 그 사실과 값의 시각을 쓴다.
-- 달력은 달을 넘기고, 누른 날짜의 체크리스트와 일정을 시각 순서로 쓴다. 거래가 없는 달은 빈 안내를 쓴다.
+- 달력은 달을 넘기고, 달마다 주의 수가 달라도 높이가 같다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓴다. 거래가 없는 달은 빈 안내를 쓴다.
 - 거래 절은 고른 날짜의 거래를, 지출 예정 절은 오늘이나 고른 날짜부터의 지출 예정을 보인다. 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
 - 제안의 승인과 거절, 분류 고르기, 메모는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
 - 폭 360px와 390px에서 가로로 넘치는 요소, 접힌 단추 글씨, 잘린 금액이 없다.
@@ -140,7 +141,7 @@ def pages(t: Bench) -> None:
         server, context, page = t.open(uid=2, width=width)
         t.check(f"본인이 아닌 화면 {width}px은 세 탭", names(page) == PAGES[2:], names(page))
         t.check("본인이 아닌 화면은 홈 조각을 받지 않는다", not any("home-view" in request.url or "asset-view" in request.url for request in page.requests))
-        t.check("본인이 아닌 화면에 홈이 없다", page.locator(".page.home, #home-asks, .asset-sum").count() == 0 and "총자산" not in page.content())
+        t.check("본인이 아닌 화면에 홈이 없다", page.locator(".page.home, .asset-sum").count() == 0 and "총자산" not in page.content())
         t.check("본인이 아닌 기기에 거절 표시만 남는다", "생활비" not in stored(page) and page.evaluate("sessionStorage.getItem('home-denied')") == "1", stored(page)[:200])
         t.shot(page, f"nonowner-{width}")
         context.close()
@@ -249,13 +250,13 @@ def failures(t: Bench) -> None:
     server.home_status = 503
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    text = page.locator("#home-asks .notices").inner_text()
+    text = page.locator(".page.home > .notices").inner_text()
     t.check("그린 뒤 503이면 맨 위에 끊긴 사실과 값의 시각", "연결 끊김" in text and "11.19 23:45에 받은 값이에요" in text and page.locator(".home-months").count() == 1, text)
     t.shot(page, "cut-390")
     server.home_status = None
-    page.locator("#home-asks [data-retry]").click()
+    page.locator(".page.home [data-retry]").click()
     capture.settle(page)
-    t.check("다시 받으면 끊김 카드를 뺀다", page.locator("#home-asks .notices").count() == 0)
+    t.check("다시 받으면 끊김 카드를 뺀다", page.locator(".page.home > .notices > *").count() == 0)
     context.close()
 
 
@@ -268,18 +269,22 @@ def calendar(t: Bench) -> None:
     t.check("일정은 시각 순서이고 시각 없는 일정이 맨 뒤", times == ["10:30", "19:00", "시각 미정"], times)
     t.check("날짜 칸의 표시와 짧은 금액", cell("2026-11-24").locator(".plan").count() == 1 and cell("2026-11-25").locator(".due").count() == 1
             and cell("2026-11-02").locator("small").all_inner_texts() == ["−1.1만", "+310만"], cell("2026-11-02").inner_text())
-    order = page.evaluate("[...document.querySelectorAll('.page.home > *')].slice(0, 5).map((n) => n.classList[0])")
-    t.check("달력 제목은 없고, 표시의 뜻은 요일 줄 위에 있다", order == ["month", "home-total", "home-key", "week", "carousel"] and "일정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
+    order = page.evaluate("[...document.querySelectorAll('.page.home > *')].slice(0, 6).map((n) => n.classList[0])")
+    t.check("달력 제목은 없고, 표시의 뜻은 요일 줄 위에 있다", order == ["notices", "month", "home-total", "home-key", "week", "carousel"] and "일정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
     cell("2026-11-02").click()
     t.check("고른 날짜의 할 일 칸에는 거래가 없다", "3,100,000원" not in day.inner_text() and "체크리스트" in day.inner_text(), day.inner_text())
-    height = page.locator(".home-months .track").evaluate("(node) => node.offsetHeight")
-    seen = []
+    high = lambda: page.evaluate("[document.querySelector('.home-months').offsetHeight, Math.round(document.querySelector('.home-day').getBoundingClientRect().top + scrollY)]")
+    seen, highs = [], [high()]
     for _ in range(3):
         page.locator(".home .month .prev").click()
         capture.settle(page, 900)
         seen.append(title.inner_text())
+        highs.append(high())
     t.check("앞 달로 세 번 넘긴다", seen == ["2026년 10월", "2026년 9월", "2026년 8월"] and page.locator(".home .month .prev").is_disabled(), seen)
-    t.check("여섯 줄인 달은 높이가 늘어난다", page.locator(".home-months .track").evaluate("(node) => node.offsetHeight") > height)
+    weeks = page.evaluate("[...document.querySelectorAll('.home-months .grid')].map((node) => Math.ceil(node.children.length / 7))")
+    t.check("주가 다섯이든 여섯이든 달력의 높이와 아래 일정의 자리가 같다", len(set(weeks)) > 1 and all(one == highs[0] for one in highs), (weeks, highs))
+    spill = page.evaluate("[...document.querySelectorAll('.home-months .grid')].filter((node) => node.scrollHeight > node.offsetHeight).length")
+    t.check("여섯 주인 달도 날짜 판 안에 든다", spill == 0, spill)
     page.locator(".home-key .today").click()
     capture.settle(page, 900)
     page.locator(".home .month .prev").click()
@@ -354,6 +359,12 @@ def checks(t: Bench) -> None:
     context.close()
 
 
+def bell(page) -> None:
+    """머리 상자의 알림 단추로 알림 화면을 연다."""
+    page.locator(".alert-bell").click()
+    capture.settle(page)
+
+
 def ledger(page) -> None:
     """홈의 자산 상세 내역 단추로 자산 상세 내역 화면을 연다."""
     page.locator(".home .asset-trades").dispatch_event("click")
@@ -412,14 +423,18 @@ def monthly(t: Bench) -> None:
 
 
 def hiding(t: Bench) -> None:
-    """투자 페이지에서 끈 알림은 홈에도 없다."""
+    """투자 페이지에서 끈 알림은 투자 페이지에만 없고 알림 화면에는 있다."""
     server, context, page = t.open()
-    gate = page.locator("#home-asks .asks .signal", has_text="나스닥 옵티마이저 게이트")
-    before = gate.count()
     capture.turn(page, "투자")
-    page.locator("#report > .page:not(.home) .asks .signal", has_text="옵티마이저 게이트").locator(".hide").click()
-    capture.turn(page, "홈")
-    t.check("투자 페이지에서 끈 알림은 홈에도 없다", before == 1 and gate.count() == 0, (before, gate.count()))
+    mine = page.locator("#report > .page:not(.home) .asks .signal", has_text="옵티마이저 게이트")
+    before = mine.count()
+    mine.locator(".hide").click()
+    after = mine.count()
+    bell(page)
+    t.check("투자 페이지에서 끈 알림도 알림 화면에는 있다", (before, after) == (1, 0) and page.locator(".alert-tabs .pick", has_text="옵티마이저 게이트").count() == 1, (before, after))
+    page.locator("button.back").click()
+    capture.settle(page)
+    t.check("투자에서 연 알림 화면은 투자로 돌아온다", page.locator("nav.jump button.on").inner_text().strip() == "투자" and mine.count() == 0, page.locator("nav.jump button.on").all_inner_texts())
     context.close()
 
     server, context, page = t.open()
@@ -434,15 +449,13 @@ def header(t: Bench) -> None:
     """홈의 머리 상자에는 지수 단추와 시세가 없다."""
     server, context, page = t.open()
     held = lambda: page.evaluate("[document.querySelector('.index-pick').offsetWidth > 0, document.querySelector('#masthead').classList.contains('stuck'), Math.round(document.querySelector('#masthead').getBoundingClientRect().bottom) > 0]")
-    page.locator("#home-asks .asks").wait_for()
     top = page.evaluate("document.querySelector('#masthead').getBoundingClientRect().top")
-    asks = page.locator("#home-asks").bounding_box()["height"]
     page.evaluate("scrollTo(0, 400)")
     page.wait_for_timeout(300)
     t.check("홈은 지수 단추가 없고 머리 상자가 붙지 않는다", held() == [False, False, False], held())
     t.shot(page, "home-scrolled-390")
     capture.turn(page, "투자")
-    t.check("투자 페이지의 머리 상자는 홈의 알림 자리만큼 위에 있다", page.evaluate("document.querySelector('#masthead').getBoundingClientRect().top") == top - asks, (top, asks))
+    t.check("투자 페이지의 머리 상자는 홈과 같은 자리에 있다", page.evaluate("document.querySelector('#masthead').getBoundingClientRect().top") == top, top)
     page.evaluate("scrollTo(0, 400)")
     page.wait_for_timeout(300)
     t.check("투자 페이지는 지수 단추와 시세를 그대로 쓴다", held() == [True, True, True], held())
@@ -450,47 +463,113 @@ def header(t: Bench) -> None:
 
 
 def alerts(t: Bench) -> None:
-    """알림 묶음의 순서와 누른 카드가 여는 화면."""
+    """알림 화면의 두 탭, 알림의 순서와 누른 알림이 여는 화면."""
     server, context, page = t.open(setup=tight)
-    card = page.locator("#home-asks .asks .signal")
-    titles = card.locator("strong").all_inner_texts()
-    t.check("은행·카드 알림과 두 지수의 투자 알림이 한 묶음", titles[:2] == ["카드 대금 미납", "잔고 부족"] and titles[-1] == "오래된 값" and "나스닥 옵티마이저 게이트" in titles and "바이오 조건부 게이트" in titles, titles)
-    heights = {round(box["height"]) for box in (card.nth(i).bounding_box() for i in range(card.count()))}
-    t.check("알림 묶음은 한 줄이고 카드 높이가 같다", len(heights) == 1 and page.locator("#home-asks .asks").count() == 1, heights)
     top = lambda selector: page.locator(selector).first.bounding_box()["y"]
-    t.check("알림은 홈 제목 위에 있다", top("#home-asks .asks") < top("#page-name") and top("#page-name") < top(".page.home h2"))
-    capture.turn(page, "투자")
-    t.check("다른 페이지에는 홈의 알림이 없다", not page.locator("#home-asks").is_visible())
-    capture.turn(page, "홈")
-    t.shot(page, "alerts-390")
-    page.locator("#home-asks .asks .track").evaluate("(node) => { node.style.scrollSnapType = 'none'; node.scrollLeft = 700; }")
+    t.check("홈에는 알림이 없다", page.locator(".page.home .signal").count() == 0 and "카드 대금 미납" not in page.locator("main").inner_text())
+    page.evaluate("window.__same = 1")
+    asked = len(page.requests)
+    page.locator(".alert-bell").click()
+    page.wait_for_timeout(200)
+    pick = page.locator(".alert-tabs .pick")
+    titles = pick.locator("h3").all_inner_texts()
+    t.check("종 단추는 문서를 다시 열지 않고 알림 화면을 연다", page.evaluate("window.__same") == 1 and page.locator("#issue-bar").inner_text() == "알림" and not any("app.html" in request.url for request in page.requests[asked:]))
+    t.check("은행·카드 알림, 투자 알림, 오래된 값 순서", titles[:2] == ["카드 대금 미납", "잔고 부족"] and titles[-1] == "오래된 값" and "옵티마이저 게이트" in titles and "조건부 게이트" in titles, titles)
+    t.check("투자 알림에는 지수 이름이 붙는다", pick.filter(has_text="옵티마이저 게이트").locator(".ticker").all_inner_texts() == ["나스닥"] and pick.filter(has_text="조건부 게이트").locator(".ticker").all_inner_texts() == ["바이오"])
+    capture.settle(page)
+    line = pick.nth(1).evaluate("(node) => [getComputedStyle(node).borderTopWidth, getComputedStyle(node).backgroundColor]")
+    t.check("알림은 상자 없이 선으로 가른다", line == ["1px", "rgba(0, 0, 0, 0)"], line)
+    tabs = page.locator(".alerts-page .tabline button")
+    t.check("알림과 설정 두 탭", tabs.all_inner_texts() == ["알림", "설정"] and tabs.nth(0).get_attribute("class") == "on", tabs.all_inner_texts())
+    t.shot(page, "alerts-390", True)
     server.home["accounts"][0]["balance"] += 1000
+    tabs.nth(1).click()
+    capture.settle(page, 900)
+    box, high = page.locator(".alert-tabs .rows").bounding_box(), page.locator(".alert-tabs .track").bounding_box()["height"]
+    t.check("설정 탭으로 넘긴다", tabs.nth(1).get_attribute("class") == "on" and box["x"] >= 0 and box["x"] + box["width"] <= 390 and page.locator(".alerts-page .switch").count() == 5, box)
+    t.check("설정 탭의 높이가 줄에 맞는다", box["height"] < high < box["height"] + 140, (box["height"], high))
+    t.shot(page, "alerts-set-390")
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("새 값을 받아도 보던 카드에 머문다", page.locator("#home-asks .asks .track").evaluate("(node) => node.scrollLeft") > 300)
-    gate = card.filter(has_text="나스닥 옵티마이저 게이트")
-    gate.locator(".hide").click()
-    t.check("투자 알림의 ✕는 그 카드만 걷는다", card.count() == len(titles) - 1 and gate.count() == 0, card.count())
-    mine = page.locator("#report > .page:not(.home) .asks .signal", has_text="옵티마이저 게이트")
-    t.check("홈에서 끈 투자 알림은 투자 페이지에도 없다", mine.count() == 0, mine.count())
-    card.filter(has_text="카드 대금 미납").click()
+    t.check("새 값을 받아도 보던 탭에 머문다", tabs.nth(1).get_attribute("class") == "on" and page.locator(".alert-tabs .track").evaluate("(node) => node.scrollLeft") > 300)
+    tabs.nth(0).click()
+    capture.settle(page, 900)
+    pick.filter(has_text="카드 대금 미납").click()
     capture.settle(page)
-    text = page.locator(".ledger .notices").inner_text()
-    t.check("자산 상세 내역 화면에는 홈의 알림이 없다", page.locator("#home-asks").count() == 0)
+    text = page.locator(".ledger .notices").last.inner_text()
     t.check("미납 알림은 그 달의 자산 상세 내역 화면을 연다", page.locator(".ledger .month h4").inner_text() == "2026년 11월" and "남은 금액은 120,000원이에요" in text, text)
     order = [top(selector) for selector in (".ledger .asset-head", ".asset-more", ".ledger .month", ".ledger .home-total", ".ledger .tabline", ".home-charts", ".ledger .notices", ".home-entries")]
     t.check("내 투자, 달 이름, 합계, 그림 탭, 그림, 알림, 거래 순서", order == sorted(order), order)
     t.shot(page, "ledger-alerts-390", True)
     page.locator("button.back").click()
     capture.settle(page)
-    page.locator("#home-asks .asks .signal", has_text="바이오 조건부 게이트").click()
+    t.check("자산 상세 내역에서 뒤로 가면 알림 화면", page.locator("#issue-bar").inner_text() == "알림" and pick.count() == len(titles), pick.count())
+    pick.filter(has_text="조건부 게이트").click()
     page.wait_for_load_state("networkidle")
     capture.settle(page)
     t.check("투자 알림은 그 지수의 거래 내역 화면을 연다", page.locator("#issue-bar").inner_text() == "바이오 거래 내역" and page.locator(".trade.gate").count() == 1, page.locator("#issue-bar").inner_text())
-    page.locator("button.back").click()
-    page.wait_for_load_state("networkidle")
+    for want in ("알림", "홈"):
+        page.locator("button.back").click()
+        page.wait_for_load_state("networkidle")
+        capture.settle(page)
+        seen = page.locator("#issue-bar").inner_text() if want == "알림" else page.locator("nav.jump button.on").inner_text().strip()
+        t.check(f"거래 내역 화면에서 뒤로 가면 {want}", seen == want, seen)
+    context.close()
+
+    server, context, page = t.open(setup=lambda server: server.home.update(notices=[]), broken=True)
+    bell(page)
+    text = page.locator(".alert-tabs").inner_text()
+    t.check("계좌 요약을 받지 못하면 투자 알림을 받지 못했다고 쓴다", "투자 알림을 받지 못했어요" in text and "새 알림이 없어요" not in text, text)
+    context.close()
+
+    server, context, page = t.open(flag=False)
+    bell(page)
+    t.check("투자를 연 적 없는 본인 기기도 두 탭", page.locator(".alerts-page .tabline button").count() == 2)
+    page.reload(wait_until="networkidle")
     capture.settle(page)
-    t.check("거래 내역 화면에서 뒤로 가면 홈", page.locator(".page.home").is_visible() and page.locator("nav.jump button.on").inner_text().strip() == "홈")
+    t.check("알림 화면을 새로 고쳐도 두 탭", page.locator(".alerts-page .tabline button").count() == 2 and page.locator(".alert-tabs .pick").count() > 0)
+    context.close()
+
+    server, context, page = t.open(uid=2)
+    bell(page)
+    t.check("본인이 아니면 알림 설정만", page.locator(".alerts-page h2").inner_text() == "알림 설정" and page.locator(".alert-tabs").count() == 0 and page.locator(".alerts-page .switch").count() == 3 and not any("home-view" in request.url for request in page.requests))
+    t.shot(page, "alerts-other-390")
+    context.close()
+
+
+def modal(t: Bench) -> None:
+    """거래 상자는 화면의 60%를 넘지 않고, 상자를 밀면 상자 안만 움직인다."""
+    server, context, page = t.open(setup=lambda server: setattr(server, "home", fixtures.home_busy()))
+    finger = context.new_cdp_session(page)
+    finger.send("Emulation.setTouchEmulationEnabled", {"enabled": True})
+
+    def swipe(x, y, dy):
+        finger.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+        for i in range(1, 11):
+            finger.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y + dy * i / 10}]})
+            page.wait_for_timeout(16)
+        finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+        page.wait_for_timeout(400)
+
+    page.locator(".home-trades .asset-item[role=button]").first.click()
+    card = page.locator(".home-detail .card")
+    box, at = card.bounding_box(), page.evaluate("scrollY")
+    t.check("거래 상자의 높이는 화면의 60% 이하", box["height"] <= 480, box)
+    t.shot(page, "modal-390")
+    x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    swipe(x, y, -150)
+    moved = card.evaluate("(node) => node.scrollTop")
+    t.check("상자를 밀면 상자 안이 움직인다", moved > 50, moved)
+    t.check("상자를 내려도 이름과 닫기 단추가 보인다", abs(page.locator(".home-detail h3").bounding_box()["y"] - box["y"]) < 1)
+    t.shot(page, "modal-scrolled-390")
+    for _ in range(4):
+        swipe(x, y, -200)
+    swipe(x, box["y"] - 60, -200)
+    swipe(x, box["y"] - 60, 200)
+    t.check("상자 끝까지 밀거나 상자 밖을 밀어도 뒤의 페이지는 그대로", page.evaluate("scrollY") == at, (page.evaluate("scrollY"), at))
+    page.locator(".home-detail .close").click()
+    swipe(195, 400, -200)
+    t.check("상자를 닫으면 페이지가 다시 움직인다", page.evaluate("scrollY") > at + 50, page.evaluate("scrollY"))
     context.close()
 
 
@@ -859,7 +938,7 @@ def switched(t: Bench) -> None:
         route.fallback()
     capture.settle(page, 800)
     got = page.evaluate("__counts().document")
-    t.check("떠난 화면의 손길이 남지 않는다", held and got == want and page.locator("#home-asks").count() == 1, (len(held), want, got))
+    t.check("떠난 화면의 손길이 남지 않는다", held and got == want, (len(held), want, got))
     context.close()
 
 
@@ -913,7 +992,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, hiding, calendar, checks, monthly, spending, charts, recent, plans, reviews, memos, stale, busy, unread, switched, beat, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, checks, monthly, spending, charts, recent, plans, reviews, memos, stale, busy, unread, switched, beat, layout360, layout390)}
 
 
 def main() -> int:

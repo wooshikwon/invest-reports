@@ -1,6 +1,6 @@
 // @ts-nocheck
 import "./home-view.css";
-import { CARET, CHECK, CHEVRON, askCards, askStrip, assetDay, assetMoney, assetRemember, assetRow, assetSum, assetText, assetUnits, assetView, assetWhole, hideAsk, hush, onHide } from "./asset-view";
+import { CARET, CHECK, CHEVRON, askCards, assetDay, assetMoney, assetRemember, assetRow, assetSum, assetText, assetUnits, assetView, assetWhole, hush } from "./asset-view";
 import { gaugeCard, indexInk } from "../shared/card";
 import { INDEX_NAME } from "../shared/chrome";
 import { weekday } from "../shared/format";
@@ -30,7 +30,7 @@ const ASIDE = { transfer: "본인 이체", settlement: "카드 대금" };
 const UNSORTED = "확인 필요";
 // 서버가 상대 이름을 읽지 못한 알림의 이름. 금액도 읽지 못했으면 0원이다.
 const UNREAD = "읽지 못한 알림";
-// 은행·카드 알림의 종류마다 신호등 색과 제목. 홈에서는 투자 알림과 한 줄로 넘기는 묶음에 두고, 자산 상세 내역 화면에서는 거래 내역 화면의 집행 신호등 카드와 같은 모양으로 문장을 모두 보인다.
+// 은행·카드 알림의 종류마다 신호등 색과 제목. 자산 상세 내역 화면에서는 거래 내역 화면의 집행 신호등 카드와 같은 모양으로, 알림 화면에서는 투자 알림과 한 목록에 쓴다.
 const NOTICE = { unpaid: ["red", "카드 대금 미납"], short: ["red", "잔고 부족"], stale: ["orange", "오래된 값"] };
 const card = (color, name, side, text, more = "") => `<div class="trade gate"><div class="top ask"><span><i class="lamp ${color}"></i><b>${name}</b></span><span class="day">${side}</span></div>`
   + `<p class="why">${assetText(text)}</p>${more}</div>`;
@@ -156,26 +156,13 @@ const range = (data, today) => {
 // 달력에서 보던 달과 날짜. 자산 상세 내역 화면에서 돌아온 홈은 보던 달과 날짜로 연다. 문서가 열려 있는 동안만 기억한다.
 const seat = { month: "", day: null };
 
-// 홈 페이지(`page`)를 그리는 함수를 돌려준다. `home.ts`가 홈 값(`data`), 계좌 요약(`stock`), 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다.
-// `feed.act(body)`는 제안의 결정, 분류, 메모, 체크를 서버에 보내고, 처리했으면 `true`를, 아니면 이유를 돌려준다. 400번대는 결정할 제안이나 고칠 줄이 그사이 바뀐 경우다. `feed.load()`는 홈 값을 새로 받는다.
+// 홈 페이지(`page`)를 그리는 함수를 돌려준다. `home.ts`가 홈 값(`data`)과 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다.
+// `feed.act(body)`는 제안의 결정, 분류, 메모, 체크를 서버에 보내고, 처리했으면 `true`를, 아니면 이유를 돌려준다. 400번대는 결정할 제안이나 고칠 줄이 그사이 바뀐 경우다.
 export function homePage(page, feed) {
   // 고른 상태. 보고 있는 달(`month`)과 날짜(`day`, 없으면 `null`), 지출 예정을 펼쳤는지(`dues`), 보이는 일정 제안 수(`plans`), 확인할 거래 수(`reviews`)는 기기에 남기지 않는다.
   const view = { ...seat, dues: false, plans: FEW, reviews: SOME };
   let last = null, today = "", months = [], box = null, drawn = "";
   const send = sender(feed.act);
-
-  // 알림 자리(`#home-asks`)는 머리 상자의 홈 제목 위에 둔다. 홈이 열려 있을 때만 보인다(`home-view.css`). 홈 값을 받지 못한 사실도 이 자리에 쓴다.
-  const top = Object.assign(document.createElement("div"), { id: "home-asks", className: "home" });
-  document.getElementById("home-asks")?.remove();
-  document.getElementById("berth").before(top);
-  // 알림 묶음. 은행·카드 알림(대금 미납, 잔고 부족)과 두 지수의 투자 알림을 옆으로 넘기는 한 줄에 놓는다. 급하지 않은 오래된 값 알림은 맨 뒤에 둔다.
-  // 투자 알림을 누르면 그 지수의 거래 내역 화면을, 은행·카드 알림을 누르면 알림에 적힌 달의 자산 상세 내역 화면을 연다. 투자 알림의 ✕는 투자 페이지의 같은 카드도 걷는다.
-  const alerts = ({ notices }, stock) => {
-    const money = (late) => notices.filter((n) => (n.kind === "stale") === late).map((n) => ({ month: (n.date || today).slice(0, 7), color: NOTICE[n.kind]?.[0] || "orange", name: NOTICE[n.kind]?.[1] || "알림", text: n.text }));
-    const asks = stock ? Object.keys(INDEX_NAME).flatMap((index) => askCards(stock, index, "KRW")).filter((c, i, list) => list.findIndex(({ ask }) => ask === c.ask) === i)
-      .map((c) => ({ ...c, name: c.both ? c.name : `${INDEX_NAME[c.index]} ${c.name}` })) : [];
-    return askStrip([...money(false), ...asks, ...money(true)]);
-  };
 
   // 달력의 한 달. 날짜 칸에 날짜, 표시, 지출액, 수입액을 위에서 아래로 쓴다. 표시는 이벤트 캘린더의 별이고, 일정이 있으면 지수색, 지출 예정이 있으면 회색이다.
   const grid = (month, { days, events, upcoming }) => {
@@ -263,17 +250,13 @@ export function homePage(page, feed) {
 
   const fill = (given) => {
     last = given;
-    const { data, stock, failed } = given, y = scrollY, before = today;
+    const { data, failed } = given, y = scrollY, before = today;
     today = seoulToday();
     // 열어 둔 동안 날짜가 바뀌면 오늘을 보던 달력을 새 오늘로 옮긴다.
     if (view.day === before) Object.assign(view, { month: today.slice(0, 7), day: today });
     months = range(data, today);
     if (!months.includes(view.month)) Object.assign(view, { month: today.slice(0, 7), day: today });
-    // 새 값으로 다시 그려도 알림 묶음은 보던 카드에 머문다.
-    const slid = top.querySelector(".track")?.scrollLeft || 0;
-    top.innerHTML = (failed ? `<div class="notices">${lost(failed, data.time)}</div>` : "") + alerts(data, stock);
-    if (slid) top.querySelector(".track")?.scrollTo(slid, 0);
-    const calendar = `<div class="month"><button type="button" class="prev" aria-label="앞 달">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 달">${CARET}</button></div>`
+    const calendar = `<div class="notices"></div><div class="month"><button type="button" class="prev" aria-label="앞 달">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 달">${CARET}</button></div>`
       + `<p class="home-total"></p><div class="home-key"><button type="button" class="today" hidden>오늘 보기</button><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>지출 예정</span></p></div>`
       + `<div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><div class="home-day"></div>`;
     const below = `<h2>거래</h2><div class="home-trades"></div><button type="button" class="asset-trades">자산 상세 내역${CHEVRON}</button><h2>지출 예정</h2><div class="home-dues"></div>`
@@ -288,31 +271,20 @@ export function homePage(page, feed) {
       turn(months.indexOf(view.month));
     } else page.innerHTML = calendar + below;
     drawn = span;
+    page.querySelector(".notices").innerHTML = lost(failed, data.time);
     planList();
     reviewList();
     if (!same) box = slider(months.map((month) => [Object.assign(document.createElement("div"), { className: "grid", innerHTML: grid(month, data) })]), page.querySelector(".week"),
-      { fit: true, start: months.indexOf(view.month), change: turn, name: "home-months", feel: true, home: months.indexOf(today.slice(0, 7)) });
+      { start: months.indexOf(view.month), change: turn, name: "home-months", feel: true, home: months.indexOf(today.slice(0, 7)) });
     opened?.(data);
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
   };
 
-  onHide(() => last && fill(last));
-  top.addEventListener("click", (event) => {
-    const retry = event.target.closest("[data-retry]"), hide = event.target.closest(".asks .hide"), alert = event.target.closest(".asks .signal");
-    if (!retry && !alert) return;
-    feelPress();
-    if (retry) {
-      retry.disabled = true;
-      return feed.load().finally(() => { retry.disabled = false; });
-    }
-    if (hide) return hideAsk(hide.closest("[data-ask]").dataset.ask);
-    return alert.dataset.index ? visit(key, { trades: alert.dataset.index }) : descend(alert.dataset.month);
-  });
   page.addEventListener("click", (event) => {
     const hit = (selector) => event.target.closest(selector);
     if (hit(".asset-trades")) {
       feelPress();
-      return descend(view.month);
+      return descend({ ledger: view.month });
     }
     const step = hit(".month button");
     if (step) return box.go(months.indexOf(view.month) + (step.classList.contains("next") ? 1 : -1));
@@ -482,6 +454,25 @@ const holding = (data, stock, view) => {
   return `<h2 class="asset-head">내 투자${tools}</h2>${assetSum(figure)}`
     + `<button type="button" class="asset-more" aria-expanded="${view.open}">${view.open ? "접기" : "자세히 보기"}${CARET}</button><div class="asset-parts"${view.open ? "" : " hidden"}>${part("은행 잔고", bank)}${part("출금 전 카드 사용액", owed, stock && view.minus)}${held}</div>`;
 };
+
+// 알림 화면의 알림 탭(`page`)을 그리는 함수를 돌려준다. 은행·카드 알림(대금 미납, 잔고 부족), 두 지수의 투자 알림, 오래된 값 알림 순서로 쓰고, 급한 정도는 제목 앞 신호등 색으로 쓴다.
+// 투자 페이지에서 걷은 알림도 쓴다. 투자 알림을 누르면 그 지수의 거래 내역 화면을, 은행·카드 알림을 누르면 알림에 적힌 달의 자산 상세 내역 화면을 연다.
+export function alertsPage(page) {
+  page.addEventListener("click", (event) => {
+    const one = event.target.closest(".pick");
+    if (!one) return;
+    feelPress();
+    if (one.dataset.index) visit(key, { trades: one.dataset.index }); else descend({ ledger: one.dataset.month });
+  });
+  return ({ data, stock, failed }) => {
+    const pick = (link, color, name, text, foot) => `<div class="pick" role="button" tabindex="0" ${link}><div class="text"><h3><i class="lamp ${color}"></i>${name}</h3><p>${assetText(text)}</p><div class="age">${foot}</div></div></div>`;
+    const money = (late) => data.notices.filter((n) => (n.kind === "stale") === late).map((n) => pick(`data-month="${(n.date || seoulToday()).slice(0, 7)}"`, NOTICE[n.kind]?.[0] || "orange", NOTICE[n.kind]?.[1] || "알림", n.text, join(n.date && assetDay(n.date), n.amount && won(n.amount))));
+    const asks = Object.keys(INDEX_NAME).flatMap((index) => (stock ? askCards(stock, index, "KRW", true) : [])).filter((c, i, list) => list.findIndex(({ ask }) => ask === c.ask) === i)
+      .map((c) => pick(`data-index="${c.index}"`, c.color, c.name, c.text, assetDay(c.ask.slice(0, 10)) + (c.both ? Object.keys(INDEX_NAME) : [c.index]).map((index) => `<span class="ticker">${INDEX_NAME[index]}</span>`).join("")));
+    const list = [...money(false), ...asks, ...money(true)], wait = stock ? "" : `<p class="issue-asof">${stock === null ? "투자 알림을 받지 못했어요" : "투자 알림을 불러오고 있어요"}</p>`;
+    page.innerHTML = `<div class="notices">${lost(failed, data.time)}</div>${wait}${list.length ? `<div class="issue-list">${list.join("")}</div>` : stock ? '<div class="empty">새 알림이 없어요</div>' : ""}`;
+  };
+}
 
 // 자산 상세 내역 화면(`page`)을 그리는 함수를 돌려준다. `ledger.ts`가 홈 값(`data`), 계좌 요약(`stock`), 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다. `month`는 처음 보일 달이다. `feed`는 `homePage`와 같다.
 // 첫 절은 내 투자(`holding`)이다. 둘째 절은 맨 위 달 이름 줄로 달을 넘기고, 그 아래에 그 달의 지출과 수입 합계, 탭으로 넘기는 그림 카드 세 장, 그 달의 은행·카드 알림을 둔다. 거래와 지출 예정 절이 그 뒤를 잇는다. 달의 범위는 홈의 달력과 같다.

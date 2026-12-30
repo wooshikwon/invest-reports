@@ -92,9 +92,9 @@ const forcedText = (data, index) => {
 // 그날 그 지수의 수기 리밸런싱 요청을 승인했으면(`overruled`) 집행 시각 전에는 그 요청 카드가 게이트 판정을 대신하고, 집행 시각 뒤에는 다음 판정 전까지 카드를 두지 않는다.
 // 카드는 신호등 색과 관계없이 모두 지수색 테두리를 두른다.
 // 카드를 누르면 주문 요청 절을 맨 위에 둔 거래 내역 화면을 연다. 오른쪽 위 ✕는 결정을 바꾸지 않고 그 카드만 걷으며, 걷은 카드는 날짜와 함께 기기에 남긴다(`asset-asks`).
-// 홈의 알림 묶음은 두 지수의 카드를 은행·카드 알림과 한 줄에 놓으므로, 카드 값(`askCards`)과 묶음의 모양(`askStrip`)을 함께 쓴다. 두 지수에 같은 카드로 두는 수기 요청은 `both`가 참이다.
+// 알림 화면의 목록(`home-view.ts` `alertsPage`)도 같은 카드 값(`askCards`)을 쓰고, 걷은 카드까지 모두(`all`) 쓴다. 두 지수에 같은 카드로 두는 수기 요청은 `both`가 참이다.
 const ASKS = "asset-asks";
-export const askCards = (data, index, unit) => {
+export const askCards = (data, index, unit, all = false) => {
   const trades = data.trades, request = trades?.request, cards = [];
   if (request && Date.now() < Date.parse(`${request.run_at}:00+09:00`)) {
     const at = request.run_at.slice(11, 16);
@@ -107,18 +107,16 @@ export const askCards = (data, index, unit) => {
   // 수기 리밸런싱 요청을 승인한 지수는 집행 시각 전에는 그 요청 카드가, 집행 시각이 지난 뒤에는 다음 판정 전까지 아무 카드도 게이트 판정을 대신한다.
   const gate = assetGate(trades?.signal, index);
   if (gate && gate.color !== "green" && !overruled(data, index)) cards.push([trades.signal.date, `gate-${index}`, gate.color, gate.name, gate.reason]);
-  const hidden = kept(ASKS) || [];
+  const hidden = all ? [] : kept(ASKS) || [];
   return cards.map(([date, key, color, name, text]) => ({ ask: `${date}:${key}`, index, both: key === "instructed", color, name, text })).filter(({ ask }) => !hidden.includes(ask));
 };
-// 카드 묶음. 투자 알림(`ask`)은 누르면 여는 지수(`index`)와 ✕를 달고, 은행·카드 알림은 누르면 여는 달(`month`)을 단다.
-export const askStrip = (cards) => (cards.length ? '<div class="carousel asks"><div class="track">' + cards.map(({ ask, index, month, color, name, text }) =>
-  `<div class="slide"><div class="signal" role="button" tabindex="0" ${ask ? `data-ask="${ask}" data-index="${index}"` : `data-month="${month}"`}>`
-  + (ask ? '<button type="button" class="hide" aria-label="이 알림 끄기"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">'
-    + '<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>' : "")
+const askStrip = (cards) => (cards.length ? '<div class="carousel asks"><div class="track">' + cards.map(({ ask, color, name, text }) =>
+  `<div class="slide"><div class="signal" role="button" tabindex="0" data-ask="${ask}">`
+  + '<button type="button" class="hide" aria-label="이 알림 끄기"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">'
+    + '<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
   + `${gateBody(color, name, text)}</div></div>`).join("") + "</div></div>" : "");
-// 걷은 알림 카드(`날짜:카드`)를 기기의 목록에 더하고, 카드를 둔 페이지가 모두 다시 그리게 한다(`onHide`). 목록은 최근 30장만 남긴다.
-export const hideAsk = (ask) => { keep(ASKS, [...(kept(ASKS) || []), ask].slice(-30)); document.dispatchEvent(new Event(ASKS)); };
-export const onHide = (draw) => document.addEventListener(ASKS, draw, { signal: life.signal });
+// 걷은 알림 카드(`날짜:카드`)를 기기의 목록에 더한다. 목록은 최근 30장만 남긴다.
+const hideAsk = (ask) => keep(ASKS, [...(kept(ASKS) || []), ask].slice(-30));
 // 시각 `time`의 기준 시각 글씨. 요약 절의 그림 카드처럼 "정규장, 2026.11.21. 23:43 KST"로 쓰고, 뉴욕 시각으로 세션을 정해 그 세션의 색으로 칠한다.
 // 04:00~09:30 ET는 프리마켓, 09:30~16:00 ET는 정규장이고, 그 밖은 애프터마켓이다.
 // 선물 시간대의 주간거래 체결가이면(`futures`) 종목 상세 주가 카드처럼 "주간거래, 2026.11.24. 13:05 KST"라고 회색으로 쓴다. 체결가가 멈춘 휴장이면(`stale`) "휴장"과 지금 시각을 쓴다.
@@ -409,12 +407,11 @@ export function assetPage(page) {
     const box = slider(cards.map(([, card]) => [card]), meta, { start: Math.min(view.card, cards.length - 1), change: pick, name: "asset-cards", feel: true, home: 0 });
     if (row.children.length) box.append(row);
   };
-  onHide(() => last && fill(...last));
   page.addEventListener("click", (event) => {
     const unit = event.target.closest("[data-unit]");
     if (unit && unit.dataset.unit !== view.unit) { feelSlide(); view.unit = unit.dataset.unit; remember(); fill(...last); }
     const hide = event.target.closest(".asks .hide");
-    if (hide) { feelPress(); return hideAsk(hide.closest("[data-ask]").dataset.ask); }
+    if (hide) { feelPress(); hideAsk(hide.closest("[data-ask]").dataset.ask); return fill(...last); }
     if (event.target.closest(".asset-trades, .asks [data-ask]")) { feelPress(); visit(key, { trades: key.split("-")[1] }); }
     const sum = event.target.closest(".asset-sum");
     if (sum) hush(sum);

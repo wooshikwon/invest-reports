@@ -157,7 +157,7 @@ main.unveil { animation: unveil .2s ease-out; }
 .alert-bell { position: absolute; top: 50%; right: -6px; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -18px; padding: 0; border: 0;
               background: none; color: var(--hint); cursor: pointer; }
 .alert-bell svg { width: 21px; height: 21px; }
-/* 알림 설정 화면은 알림 종류마다 한 줄에 이름과 설명, 오른쪽 끝의 켜고 끄는 단추를 둔다. 켠 단추는 지수 단추와 같은 크기에 지수색을 칠한다. */
+/* 알림 화면은 제목 자리에 알림과 설정 두 탭을 둔다. 설정 탭은 알림 종류마다 한 줄에 이름과 설명, 오른쪽 끝의 켜고 끄는 단추를 둔다. 켠 단추는 지수 단추와 같은 크기에 지수색을 칠한다. */
 .alerts-page .lead { color: var(--hint); font-size: 14px; }
 .alerts-page .row { display: flex; align-items: center; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); }
 .alerts-page .row > div { flex: 1; min-width: 0; }
@@ -738,9 +738,11 @@ button.back::before { content: ""; position: absolute; inset: 0; border-radius: 
              -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: background .15s ease, color .15s ease; }
 .back-ring.rest { transition: transform .2s ease, opacity .2s ease, background .15s ease, color .15s ease; }
 .back-ring.ready { background: #fff; color: #171719; }
-.help-card { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 24px;
+/* 상자를 띄운 동안에는 상자 안만 스크롤하고, 뒤의 페이지는 움직이지 않는다. */
+:root:has(.help-card) { overflow: hidden; }
+.help-card { position: fixed; inset: 0; touch-action: none; overscroll-behavior: contain; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 24px;
              background: rgba(0, 0, 0, .55); }
-.help-card .card { box-sizing: border-box; width: 100%; max-width: 360px; max-height: 70vh; overflow: auto; padding: 20px 20px 22px;
+.help-card .card { box-sizing: border-box; width: 100%; max-width: 360px; max-height: 70vh; overflow: auto; overscroll-behavior: contain; padding: 20px 20px 22px;
                    border-radius: 16px; background: #222226; box-shadow: 0 12px 32px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .06); }
 .help-card h3 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 12px; color: var(--text); }
 .help-card h3 button { margin-right: -6px; padding: 2px 6px; border: 0; background: none; color: var(--dim); font-size: 18px; line-height: 1; cursor: pointer; }
