@@ -80,7 +80,7 @@ export function slider(slides, after, { fit = false, start = 0, change = null, n
   after.after(box);
   const step = () => (slides.length > 1 ? track.children[1].offsetLeft - track.children[0].offsetLeft : 1);
   const current = () => Math.min(slides.length - 1, Math.max(0, Math.round(track.scrollLeft / step())));
-  const fitHeight = () => { if (fit) track.style.height = `${track.children[current()].offsetHeight}px`; };
+  const fitHeight = () => { if (fit && box.isConnected) track.style.height = `${track.children[current()].offsetHeight}px`; };
   // 손가락을 뗀 뒤 넘기기가 멈추면, 손을 댄 장에서 민 방향으로 지나간 장의 폭 1/5을 넘긴 만큼 장을 넘기고, 1/5을 넘기지 못하면
   // 손을 댄 장으로 맞춘다. 맞추는 동안 손을 다시 대면 맞추기를 그 위치에서 멈추고 새로 민 거리로 다시 정한다.
   let timer, shown = start, felt = start, from = null, touching = false, aligning = null, rest = start;

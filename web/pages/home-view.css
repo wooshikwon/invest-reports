@@ -1,0 +1,44 @@
+/* 홈은 위에서부터 알림, 총자산, 은행과 카드, 달력, 지출 예정, 정기 항목 제안, 분류할 가맹점, 항목별 지출, 사용 내역 절을 둔다. 총자산은 투자 페이지의 평가금 합계와, 금액 줄은 종목 줄과,
+   알림과 정기 항목 제안은 거래 내역 화면의 신호등 카드·주문 요청 블록과, 달 이름 줄과 요일 줄은 조회 기간 달력과 같은 모양이다(`asset-view.css`). 카드 사용액 빼기 단추는 수익률 카드의 체크 단추와 같은 모양이다(`styles.css`). */
+/* 알림 카드는 홈 맨 위에 쌓고, 그 아래 총자산 절과는 띠 없이 띄운다. */
+.home .notices { margin-top: 18px; }
+#report > .home > .notices + h2 { margin-top: 28px; }
+#report > .home > .notices + h2::before { content: none; }
+.home .trade .top.ask .day { font-variant-numeric: tabular-nums; }
+.home-head .check { flex: none; }
+/* 합계를 내지 못하면 합계 자리에 회색으로 그 사실을 쓴다. */
+.home-sum b.none { color: var(--hint); }
+.home-sum + .rows { margin-top: 14px; }
+.home .asset-item > :first-child { min-width: 0; }
+.home .asset-item[role="button"] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.home .asset-item.aside > :last-child strong { color: var(--hint); }
+.home .asset-item .badge { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, .08); font-size: 12px; font-weight: 700; color: var(--hint); white-space: nowrap; }
+/* 달력은 본문 폭을 일곱 칸으로 나누고, 칸마다 날짜, 별 표시, 지출액, 수입액을 한 줄씩 쓴다. 줄 높이를 고정해 값이 없는 칸도 높이가 같다.
+   고른 날짜는 이벤트 캘린더의 날짜 띠처럼 밝은 바탕의 둥근 상자에 담고, 오늘은 날짜에 밑줄을 긋는다. */
+.home-total { margin-bottom: 14px; color: var(--hint); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+.home-total b { margin-right: 10px; color: var(--accent); }
+.home-total b:last-child { margin-right: 0; }
+.home .carousel.home-months { margin: 6px 0 0; }
+.home .grid button { display: flex; flex-direction: column; align-items: center; min-width: 0; margin: 2px 0; padding: 4px 0; border: 0; border-radius: 8px; background: none; color: var(--text);
+                     font: inherit; line-height: 1.25; font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.home .grid button.on { background: rgba(255, 255, 255, .16); }
+.home .grid b { font-size: 14px; font-weight: 600; }
+.home .grid .today b { text-decoration: underline 2px; text-underline-offset: 4px; }
+.home .grid small { height: 14px; color: var(--hint); font-size: 10.5px; line-height: 14px; letter-spacing: -.2px; white-space: nowrap; }
+.home .grid .marks { display: flex; justify-content: center; align-items: center; gap: 2px; height: 8px; margin: 4px 0 2px; }
+.home :is(.marks, .home-legend) i { width: 6px; height: 6px; background: var(--hint); -webkit-mask: var(--star) center / contain no-repeat; mask: var(--star) center / contain no-repeat; }
+.home :is(.marks, .home-legend) i.plan { background: var(--index-ink); }
+.home-legend { display: flex; justify-content: flex-end; gap: 10px; margin: 6px 0 0; color: var(--dim); font-size: 12px; }
+.home-legend span { display: flex; align-items: center; gap: 5px; }
+/* 정기 항목을 고치는 제안은 이전 값을 흐리게 긋고 새 값을 이어 쓴다. */
+.home .proposals s { color: var(--dim); font-weight: 500; }
+/* 고른 날짜의 일정, 거래, 지출 예정은 말머리 아래에 금액 줄로 쓴다. */
+.home-day mark { margin-top: 14px; }
+/* 항목별 지출은 항목마다 금액 줄 아래에 그 달 지출에서 차지하는 비중만큼 막대를 긋는다. 고른 항목은 밝은 바탕에 담는다. */
+.home .kind { display: block; width: calc(100% + 20px); margin: 0 -10px; padding: 0 10px 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.home .kind.on { background: rgba(255, 255, 255, .05); }
+.home .kind .asset-item { padding-bottom: 6px; }
+.home .kind .bar { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .06); overflow: hidden; }
+.home .kind .bar i { display: block; height: 100%; border-radius: 3px; background: var(--index); }
+.home .more svg { width: 10px; }
+.home-sort .tabs { flex-wrap: wrap; margin: 14px 0 0; }

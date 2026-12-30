@@ -62,7 +62,7 @@ def asset(browser, server):
     account = asset_tab.sample()
     ret = account["performance"]["sectors"]["nasdaq"]["returns"]
     context, page = open_page(browser, server, account, "no-preference")
-    capture.turn(page, "자산")
+    capture.turn(page, "투자")
     asset_tab.tab(page, 0)
     rolls(page)
     cum = f"{CARDS} .slide:nth-child(1) .val b"
@@ -168,7 +168,7 @@ def outlook(browser, server):
 def reduced(browser, server):
     account = asset_tab.sample()
     context, page = open_page(browser, server, account, "reduce")
-    capture.turn(page, "자산")
+    capture.turn(page, "투자")
     asset_tab.tab(page, 0)
     rolls(page)
     cum = f"{CARDS} .slide:nth-child(1) .val b"

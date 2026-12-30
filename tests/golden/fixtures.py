@@ -1,6 +1,6 @@
 """골든 캡처가 미니 앱에 돌려주는 지어낸 값.
 
-계좌 요약(`invest-account`)과 실시간 값(`invest-live`의 `premarket`·`afterhours`·`progress`·`index`), 종목 뉴스 기사와 급등락 사유(`invest-news`)를 모두 여기서 만든다.
+계좌 요약(`invest-account`)과 홈 값(`invest-home`), 실시간 값(`invest-live`의 `premarket`·`afterhours`·`progress`·`index`), 종목 뉴스 기사와 급등락 사유(`invest-news`)를 모두 여기서 만든다.
 `split`은 v0.8 리포트 자료를 build.py가 지금 쓰는 모양(이슈 과거 맥락과 요약 카드 값을 `history.json`·`cards.json`으로 뺀 모양)으로 바꾼다.
 계좌 값과 신호등 값은 손으로 지어낸 상수와 고정 시드의 난수로 만들고, 실시간 체결가는 `r/market.json` 지도의 공개 종가에 종목마다 고정한 비율을 곱해 만든다.
 실제 계좌, 토스, Worker, 소유자 ID는 읽지 않는다. 모든 시각은 `NOW` 하나에서 나온다.
@@ -26,7 +26,7 @@ BASE_KEY = "20261119-nasdaq"
 
 
 def account() -> dict:
-    """내 자산 페이지와 거래 내역 화면이 받는 계좌 요약. 값은 모두 지어낸 값이다."""
+    """투자 페이지와 거래 내역 화면이 받는 계좌 요약. 값은 모두 지어낸 값이다."""
     rng = random.Random(3)
     stamp = NOW.astimezone(KST)
     run_at = (stamp + dt.timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M")
@@ -117,6 +117,93 @@ def decide(kept: dict, body: str) -> dict:
                                                  asked["sector"]: {"decision": asked["decision"], "at": NOW.astimezone(KST).isoformat()}}}
     kept["decisions"] = answer
     return answer
+
+
+# 홈의 거래. (날짜, 시각, 종류, 출처, 상대, 분류, 금액)이고 값은 모두 지어낸 값이다. 9월은 거래가 없는 달이다.
+HOME_ENTRIES = [
+    ("2026-08-24", "12:10", "spend", "c1", "가맹점 가", "식비", 14500), ("2026-08-27", "", "spend", "c2", "카드 둘 대금", "내역 없는 카드", 230000),
+    ("2026-10-01", "09:00", "income", "a1", "급여 입금처", "급여", 3100000), ("2026-10-05", "19:22", "spend", "c1", "가맹점 나", "장보기", 87400),
+    ("2026-10-25", "08:00", "settlement", "a1", "카드 하나 대금", "", 498200), ("2026-10-29", "10:00", "spend", "a1", "정기 상대 하나", "주거", 700000),
+    ("2026-11-02", "09:00", "income", "a1", "급여 입금처", "급여", 3100000), ("2026-11-02", "12:31", "spend", "c1", "가맹점 가", "식비", 11000),
+    ("2026-11-03", "18:40", "spend", "c1", "가맹점 나", "장보기", 64200), ("2026-11-04", "08:12", "spend", "c1", "교통 상대", "교통", 1550),
+    ("2026-11-05", "20:15", "spend", "c1", "가맹점 다", "확인 필요", 39000), ("2026-11-07", "14:05", "spend", "c1", "가맹점 라", "쇼핑", 158000),
+    ("2026-11-09", "12:20", "spend", "c1", "가맹점 가", "식비", 13500), ("2026-11-10", "21:00", "transfer", "a1", "저축 통장", "", 500000),
+    ("2026-11-12", "19:48", "spend", "c1", "가맹점 마", "식비", 72000), ("2026-11-14", "16:30", "spend", "c1", "가맹점 바", "문화", 28000),
+    ("2026-11-16", "12:18", "spend", "c1", "가맹점 가", "식비", 12000), ("2026-11-17", "08:05", "spend", "c1", "교통 상대", "교통", 1550),
+    ("2026-11-18", "13:20", "income", "a1", "환급 상대", "기타 수입", 42000), ("2026-11-19", "12:24", "spend", "c1", "가맹점 가", "식비", 11500),
+    ("2026-11-19", "18:52", "spend", "c1", "가맹점 나", "장보기", 45300),
+]
+
+
+def home() -> dict:
+    """`invest-home`이 `POST /`에 돌려주는 홈 값. 달·날짜·항목 합계는 `HOME_ENTRIES`에서 셈하므로 서로 맞는다."""
+    entries = [{"id": f"e{i}", "date": date, "time": time, "kind": kind, "source": source, "name": name, "category": category, "amount": amount}
+               for i, (date, time, kind, source, name, category, amount) in enumerate(HOME_ENTRIES)]
+    return home_sums({
+        "version": 1, "time": NOW.astimezone(KST).isoformat(), "notices": [],
+        "accounts": [{"id": "a1", "name": "생활비 통장", "balance": 2345600, "asOf": f"{TODAY}T18:52:00+09:00"},
+                     {"id": "a2", "name": "저축 통장", "balance": 12500000, "asOf": "2026-11-10T21:00:00+09:00"}],
+        "cards": [{"id": "c1", "name": "카드 하나", "unpaid": 457600, "detail": True, "asOf": f"{TODAY}T18:52:00+09:00"},
+                  {"id": "c2", "name": "카드 둘", "unpaid": 0, "detail": False, "asOf": "2026-08-27T00:00:00+09:00"}],
+        "categories": ["식비", "장보기", "교통", "쇼핑", "문화", "주거", "급여", "기타 수입", "내역 없는 카드", "확인 필요"],
+        "entries": entries,
+        "upcoming": [{"date": "2026-11-25", "name": "카드 하나 대금", "amount": 372100, "source": "a1"},
+                     {"date": "2026-11-29", "name": "정기 상대 하나", "amount": 700000, "source": "a1"}],
+        "events": [{"date": day, "time": "07:30", "title": "아침 운동", "place": "", "daily": True} for day in (f"2026-11-{n:02d}" for n in range(1, 31))]
+        + [{"date": TODAY, "time": "", "title": "서류 준비", "place": "", "daily": False},
+           {"date": TODAY, "time": "19:00", "title": "저녁 모임", "place": "모임 장소", "daily": False},
+           {"date": TODAY, "time": "10:30", "title": "정기 회의", "place": "회의실", "daily": False},
+           {"date": "2026-11-24", "time": "14:00", "title": "상담 예약", "place": "상담실", "daily": False},
+           {"date": "2026-12-03", "time": "09:30", "title": "건강 검진", "place": "검진 센터", "daily": False}],
+        "proposals": [{"id": "p1", "name": "구독 상대", "direction": "spend", "amount": 13900, "rule": "매월 7일", "dates": ["2026-09-07", "2026-10-07", "2026-11-07"], "method": "카드 하나", "before": None},
+                      {"id": "p2", "name": "급여 입금처", "direction": "income", "amount": 3100000, "rule": "매월 1일", "dates": ["2026-10-01", "2026-11-02"], "method": "", "before": {"rule": "매월 5일", "amount": 2950000}}],
+    })
+
+
+def home_busy() -> dict:
+    """실제 자료만큼 큰 홈 값. 제안 14건, 분류하지 못한 이름 15개의 거래 80건, 일정 약 660건(매일 반복 다섯 개씩 넉 달)이다."""
+    value = home()
+    first = dt.date(2026, 10, 1)
+    days = [(first + dt.timedelta(days=n)).isoformat() for n in range(123)]
+    value["events"] = [{"date": day, "time": f"{7 + 3 * n:02d}:30", "title": f"매일 일정 {n + 1}", "place": "", "daily": True} for day in days for n in range(5)] \
+        + [{"date": day, "time": "19:00", "title": "이따금 일정", "place": "모임 장소", "daily": False} for day in days[::3]]
+    value["entries"] = [e for e in value["entries"] if e["category"] != "확인 필요"] + [
+        {"id": f"u{n}", "date": days[n % 50], "time": f"{8 + n % 12:02d}:{n % 60:02d}", "kind": "spend", "source": "c1", "name": f"미분류 가맹점 {n % 15 + 1}", "category": "확인 필요", "amount": 3700 * (n % 9 + 1)}
+        for n in range(80)]
+    value["proposals"] = [{**value["proposals"][n % 2], "id": f"p{n + 1}", "name": f"정기 상대 {n + 1}"} for n in range(14)]
+    value["proposals"][2]["before"] = {"method": "카드 둘"}
+    value["proposals"][4]["before"] = {"amount": 12900}
+    return home_sums(value)
+
+
+def home_sums(value: dict) -> dict:
+    """거래 목록에서 달과 날짜의 합계(`months`, `days`)를 다시 셈해 `value`에 넣는다. 본인 이체와 카드 대금은 세지 않는다."""
+    months, days = {}, {}
+    for e in value["entries"]:
+        month = months.setdefault(e["date"][:7], {"spend": 0, "income": 0, "kinds": {}})
+        if e["kind"] not in ("spend", "income"):
+            continue
+        month[e["kind"]] += e["amount"]
+        days.setdefault(e["date"], {"spend": 0, "income": 0})[e["kind"]] += e["amount"]
+        if e["kind"] == "spend":
+            kind = month["kinds"].setdefault(e["category"], {"name": e["category"], "amount": 0, "count": 0})
+            kind["amount"] += e["amount"]
+            kind["count"] += 1
+    value["months"] = {name: {"spend": m["spend"], "income": m["income"], "categories": list(m["kinds"].values())} for name, m in months.items()}
+    value["days"] = days
+    return value
+
+
+def home_act(kept: dict, body: str) -> dict:
+    """`/act`가 돌려주는 홈 값. 결정한 제안은 `kept`에서 빼고, 고른 분류는 이름이 같은 거래에 모두 적는다."""
+    asked = json.loads(body)
+    if asked["action"] == "proposal":
+        kept["proposals"] = [p for p in kept["proposals"] if p["id"] != asked["id"]]
+    else:
+        for e in kept["entries"]:
+            if e["name"] == asked["name"]:
+                e["category"] = asked["category"]
+    return home_sums(kept)
 
 
 def _tilt(symbol: str, salt: str) -> float:

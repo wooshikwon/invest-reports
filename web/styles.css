@@ -389,9 +389,9 @@ details.fold > .body > * { margin-top: 0; }
 .issue-page > :first-child { margin-top: 0; }
 .issue-box.inside .issue-list:not(.leaving) { display: none; }
 .issue-box.inside .issue-page.on { display: block; }
-/* 리포트 화면의 지수와 예측 절 제목 자리에는 "주가", "예측과 일정", "권장 배율" 세 탭을, 상세 이슈 해설 절 제목 자리에는 "주요 이슈 해설"과 "종목별 뉴스" 두 탭을 두고, 내 자산 페이지의 그림 카드 위에는 카드 이름 탭을 둔다. 고른 탭 이름은 굵은 흰 글씨로, 고르지 않은 탭 이름은 회색 글씨로 쓴다.
+/* 리포트 화면의 지수와 예측 절 제목 자리에는 "주가", "예측과 일정", "권장 배율" 세 탭을, 상세 이슈 해설 절 제목 자리에는 "주요 이슈 해설"과 "종목별 뉴스" 두 탭을 두고, 투자 페이지의 그림 카드 위에는 카드 이름 탭을 둔다. 고른 탭 이름은 굵은 흰 글씨로, 고르지 않은 탭 이름은 회색 글씨로 쓴다.
    탭 줄 아래에는 화면 폭 전체에 얇은 구분선을 긋고, 고른 탭 아래에는 탭 이름 폭만큼 끝이 둥근 굵은 흰 막대를 구분선 위에 둔다. 다른 탭을 고르면 막대가 그 탭 아래로 옮겨 간다.
-   탭 줄 아래 줄에는 왼쪽에 흐린 작은 글씨를, 오른쪽 끝에 절 제목의 물음표 단추를 둔다. 지수와 예측 절은 그 글씨에 주가 카드의 세션 이름과 체결 시각을, 내 자산 페이지는 보고 있는 카드의 세션 이름과 기준 시각을 세션 색으로 쓴다.
+   탭 줄 아래 줄에는 왼쪽에 흐린 작은 글씨를, 오른쪽 끝에 절 제목의 물음표 단추를 둔다. 지수와 예측 절은 그 글씨에 주가 카드의 세션 이름과 체결 시각을, 투자 페이지는 보고 있는 카드의 세션 이름과 기준 시각을 세션 색으로 쓴다.
    종목 뉴스 탭의 기사 블록은 이슈 목록 상자와 같은 모양이고, 제목 끝에 종목 스티커를, 제목 아래에 머리 줄과 회차 시각을 쓴다. 썸네일은 첫 그림을 정사각에 맞춰 가운데와 위쪽 4분의 1 높이를 남기고 자른다.
    목록 끝의 더 보기 단추는 기사 블록과 같은 연한 둥근 상자에 흐린 글씨와 아래 꺽쇠로 쓴다. */
 h2.tabbed { margin-bottom: 0; }
@@ -618,7 +618,7 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
 :is(.indexmap > .top, .gauge, .issue-asof) .kind { color: var(--kind); }
 .session button[hidden] { display: none; }
 :is(.indexmap > .top, .gauge .top) .session { flex: none; margin: -6px 0 -6px auto; align-self: center; }
-/* 종목 상세 주가 카드는 맨 위 줄에 흐린 작은 글씨를 쓰고, 그 아래 이름 줄에 종목 이름과 단추를 둔다. 요약 절 그림 카드와 내 자산 카드는 이름 줄이 맨 위 줄이고, 흐린 작은 글씨를 이름 줄 오른쪽 끝에 둔다. */
+/* 종목 상세 주가 카드는 맨 위 줄에 흐린 작은 글씨를 쓰고, 그 아래 이름 줄에 종목 이름과 단추를 둔다. 요약 절 그림 카드와 투자 카드는 이름 줄이 맨 위 줄이고, 흐린 작은 글씨를 이름 줄 오른쪽 끝에 둔다. */
 .gauge .top.title { margin-top: 3px; }
 /* 주가 카드는 이름 줄의 세션 단추 왼쪽에 예측 단추(`aim`)를 둔다. 단추는 세션 단추와 같은 높이와 바탕에 "예측"을 쓰고, 켜면 바탕을 밝히고 글씨를 예측 선과 같은 지수색 그라데이션으로 칠한다.
    가장 늦은 리포트를 보는 동안 판단 배치의 단계를 글씨로 쓴다. 판단 날짜 지점의 정규장이 끝난 뒤 배치가 돌기 전이면 회색 "예측 업데이트 전", 판단 배치가 도는 동안은 노란 "예측 중 NN%"이고, 진척률 숫자는 자리 폭이 같은 숫자로 쓴다.
@@ -630,15 +630,15 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
 .gauge .top .aim.on { background: rgba(255, 255, 255, .16); }
 .gauge .top .aim.on span { background: var(--index-ink); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .gauge .top .aim + .session { margin-left: 0; }
-/* 내 자산 수익률 카드는 이름 줄 오른쪽 끝에 판단 보기·금액가중 체크 단추(`check`)를 나란히 둔다.
+/* 투자 수익률 카드는 이름 줄 오른쪽 끝에 판단 보기·금액가중 체크 단추(`check`)를 나란히 둔다.
    체크 단추는 바탕 없이 원 안 체크와 글씨를 회색으로 쓰고, 켜면 원을 흰색으로 채우고 글씨를 밝힌다. */
 .gauge .top .checks { flex: none; display: flex; gap: 12px; margin: -6px 0 -6px auto; align-self: center; }
-.gauge .top .check { display: flex; align-items: center; gap: 4px; height: 26px; padding: 0; border: 0;
+:is(.gauge .top, .home-head) .check { display: flex; align-items: center; gap: 4px; height: 26px; padding: 0; border: 0;
                      background: none; color: var(--hint); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.gauge .top .check svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-.gauge .top .check.on { color: var(--text); }
-.gauge .top .check.on circle { fill: currentColor; }
-.gauge .top .check.on path { stroke: var(--bg); }
+:is(.gauge .top, .home-head) .check svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+:is(.gauge .top, .home-head) .check.on { color: var(--text); }
+:is(.gauge .top, .home-head) .check.on circle { fill: currentColor; }
+:is(.gauge .top, .home-head) .check.on path { stroke: var(--bg); }
 .gauge.ext .val b, .gauge.ext .state { color: var(--hint); }
 /* 정규장이 아닌 세션 값의 등락률은 등락 색에 회색을 섞어 흐리게 쓴다. 값은 회색 그대로다. */
 .gauge.ext .state.up { color: color-mix(in srgb, #ff5c5c 45%, var(--hint)); }
@@ -693,13 +693,13 @@ nav.jump::before { content: ""; position: absolute; inset: 0; border-radius: inh
                                rgba(255, 255, 255, .06) 80%, rgba(255, 255, 255, .22));
                    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
                    -webkit-mask-composite: xor; mask-composite: exclude; }
-/* 단추마다 위에 선 아이콘을, 아래에 작은 페이지 이름을 둔다. 보고 있는 페이지의 단추는 흰색으로, 나머지는 회색으로 쓴다. */
+/* 단추마다 위에 아이콘을, 아래에 작은 페이지 이름을 둔다. 보고 있는 페이지의 단추는 흰색으로, 나머지는 회색으로 쓴다. */
 nav.jump button { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 64px; padding: 6.8px 0 4.8px;
                   appearance: none; border: 0; background: none; font: inherit; font-size: 11px; font-weight: 600; line-height: 1.3; color: var(--hint); cursor: pointer; }
 nav.jump button svg { width: 26.4px; height: 26.4px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-/* 불꽃은 밑동 가운데를 축으로 흔들고, 지갑 여밈 단추는 지갑 오른쪽 변을 축으로 젖힌다. */
+/* 집과 불꽃은 밑동 가운데를 축으로 움직이고, 지갑 여밈 단추는 지갑 오른쪽 변을 축으로 젖힌다. */
 nav.jump button svg .clasp { transform-box: view-box; transform-origin: 21px 12px; }
-nav.jump button svg .flame { transform-box: fill-box; transform-origin: 50% 100%; }
+nav.jump button svg :is(.flame, .house) { transform-box: fill-box; transform-origin: 50% 100%; }
 nav.jump button.on { color: #fff; }
 /* 보고 있는 페이지의 단추 뒤에 밝은 레버를 깔고, 페이지를 바꾸면 레버를 그 단추로 미끄러뜨린다. 끄는 동안 레버는 손가락을 바로 따라가고 조금 밝아진다. */
 nav.jump .lever { position: absolute; top: 5px; bottom: 5px; left: 0; border-radius: 22px; pointer-events: none;

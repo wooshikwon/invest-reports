@@ -1,4 +1,4 @@
-/* 내 자산 페이지는 보고 있는 리포트의 지수(나스닥은 QQQ·QLD·TQQQ, 바이오는 IBB·BIB) 종목만 쓴다. 첫 절 내 투자는 제목 오른쪽에 달러·원화 표시 단추를 두고,
+/* 투자 페이지는 보고 있는 리포트의 지수(나스닥은 QQQ·QLD·TQQQ, 바이오는 IBB·BIB) 종목만 쓴다. 첫 절 내 투자는 제목 오른쪽에 달러·원화 표시 단추를 두고,
    그 아래 그 지수 종목의 평가금 합계를 요약 절 그림 카드의 값과 같은 크기로 크게 쓴 뒤 수익·수익률을 쓴다. 합계와 수익·수익률은 처음에 가려 두고(`veil`)
    그 자리에 합계와 같은 크기의 회색 글씨로 "평가 금액 보기"를 쓴다. 그 자리를 누를 때마다 가림을 벗기거나 다시 씌운다. 그 아래 배율·누적 수익률·초과 수익률 그림 카드 세 장을
    넘기는 묶음과 집행 신호등 카드를 둔다. 수익·수익률과 그림 카드 묶음 사이는 24px 띄운다. 옵티마이저 게이트가 초록이면 신호등 카드에 지수색 테두리를 두르고 누를 수 있게 한다(`go`).
@@ -7,7 +7,7 @@
    글씨는 다른 페이지와 같은 위계로 쓴다. 합계는 그림 카드의 값과 같은 30px 굵은 글씨, 거래 블록의 날짜는 그림 카드 이름과 같은 15.5px 굵은 글씨,
    수익·수익률 줄과 종목 줄의 이름·값은 본문과 같은 15px, 종목 줄의 둘째 줄은 13px 회색으로 쓴다. 종목 줄의 값은 이름보다 굵게 쓴다.
    표시 단추는 세션 단추 묶음과 같은 크기로, 칸마다 가로 34px, 세로 22px에 12px 글씨를 쓴다. */
-#report > .page > h2.asset-head { display: flex; justify-content: space-between; align-items: center; }
+#report > .page > h2:is(.asset-head, .home-head) { display: flex; justify-content: space-between; align-items: center; }
 :is(.asset-head, .trade-head) .seg { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(255, 255, 255, .06); }
 :is(.asset-head, .trade-head) .seg button { width: 34px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 12px; font-weight: 600;
                                             line-height: 22px; color: var(--hint); cursor: pointer; }
@@ -17,10 +17,10 @@
 .asset-head .whole { height: 26px; padding: 0 10px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, .06); font: inherit; font-size: 12px; font-weight: 600;
                      line-height: 26px; color: var(--hint); cursor: pointer; }
 .asset-head .whole.on { background: rgba(255, 255, 255, .16); color: #fff; font-weight: 700; }
-:is(.asset-sum, .asset-item, .trade) { line-height: 1.35; letter-spacing: -.2px; font-variant-numeric: tabular-nums; }
-.asset-sum { font-size: 15px; font-weight: 600; }
+:is(.asset-sum, .home-sum, .asset-item, .trade) { line-height: 1.35; letter-spacing: -.2px; font-variant-numeric: tabular-nums; }
+:is(.asset-sum, .home-sum) { font-size: 15px; font-weight: 600; }
 .asset-sum { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.asset-sum b { display: block; margin-bottom: 3px; font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--accent); }
+:is(.asset-sum, .home-sum) b { display: block; margin-bottom: 3px; font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--accent); }
 .asset-sum b.veiled { color: var(--hint); }
 .asset-sum.veil > :not(.veiled), .asset-sum:not(.veil) > .veiled { display: none; }
 .asset-trades { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 48px; margin: 24px 0 0; padding: 0 14px 0 16px; border: 0;
@@ -55,9 +55,9 @@
 .asset-item small { display: block; margin-top: 2px; font-size: 13px; color: var(--dim); }
 .asset-item > :last-child { flex: none; text-align: right; }
 .asset-item > :last-child strong { font-weight: 700; color: var(--accent); }
-:is(.asset-sum, .asset-item, .asset-cards .val, .trade) .up { color: #ff5c5c; }
+:is(.asset-sum, .asset-item, .asset-cards .val, .trade, .home) .up { color: #ff5c5c; }
 :is(.asset-sum, .asset-item, .asset-cards .val, .trade) .down { color: #5b9bff; }
-/* 내 자산 그림 카드는 선 이름을 적지 않으므로, 그림 아래 줄은 판단 보기 단추를 둔 수익률 카드에만 둔다. */
+/* 투자 그림 카드는 선 이름을 적지 않으므로, 그림 아래 줄은 판단 보기 단추를 둔 수익률 카드에만 둔다. */
 .asset-cards .gauge .foot:empty { display: none; }
 /* 거래 내역 화면은 날짜와 출처마다 블록 하나를 맨 위가 최신이 되게 쌓는다. 거래 내역 절 제목 오른쪽에 출처 필터 드롭다운과 달러·원화 표시 단추를 나란히 둔다.
    드롭다운 단추는 표시 단추 묶음과 같은 높이와 바탕에 고른 필터 이름과 아래 꺽쇠를 쓰고, 펼친 목록은 단추 아래 오른쪽에 맞춰 띄우며 고른 필터에 체크를 단다.
@@ -127,16 +127,16 @@
 .period-card .hint { margin: 0 0 10px; font-size: 13px; color: var(--dim); }
 /* 설명 줄이 없는 달력(수익률 기준일)은 제목과 달 이름 사이를 설명 줄 자리만큼 띄우지 않고 조금만 띄운다. */
 .period-card h3 + .month { margin-top: 10px; }
-.period-card .week, .period-card .grid { display: grid; grid-template-columns: repeat(7, 1fr); }
-.period-card .week i { padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: 12px; font-style: normal; font-weight: 600; color: var(--dim); text-align: center; }
-.period-card .month { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.period-card .month h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-.period-card .month button { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px;
+:is(.period-card, .home) :is(.week, .grid) { display: grid; grid-template-columns: repeat(7, 1fr); }
+:is(.period-card, .home) .week i { padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: 12px; font-style: normal; font-weight: 600; color: var(--dim); text-align: center; }
+:is(.period-card, .home) .month { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+:is(.period-card, .home) .month h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+:is(.period-card, .home) .month button { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px;
                              background: none; color: var(--text); cursor: pointer; }
-.period-card .month svg { width: 16px; height: 16px; }
-.period-card .month .prev svg { transform: rotate(90deg); }
-.period-card .month .next svg { transform: rotate(-90deg); }
-.period-card .month button:disabled { color: rgba(255, 255, 255, .2); cursor: default; }
+:is(.period-card, .home) .month svg { width: 16px; height: 16px; }
+:is(.period-card, .home) .month .prev svg { transform: rotate(90deg); }
+:is(.period-card, .home) .month .next svg { transform: rotate(-90deg); }
+:is(.period-card, .home) .month button:disabled { color: rgba(255, 255, 255, .2); cursor: default; }
 .period-card .months { display: flex; align-items: flex-start; transition: height .2s; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
 .period-card .months::-webkit-scrollbar { display: none; }
 .period-card .months section { flex: 0 0 100%; min-width: 0; padding-top: 6px; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
@@ -169,7 +169,7 @@
 .trade .act button:disabled { opacity: .4; cursor: default; }
 .trade .act button.on:disabled { opacity: 1; }
 /* 내 투자 큰 값 아래의 비중 줄은 회색으로 쓴다. */
-.asset-sum .share { color: var(--hint); }
+:is(.asset-sum, .home-sum) .share { color: var(--hint); }
 /* 그림 카드 아래 가운데의 기준일 단추. 바탕 없이 달력 아이콘과 기준일만 쓰고, 기준일을 고른 동안 글씨를 밝힌다. 배율 카드에서는 자리만 남긴다(`off`). */
 .since-row { display: flex; justify-content: center; margin-top: 6px; }
 .since-row.off { visibility: hidden; }

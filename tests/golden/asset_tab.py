@@ -84,7 +84,7 @@ def main():
         page.on("console", lambda m: m.type == "error" and server.errors.append(f"console: {m.text[:300]}"))
         page.goto(capture.APP, wait_until="networkidle")
         capture.settle(page)
-        capture.turn(page, "자산")
+        capture.turn(page, "투자")
 
         # 총 자산 단추: 모든 보유 종목과 원화·달러 현금을 원화로 더한 값을 쓰고, 고른 상태를 기기에 남긴다.
         sum_text = lambda: page.locator(".asset-sum b:not(.veiled)").first.text_content()
@@ -99,7 +99,7 @@ def main():
               whole_sum != sector_sum and abs(int(whole_sum.replace(",", "").replace("원", "")) - round(expected)) <= 1, [sector_sum, whole_sum, round(expected)])
         page.reload(wait_until="networkidle")
         capture.settle(page)
-        capture.turn(page, "자산")
+        capture.turn(page, "투자")
         check("A1 총 자산 단추를 켠 상태가 다시 열어도 남는다", page.locator(".asset-head .whole.on").count() == 1 and sum_text() == whole_sum, sum_text())
         page.locator(".asset-head .whole").click()
         capture.settle(page, 600)
@@ -122,12 +122,12 @@ def main():
         on = lambda: page.evaluate("(cards) => [...document.querySelectorAll('h2.asset-tabs .tabline > button')].findIndex((b) => b.classList.contains('on'))", CARDS)
         tab(page, 2)
         capture.turn(page, "예측")
-        capture.turn(page, "자산")
+        capture.turn(page, "투자")
         check("A2 바로가기 탭을 옮기고 돌아오면 누적 수익률 카드로 돌아간다", on() == 0, on())
         tab(page, 2)
         page.reload(wait_until="networkidle")
         capture.settle(page)
-        capture.turn(page, "자산")
+        capture.turn(page, "투자")
         check("A2 다시 열면 누적 수익률 카드로 연다", on() == 0 and "card" not in page.evaluate("JSON.parse(localStorage.getItem('asset-view'))"), on())
 
         tab(page, 0)

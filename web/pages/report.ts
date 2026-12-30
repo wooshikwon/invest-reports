@@ -1,11 +1,13 @@
 // @ts-nocheck
 import { assets } from "./asset";
 import { events } from "./calendar";
+import { homes } from "./home";
 import { issueCharts, section } from "./issue";
 import { indicators } from "./macro";
 import { indexMap } from "./market";
 import { newsTab } from "./news";
 import { figures } from "./outlook";
+import { ASSET, HOME } from "../shared/account";
 import { alertBell, indexPick, latest, pageName } from "../shared/chrome";
 import { marketed, relist } from "../shared/data";
 import { help } from "../shared/help";
@@ -144,7 +146,7 @@ function reportPage(body, listing, cards, history, given) {
       turn(Math.max(0, names.indexOf(name)), null, still);
     };
     settle();
-    assets(pages, PAGES.map(([name]) => name), place, land ? landPage : carried?.page ?? window.history.state?.page);
+    owned(pages, PAGES.map(([name]) => name), place, land ? landPage : carried?.page ?? window.history.state?.page);
   }
   settle();
   if (carried) scrollTo(0, carried.y);
@@ -177,20 +179,53 @@ function reportPage(body, listing, cards, history, given) {
 // 리포트 화면의 절을 `PAGES`의 페이지에 나눠 담는다. 페이지마다 단추 이름과 그 페이지에 넣을 절 제목을 두고, 목록에 없는 절은 앞 절의 페이지에 넣는다.
 // 넘기기 묶음은 노드를 옮기면 스크롤 위치가 처음으로 돌아가므로, 리포트를 받은 직후 묶음을 만들기 전에 나눈다.
 export const PAGES = [["지수", ["지수와 예측", "이벤트 캘린더"]], ["이슈", ["상세 이슈 해설"]], ["시장", ["한 눈에 보기", "미국 거시 지표"]]];
-// 바로가기 단추의 선 아이콘이다. 자산은 오른쪽 변에 여밈 단추가 붙은 지갑이다. 지수는 오른쪽 봉우리가 더 높은 꺾은선 아래를 닫은 둥근 면, 이슈는 불꽃, 시장은 고리를 두른 행성이다. 행성은 앞쪽 고리 둘레를 마스크로 비워 고리가 행성 앞을 지나게 그리고, 뒤쪽 고리는 행성 원판 자리를 비운 마스크로 가려 행성 뒤를 지나게 그린다.
+// 본인 계정이면 리포트 화면의 페이지(`pages`, 이름은 `names`) 앞에 홈과 투자 페이지를 이 순서로 더하고, `place`로 묶어 `name` 페이지를 연다. 열 페이지가 정해지지 않았으면 맨 앞 페이지를 연다.
+// 페이지마다 본인 계정인지는 그 페이지의 Worker가 판정하므로, 페이지를 만드는 쪽(`homes`, `assets`)이 `show(page, on)`으로 자기 페이지를 넣고 뺀다.
+// 이미 연 화면에 페이지를 넣거나 뺄 때는 보던 페이지와 화면 위치를 그대로 둔다. 보던 페이지를 빼면 첫 페이지를 맨 위부터 연다.
+const OWN = [[HOME, homes], [ASSET, assets]];
+function owned(pages, names, place, name) {
+  const held = new Map(), order = OWN.map(([title]) => title);
+  let ready = false;
+  const lay = (at, still) => {
+    const own = order.filter((title) => held.has(title));
+    place([...own.map((title) => held.get(title)), ...pages], [...own, ...names], at, still);
+  };
+  const show = (title, page, on) => {
+    const y = scrollY, at = window.history.state?.page, gone = !on && at === title;
+    if (on) {
+      (order.slice(order.indexOf(title) + 1).map((next) => held.get(next)).find(Boolean) ?? pages[0]).before(page);
+      held.set(title, page);
+    } else {
+      page.remove();
+      held.delete(title);
+    }
+    if (!ready) return;
+    lay(gone ? null : at, true);
+    if (!gone) scrollTo(0, y);
+  };
+  OWN.forEach(([title, open]) => open((page, on) => show(title, page, on)));
+  ready = true;
+  lay(name, false);
+}
+// 바로가기 단추의 아이콘이다. 홈은 모서리와 지붕 꼭대기가 둥글고 아래 가운데에 문이 파인 채운 집이고, 나머지는 선 아이콘이다. 투자는 오른쪽 변에 여밈 단추가 붙은 지갑이다. 지수는 오른쪽 봉우리가 더 높은 꺾은선 아래를 닫은 둥근 면, 이슈는 불꽃, 시장은 고리를 두른 행성이다. 행성은 앞쪽 고리 둘레를 마스크로 비워 고리가 행성 앞을 지나게 그리고, 뒤쪽 고리는 행성 원판 자리를 비운 마스크로 가려 행성 뒤를 지나게 그린다.
 // 행성은 다른 아이콘보다 작아 보여 1.05배로 키우고, 선 굵기는 다른 아이콘과 같게 둔다.
 export const PAGE_ICONS = {
-  자산: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path class="clasp" d="M21 9.5h-3.5a2.5 2.5 0 0 0 0 5H21"/>',
+  홈: '<path class="house" fill="currentColor" d="M10.2 4.1Q12 2.6 13.8 4.1L19.2 8.7Q20.5 9.8 20.5 11.5V17.9Q20.5 20.5 17.9 20.5H15.1V16.6Q15.1 13.6 12 13.6Q8.9 13.6 8.9 16.6V20.5H6.1Q3.5 20.5 3.5 17.9V11.5Q3.5 9.8 4.8 8.7Z"/>',
+  투자: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path class="clasp" d="M21 9.5h-3.5a2.5 2.5 0 0 0 0 5H21"/>',
   지수: '<path class="ridge" d="M6.23 20.53Q3.55 20.53 3.55 17.85L3.55 14.95Q3.55 13.3 4.63 12.05L7.67 8.52Q8.81 7.19 10.03 8.45L11.54 10.01Q12.62 11.12 13.72 10.04L18.24 5.63Q20.45 3.47 20.45 6.56L20.45 17.85Q20.45 20.53 17.77 20.53Z"><animate attributeName="d" dur="1.2s" begin="indefinite" values="M6.23 20.53Q3.55 20.53 3.55 17.85L3.55 14.95Q3.55 13.3 4.63 12.05L7.67 8.52Q8.81 7.19 10.03 8.45L11.54 10.01Q12.62 11.12 13.72 10.04L18.24 5.63Q20.45 3.47 20.45 6.56L20.45 17.85Q20.45 20.53 17.77 20.53Z;M6.23 20.53Q3.55 20.53 3.55 17.85L3.55 15.98Q3.55 14.33 4.74 13.18L7.55 10.48Q8.81 9.26 10.13 10.41L11.45 11.55Q12.62 12.57 13.8 11.57L18.09 7.95Q20.45 5.95 20.45 9.04L20.45 17.85Q20.45 20.53 17.77 20.53Z;M6.23 20.53Q3.55 20.53 3.55 17.85L3.55 15.98Q3.55 14.33 4.74 13.18L7.55 10.48Q8.81 9.26 10.13 10.41L11.45 11.55Q12.62 12.57 13.8 11.57L18.09 7.95Q20.45 5.95 20.45 9.04L20.45 17.85Q20.45 20.53 17.77 20.53Z;M6.23 20.53Q3.55 20.53 3.55 17.85L3.55 14.42Q3.55 12.77 4.58 11.48L7.72 7.53Q8.81 6.16 9.99 7.45L11.57 9.16Q12.62 10.3 13.68 9.18L18.32 4.27Q20.45 2.03 20.45 5.12L20.45 17.85Q20.45 20.53 17.77 20.53Z;M6.23 20.53Q3.55 20.53 3.55 17.85L3.55 15.25Q3.55 13.61 4.65 12.38L7.64 9.02Q8.81 7.72 10.04 8.96L11.53 10.44Q12.62 11.54 13.74 10.47L18.21 6.22Q20.45 4.09 20.45 7.18L20.45 17.85Q20.45 20.53 17.77 20.53Z;M6.23 20.53Q3.55 20.53 3.55 17.85L3.55 14.95Q3.55 13.3 4.63 12.05L7.67 8.52Q8.81 7.19 10.03 8.45L11.54 10.01Q12.62 11.12 13.72 10.04L18.24 5.63Q20.45 3.47 20.45 6.56L20.45 17.85Q20.45 20.53 17.77 20.53Z" keyTimes="0;.18;.26;.62;.8;1" calcMode="spline" keySplines=".4 0 .6 1;0 0 1 1;.2 .8 .3 1;.45 0 .55 1;.45 0 .55 1"/></path>',
   이슈: '<path class="flame" d="M8.5 14.5C9.88 14.5 11 13.38 11 12C11 10.62 10.5 10 10 9C8.93 6.86 9.78 4.95 12 3C12.5 5.5 14 7.9 16 9.5C18 11.1 19 13 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15C5 13.85 5.43 12.71 6 12C6 13.38 7.12 14.5 8.5 14.5Z"><animate attributeName="d" dur="1.3s" begin="indefinite" values="M8.5 14.5C9.88 14.5 11 13.38 11 12C11 10.62 10.5 10 10 9C8.93 6.86 9.78 4.95 12 3C12.5 5.5 14 7.9 16 9.5C18 11.1 19 13 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15C5 13.85 5.43 12.71 6 12C6 13.38 7.12 14.5 8.5 14.5Z;M8.5 14.5C9.88 14.5 10.52 13.38 10.4 11.64C10.4 10.17 9.54 9.28 8.8 8.1C7.17 5.42 7.82 3.51 9.2 1.2C10.54 4.42 12.88 7.27 15.2 8.6C17.6 10.65 19 13 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15C5 13.85 5.23 12.71 5.6 12C5.6 13.38 7.12 14.5 8.5 14.5Z;M8.5 14.5C9.88 14.5 11.4 13.38 11.5 12.2C11.5 10.87 11.3 10.4 11 9.5C10.53 7.54 11.88 5.43 15 3.6C14.6 5.86 15.3 8.18 17 9.9C18.5 11.3 19 13 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15C5 13.85 5.68 12.71 6.5 12C6.5 13.38 7.12 14.5 8.5 14.5Z;M8.5 14.5C9.88 14.5 10.84 13.38 10.8 11.36C10.8 9.82 10.18 8.72 9.6 7.4C8.29 4.54 8.94 3.03 10.8 0.6C11.66 4.06 13.41 7.06 15.5 8.3C17.75 10.5 19 13 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15C5 13.85 5.33 12.71 5.8 12C5.8 13.38 7.12 14.5 8.5 14.5Z;M8.5 14.5C9.88 14.5 11.28 13.38 11.35 12.36C11.35 11.07 11.06 10.72 10.7 9.9C10.07 8.18 11.32 6.07 14.2 4.4C14.04 6.34 15 8.6 16.8 10.5C18.4 11.6 19 13 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15C5 13.85 5.73 12.71 6.6 12C6.6 13.38 7.12 14.5 8.5 14.5Z;M8.5 14.5C9.88 14.5 10.68 13.38 10.6 11.84C10.6 10.42 9.86 9.68 9.2 8.6C7.77 6.28 8.52 4.47 10.2 2.4C11.24 5.14 13.36 7.76 15.6 9.3C17.8 11 19 13 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15C5 13.85 5.28 12.71 5.7 12C5.7 13.38 7.12 14.5 8.5 14.5Z;M8.5 14.5C9.88 14.5 11.12 13.38 11.15 11.76C11.15 10.32 10.74 9.52 10.3 8.4C9.45 5.93 10.55 4.07 13.1 1.9C13.27 4.84 14.43 7.55 16.3 9C18.15 10.85 19 13 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15C5 13.85 5.53 12.71 6.2 12C6.2 13.38 7.12 14.5 8.5 14.5Z;M8.5 14.5C9.88 14.5 10.92 13.38 10.9 12.04C10.9 10.67 10.34 10.08 9.8 9.1C8.63 7.05 9.43 5.19 11.5 3.3C12.15 5.68 13.83 7.97 15.9 9.6C17.95 11.15 19 13 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15C5 13.85 5.38 12.71 5.9 12C5.9 13.38 7.12 14.5 8.5 14.5Z;M8.5 14.5C9.88 14.5 11 13.38 11 12C11 10.62 10.5 10 10 9C8.93 6.86 9.78 4.95 12 3C12.5 5.5 14 7.9 16 9.5C18 11.1 19 13 19 15C19 18.87 15.87 22 12 22C8.13 22 5 18.87 5 15C5 13.85 5.43 12.71 6 12C6 13.38 7.12 14.5 8.5 14.5Z" keyTimes="0;.11;.24;.37;.5;.62;.74;.87;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1;.45 0 .55 1"/></path>',
   시장: '<g transform="translate(12 12) scale(1.05) rotate(-28)"><mask id="market-ring" maskUnits="userSpaceOnUse" x="-12" y="-12" width="24" height="24"><rect x="-12" y="-12" width="24" height="24" fill="#fff" stroke="none"/><path class="ring" d="M10.6 0A10.6 4.2 0 0 1 -10.6 0" stroke="#000" stroke-width="3.2"/></mask><mask id="market-body" maskUnits="userSpaceOnUse" x="-30" y="-30" width="60" height="60"><rect x="-30" y="-30" width="60" height="60" fill="#fff" stroke="none"/><circle r="7.5" fill="#000" stroke="none"/></mask><circle r="6.8" mask="url(#market-ring)" vector-effect="non-scaling-stroke"/><g mask="url(#market-body)"><path class="ring" vector-effect="non-scaling-stroke" d="M-10.6 0A10.6 4.2 0 0 1 10.6 0"/></g><path class="ring" vector-effect="non-scaling-stroke" d="M10.6 0A10.6 4.2 0 0 1 -10.6 0"/></g>',
 };
-// 바로가기 단추로 다른 페이지를 열거나 보고 있는 페이지의 단추를 다시 누르면 그 단추의 아이콘을 한 번 움직인다. 자산은 여밈 단추가 오른쪽 변을 축으로
+// 바로가기 단추로 다른 페이지를 열거나 보고 있는 페이지의 단추를 다시 누르면 그 단추의 아이콘을 한 번 움직인다. 홈은 집이 바닥을 축으로 눌렸다가 살짝 뛰어올라 제자리에 앉는다. 투자는 여밈 단추가 오른쪽 변을 축으로
 // 바깥으로 젖혀져 열렸다가 잠시 멈춘 뒤 다시 닫히며 한 번 눌려 자리를 잡는다. 지수는 면이 살짝 가라앉았다가 두 봉우리가 원래보다 조금 높이 솟은 뒤 제자리로 돌아온다.
 // 이슈는 불꽃 끝과 몸통, 안쪽 불꽃의 모양이 매 순간 달라지며 밑동을 축으로 흔들리고, 그동안 한 번 크게 타올랐다가 원래 크기로 잦아든다. 지수와 이슈의 모양 변화는 iOS WebKit이 CSS `d` 애니메이션을 지원하지 않아 SVG `<animate>`로 돌린다. 시장은 고리 없는 행성 위로 고리가 떨어져 걸린 뒤 행성 둘레를 한 바퀴 돈다.
 // 고리는 끊긴 데 없는 타원으로 떨어지고, 뒤쪽 반은 행성 원판에 겹친 부분만 가려진다. 행성 앞을 지나는 마스크도 고리와 함께 움직이므로, 고리가 떨어지기 전에는 행성이 온전히 보인다.
 export const ICON_MOTIONS = {
-  자산: (svg) => [svg.querySelector(".clasp").animate([
+  홈: (svg) => [svg.querySelector(".house").animate([
+    { transform: "none" }, { transform: "scale(1.06, .84)", offset: .22, easing: "cubic-bezier(.2, .8, .3, 1)" },
+    { transform: "translateY(-2px) scale(.97, 1.07)", offset: .5, easing: "cubic-bezier(.55, 0, .4, 1)" }, { transform: "scale(1.03, .94)", offset: .76, easing: "ease-out" }, { transform: "none" },
+  ], { duration: 700 })],
+  투자: (svg) => [svg.querySelector(".clasp").animate([
     { transform: "none" }, { transform: "scaleX(-1)", offset: .32, easing: "cubic-bezier(.2, .8, .3, 1)" },
     { transform: "scaleX(-1)", offset: .55, easing: "cubic-bezier(.55, 0, .4, 1)" }, { transform: "scaleX(1.15)", offset: .8, easing: "ease-out" }, { transform: "none" },
   ], { duration: 1000 })],

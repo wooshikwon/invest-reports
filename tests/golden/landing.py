@@ -1,4 +1,4 @@
-"""자산 탭 U1(처음 여는 탭, 평가 금액, 머리 줄, 예측 단추 글자)의 동작 시험. 화면 값은 모두 지어낸 값이다.
+"""투자 탭 U1(처음 여는 탭, 평가 금액, 머리 줄, 예측 단추 글자)의 동작 시험. 화면 값은 모두 지어낸 값이다.
 
     python3 tests/golden/landing.py --data /tmp/dp-u2/out --shots /tmp/at-u1/shots
 
@@ -130,13 +130,13 @@ def main():
     shots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         # 처음 여는 탭 (A1)
-        for name, uid, flag, want in (("표시가 있는 기기", 1, True, "자산"), ("표시가 없는 기기", 2, False, None)):
+        for name, uid, flag, want in (("표시가 있는 기기", 1, True, "투자"), ("표시가 없는 기기", 2, False, None)):
             w = Scene(p, data, {}, fixtures.live(data, "closed"), uid, flag)
             page = w.open()
             capture.settle(page, 600)
             first = page.evaluate("() => document.querySelector('.tabs, nav')?.textContent ?? ''")
             at = active_page(page)
-            check(f"a1 열 탭 없음, {name}", (at == want) if want else (at not in ("자산",) and at is not None), at)
+            check(f"a1 열 탭 없음, {name}", (at == want) if want else (at not in ("투자",) and at is not None), at)
             if want:
                 check("a1 표시가 있는 기기의 첫 화면에 평가 금액", page.locator(".asset-sum").count() == 1)
             w.close()
