@@ -135,10 +135,13 @@ HOME_ENTRIES = [
     ("2026-11-19", "18:52", "spend", "c1", "가맹점 나", "장보기", 45300),
 ]
 
+# 산 물건을 아는 거래의 상대 이름과 물건.
+ITEMS = {"가맹점 라": "무선 청소기 먼지 봉투 외 2개", "가맹점 다": "먼지 봉투"}
+
 
 def home() -> dict:
     """`invest-home`이 `POST /`에 돌려주는 홈 값. 달·날짜·항목 합계는 `HOME_ENTRIES`에서 셈하므로 서로 맞는다."""
-    entries = [{"id": f"e{i}", "date": date, "time": time, "kind": kind, "source": source, "name": name, "category": category, "amount": amount}
+    entries = [{"id": f"e{i}", "date": date, "time": time, "kind": kind, "source": source, "name": name, "category": category, "item": ITEMS.get(name, ""), "amount": amount}
                for i, (date, time, kind, source, name, category, amount) in enumerate(HOME_ENTRIES)]
     return home_sums({
         "version": 1, "time": NOW.astimezone(KST).isoformat(), "notices": [],
@@ -156,21 +159,24 @@ def home() -> dict:
            {"date": TODAY, "time": "10:30", "title": "정기 회의", "place": "회의실"},
            {"date": "2026-11-24", "time": "14:00", "title": "상담 예약", "place": "상담실"},
            {"date": "2026-12-03", "time": "09:30", "title": "건강 검진", "place": "검진 센터"}],
+        "plans": [{"id": "m1", "date": "2026-11-21", "time": "18:30", "title": "저녁 약속", "place": "약속 장소", "app": "메신저"},
+                  {"id": "m2", "date": "2026-11-27", "time": "", "title": "신청서 제출", "place": "", "app": "문자"}],
         "proposals": [{"id": "p1", "name": "구독 상대", "direction": "spend", "amount": 13900, "rule": "매월 7일", "dates": ["2026-09-07", "2026-10-07", "2026-11-07"], "method": "카드 하나", "before": None},
                       {"id": "p2", "name": "급여 입금처", "direction": "income", "amount": 3100000, "rule": "매월 1일", "dates": ["2026-10-01", "2026-11-02"], "method": "", "before": {"rule": "매월 5일", "amount": 2950000}}],
     })
 
 
 def home_busy() -> dict:
-    """실제 자료만큼 큰 홈 값. 제안 14건, 분류하지 못한 이름 15개의 거래 80건, 매일 하는 일 250건, 일정 41건이다."""
+    """실제 자료만큼 큰 홈 값. 일정 제안 5건, 정기 항목 제안 14건, 분류하지 못한 이름 15개의 거래 80건, 매일 하는 일 250건, 일정 41건이다."""
     value = home()
     first = dt.date(2026, 10, 1)
     days = [(first + dt.timedelta(days=n)).isoformat() for n in range(123)]
     value["checks"] = [{"date": day, "time": f"{7 + 3 * n:02d}:30", "title": f"매일 하는 일 {n + 1}", "state": "open" if day == TODAY else "done"} for day in days if day <= TODAY for n in range(5)]
     value["events"] = [{"date": day, "time": "19:00", "title": "이따금 일정", "place": "모임 장소"} for day in days[::3]]
     value["entries"] = [e for e in value["entries"] if e["category"] != "확인 필요"] + [
-        {"id": f"u{n}", "date": days[n % 50], "time": f"{8 + n % 12:02d}:{n % 60:02d}", "kind": "income" if n % 15 == 4 else "spend", "source": "c1", "name": f"미분류 상대 {n % 15 + 1}", "category": "확인 필요", "amount": 3700 * (n % 9 + 1)}
+        {"id": f"u{n}", "date": days[n % 50], "time": f"{8 + n % 12:02d}:{n % 60:02d}", "kind": "income" if n % 15 == 4 else "spend", "source": "c1", "name": f"미분류 상대 {n % 15 + 1}", "category": "확인 필요", "item": "", "amount": 3700 * (n % 9 + 1)}
         for n in range(80)]
+    value["plans"] = [{**value["plans"][n % 2], "id": f"m{n + 1}", "title": f"메시지 일정 {n + 1}"} for n in range(5)]
     value["proposals"] = [{**value["proposals"][n % 2], "id": f"p{n + 1}", "name": f"정기 상대 {n + 1}"} for n in range(14)]
     value["proposals"][2]["before"] = {"method": "카드 둘"}
     value["proposals"][4]["before"] = {"amount": 12900}
@@ -196,10 +202,15 @@ def home_sums(value: dict) -> dict:
 
 
 def home_act(kept: dict, body: str) -> dict:
-    """`/act`가 돌려주는 홈 값. 결정한 제안은 `kept`에서 빼고, 체크는 그날 그 일의 상태에, 고른 분류는 이름이 같은 거래에 모두 적는다."""
+    """`/act`가 돌려주는 홈 값. 결정한 제안은 `kept`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 이름이 같은 거래에 모두 적는다."""
     asked = json.loads(body)
     if asked["action"] == "proposal":
         kept["proposals"] = [p for p in kept["proposals"] if p["id"] != asked["id"]]
+    elif asked["action"] == "plan":
+        plan = next(p for p in kept["plans"] if p["id"] == asked["id"])
+        kept["plans"].remove(plan)
+        if asked["decision"] == "approve":
+            kept["events"].append({name: plan[name] for name in ("date", "time", "title", "place")})
     elif asked["action"] == "check":
         found = next(c for c in kept["checks"] if (c["date"], c["time"], c["title"]) == (asked["date"], asked["time"], asked["title"]))
         found["state"] = "done" if asked["done"] else "open" if asked["date"] == TODAY else "missed"

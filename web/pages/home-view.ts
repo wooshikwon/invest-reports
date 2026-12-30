@@ -36,7 +36,7 @@ const UNREAD = "읽지 못한 알림";
 const NOTICE = { unpaid: ["red", "카드 대금 미납"], short: ["red", "잔고 부족"], stale: ["orange", "오래된 값"] };
 const card = (color, name, side, text, more = "") => `<div class="trade gate"><div class="top ask"><span><i class="lamp ${color}"></i><b>${name}</b></span><span class="day">${side}</span></div>`
   + `<p class="why">${assetText(text)}</p>${more}</div>`;
-// 사용 내역, 정기 항목 제안, 분류할 거래의 이름은 앞의 `STEP`건, `FEW`건, `SOME`곳만 보이고, 더 보기를 누를 때마다 `STEP`개씩 더 보인다.
+// 사용 내역, 제안(일정, 정기 항목), 분류할 거래의 이름은 앞의 `STEP`건, `FEW`건, `SOME`곳만 보이고, 더 보기를 누를 때마다 `STEP`개씩 더 보인다.
 const STEP = 10, FEW = 2, SOME = 5;
 const more = (list, name, count) => (list.length > count ? `<div class="news-box"><button type="button" class="more" data-more="${name}">${list.length - count}개 더 보기${CARET}</button></div>` : "");
 
@@ -53,10 +53,10 @@ const holdings = (stock) => {
 const sourceName = ({ accounts, cards }, id) => [...accounts, ...cards].find((source) => source.id === id)?.name || "";
 // 누르면 `entries[at]`의 이름에 붙일 분류를 고르는 줄.
 const pressed = (row, at) => row.replace('"asset-item"', `"asset-item" role="button" tabindex="0" data-entry="${at}"`);
-// 거래 한 줄. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다. 지출과 수입 줄을 누르면 그 이름의 분류를 고른다. 읽지 못한 알림은 누를 수 없다.
+// 거래 한 줄. 산 물건을 알면(`item`) 분류 앞에 쓴다. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다. 지출과 수입 줄을 누르면 그 이름의 분류를 고른다. 읽지 못한 알림은 누를 수 없다.
 const entry = (data, e, dated) => {
   const aside = ASIDE[e.kind], unsorted = !aside && e.category === UNSORTED, name = assetText(e.name) + (unsorted ? `<span class="badge">${UNSORTED}</span>` : "");
-  const at = join(dated && assetDay(e.date), e.time), sub = join(at, aside || (unsorted ? "" : assetText(e.category)), assetText(sourceName(data, e.source)));
+  const at = join(dated && assetDay(e.date), e.time), sub = join(at, assetText(e.item), aside || (unsorted ? "" : assetText(e.category)), assetText(sourceName(data, e.source)));
   const amount = aside ? won(e.amount) : e.name === UNREAD && !e.amount ? "금액 모름" : e.kind === "income" ? `<span class="up">+${won(e.amount)}</span>` : `−${won(e.amount)}`;
   const row = assetRow(name, sub, amount);
   return aside ? row.replace('"asset-item"', '"asset-item aside"') : e.name === UNREAD ? row : pressed(row, data.entries.indexOf(e));
@@ -97,10 +97,10 @@ const range = (data, today) => {
 const seat = { month: "", day: null };
 
 // 홈 페이지(`page`)를 그리는 함수를 돌려준다. `home.ts`가 홈 값(`data`), 계좌 요약(`stock`), 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다.
-// `act(body)`는 정기 항목 결정이나 분류를 서버에 보내고, 처리했으면 `true`를, 아니면 이유를 돌려준다. 400번대는 결정할 제안이나 고칠 줄이 그사이 바뀐 경우다.
+// `act(body)`는 제안의 결정이나 분류를 서버에 보내고, 처리했으면 `true`를, 아니면 이유를 돌려준다. 400번대는 결정할 제안이나 고칠 줄이 그사이 바뀐 경우다.
 export function homePage(page, act) {
-  // 고른 상태. 보고 있는 달(`month`)과 날짜(`day`, 없으면 `null`), 보이는 제안 수(`proposals`), 분류할 이름 수(`unsorted`)는 기기에 남기지 않는다.
-  const view = { minus: kept(MINUS) === true, ...seat, proposals: FEW, unsorted: SOME };
+  // 고른 상태. 보고 있는 달(`month`)과 날짜(`day`, 없으면 `null`), 보이는 일정 제안 수(`plans`)와 정기 항목 제안 수(`proposals`), 분류할 이름 수(`unsorted`)는 기기에 남기지 않는다.
+  const view = { minus: kept(MINUS) === true, ...seat, plans: FEW, proposals: FEW, unsorted: SOME };
   let last = null, today = "", months = [], box = null, drawn = "";
   const send = sender(act);
 
@@ -157,6 +157,15 @@ export function homePage(page, act) {
       + block("지출 예정", on(data.upcoming).map((u) => assetRow(assetText(u.name), assetText(sourceName(data, u.source)), won(u.amount))));
     node.innerHTML = `<h3>${longDay(day)}</h3>${body || '<div class="empty">일정과 거래가 없어요</div>'}`;
   };
+  const DECIDE = '<div class="act"><button type="button" data-decision="reject">거절</button><button type="button" data-decision="approve">승인</button></div>';
+  // 메시지에서 찾은 일정 제안. 어느 앱의 메시지인지 배지로 쓴다.
+  const planList = () => {
+    const node = page.querySelector(".plans"), list = last.data.plans;
+    if (!node) return;
+    node.innerHTML = `<p class="issue-asof">${list.length}건 · 승인하면 일정에 적고 거절하면 다시 안 물어요</p>` + list.slice(0, view.plans).map((p, i) =>
+      `<div class="trade" data-plan="${i}"><div class="top"><b>${assetText(p.title)}</b><span class="badge">${assetText(p.app)}</span></div>`
+        + `<p class="why">${join(longDay(p.date), p.time || "시각 미정", assetText(p.place))}</p>${DECIDE}</div>`).join("") + more(list, "plans", view.plans);
+  };
   // 정기 항목 제안. 새로 더하는 제안과 기존 항목을 고치는 제안(`before`)을 배지로 가르고, 고치는 제안은 바뀌는 칸에 이전 값과 새 값을 함께 쓴다. 결제 수단은 바뀔 때만 쓴다.
   const proposalList = () => {
     const node = page.querySelector(".proposals"), list = last.data.proposals;
@@ -169,7 +178,7 @@ export function homePage(page, act) {
         + `<p class="why">${p.dates.map(assetDay).join(", ")}에 ${income ? "들어왔어요" : "나갔어요"}</p><div class="rows">`
         + row("시기", changed(before, "rule", assetText), assetText(p.rule)) + row(income ? "수입" : "지출", changed(before, "amount", won), won(p.amount))
         + (before && "method" in before ? row("결제 수단", changed(before, "method", assetText), assetText(p.method || "모름")) : "")
-        + '</div><div class="act"><button type="button" data-decision="reject">거절</button><button type="button" data-decision="approve">승인</button></div></div>';
+        + `</div>${DECIDE}</div>`;
     }).join("") + more(list, "proposals", view.proposals);
   };
   // 분류하지 못한 지출과 수입을 이름마다 묶은 목록. 거래가 많은 이름부터 쓰고, 줄을 누르면 그 이름의 분류를 한 번에 고른다.
@@ -222,6 +231,7 @@ export function homePage(page, act) {
       + `<div class="month"><button type="button" class="prev" aria-label="앞 달">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 달">${CARET}</button></div>`
       + `<p class="home-total"></p><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>지출 예정</span></p><div class="home-day"></div>`;
     const below = `<button type="button" class="asset-trades">월별 상세 내역${CHEVRON}</button>`
+      + (data.plans.length ? '<h2>일정 제안</h2><div class="plans"></div>' : "")
       + (data.proposals.length ? '<h2>정기 항목 제안</h2><div class="proposals"></div>' : "") + (unsorted(data).length ? '<h2>분류할 거래</h2><div class="unsorted"></div>' : "");
     // 달력은 달의 범위가 바뀔 때만 새로 만들고, 다시 그릴 때는 칸만 바꾼다. 그래서 1분마다 새 값을 받아도 넘기던 달이 끊기지 않는다.
     const shape = `${months[0]} ${months.at(-1)} ${today.slice(0, 7)}`, same = drawn === shape && page.contains(box);
@@ -236,6 +246,7 @@ export function homePage(page, act) {
     } else page.innerHTML = above + middle + below;
     drawn = shape;
     if (slid) page.querySelector(".asks .track")?.scrollTo(slid, 0);
+    planList();
     proposalList();
     unsortedList();
     const total = page.querySelector(".home-sum b:not(.none)");
@@ -287,7 +298,7 @@ export function homePage(page, act) {
     if (wider) {
       feelPress();
       view[wider] += STEP;
-      return { proposals: proposalList, unsorted: unsortedList }[wider]();
+      return { plans: planList, proposals: proposalList, unsorted: unsortedList }[wider]();
     }
     const ticked = hit("[data-check]");
     if (ticked) {
@@ -306,9 +317,9 @@ export function homePage(page, act) {
     const decide = hit("[data-decision]");
     if (decide) {
       feelPress();
-      const asked = decide.closest("[data-proposal]");
+      const asked = decide.closest(".trade"), { plan, proposal } = asked.dataset;
       asked.querySelectorAll(".act button").forEach((button) => (button.disabled = true));
-      send({ action: "proposal", id: last.data.proposals[+asked.dataset.proposal].id, decision: decide.dataset.decision })
+      send({ action: plan ? "plan" : "proposal", id: (plan ? last.data.plans[+plan] : last.data.proposals[+proposal]).id, decision: decide.dataset.decision })
         .then(() => asked.isConnected && asked.querySelectorAll(".act button").forEach((button) => (button.disabled = false)));
     }
   });

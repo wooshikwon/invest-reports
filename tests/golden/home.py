@@ -53,9 +53,10 @@ def tight(server):
                         {"kind": "short", "text": "11월 25일 카드 하나 대금보다 생활비 통장 잔고가 적어요.", "date": "2026-11-25", "amount": 123456789},
                         {"kind": "stale", "text": "카드 하나의 값이 사흘 넘게 들어오지 않았어요."}]
     value["accounts"][0]["balance"], value["cards"][0]["unpaid"], value["upcoming"][0]["amount"] = 1234567890, 123456789, 123456789
-    value["entries"] += [{"id": "x1", "date": "2026-11-11", "time": "11:11", "kind": "spend", "source": "c1", "name": "이름이 아주 길어서 한 줄에 다 들어가지 않는 가맹점", "category": "확인 필요", "amount": 123456789},
-                         {"id": "x2", "date": "2026-11-11", "time": "11:12", "kind": "income", "source": "a1", "name": "큰 입금", "category": "기타 수입", "amount": 987654321}]
+    value["entries"] += [{"id": "x1", "date": "2026-11-11", "time": "11:11", "kind": "spend", "source": "c1", "name": "이름이 아주 길어서 한 줄에 다 들어가지 않는 가맹점", "category": "확인 필요", "item": "이름이 아주 길어서 한 줄에 다 들어가지 않는 산 물건 이름 외 12개", "amount": 123456789},
+                         {"id": "x2", "date": "2026-11-11", "time": "11:12", "kind": "income", "source": "a1", "name": "큰 입금", "category": "기타 수입", "item": "", "amount": 987654321}]
     value["events"].append({"date": fixtures.TODAY, "time": "20:15", "title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 일정", "place": "이름이 긴 모임 장소"})
+    value["plans"][0] |= {"title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 일정 제안의 이름", "place": "이름이 아주 길어서 한 줄에 다 들어가지 않는 모임 장소"}
     fixtures.home_sums(value)
 
 
@@ -424,6 +425,8 @@ def spending(t: Bench) -> None:
     page.locator(".home-entries .more").click()
     shown, held = page.locator(".home-entries .asset-item").count(), len([e for e in server.home["entries"] if e["date"].startswith("2026-11")])
     t.check("더 보기", shown == held and page.locator(".home-entries .more").count() == 0, (shown, held))
+    bought = page.locator(".home-entries .asset-item", has_text="가맹점 라").inner_text()
+    t.check("산 물건을 아는 거래는 물건 이름을 분류 앞에 쓴다", "14:05 · 무선 청소기 먼지 봉투 외 2개 · 쇼핑 · 카드 하나" in bought, bought)
     page.locator(".home-entries .asset-item", has_text="가맹점 다").click()
     capture.settle(page, 400)
     t.shot(page, "sort-390")
@@ -432,6 +435,23 @@ def spending(t: Bench) -> None:
     path, body = next(asked for asked in server.home_asked if asked[0] == "/act")
     t.check("분류를 보내고 다시 그린다", body == {"action": "category", "name": "가맹점 다", "category": "쇼핑"} and page.locator(".home-sort").count() == 0
             and won(rows(page, ".home-spend")["쇼핑"]) == 158000 + 39000 and "확인 필요" not in rows(page, ".home-spend"), (body, rows(page, ".home-spend")))
+    context.close()
+
+
+def plans(t: Bench) -> None:
+    """메시지에서 찾은 일정은 승인하면 달력의 일정이 되고, 거절하면 사라진다."""
+    server, context, page = t.open()
+    cards = page.locator("[data-plan]")
+    t.check("일정 제안은 날짜, 시각, 장소, 앱을 보인다", [[line for line in text.split("\n") if line][:3] for text in cards.all_inner_texts()] == [["저녁 약속", "메신저", "11월 21일 (토) · 18:30 · 약속 장소"], ["신청서 제출", "문자", "11월 27일 (금) · 시각 미정"]], cards.all_inner_texts())
+    t.shot(page, "plans-390", True)
+    cards.filter(has_text="저녁 약속").get_by_role("button", name="승인").click()
+    capture.settle(page)
+    page.locator('.home [data-day="2026-11-21"]').click()
+    t.check("승인한 일정은 달력에 있다", ("/act", {"action": "plan", "id": "m1", "decision": "approve"}) in server.home_asked and cards.count() == 1 and "저녁 약속" in page.locator(".home-day").inner_text(), server.home_asked)
+    cards.get_by_role("button", name="거절").click()
+    capture.settle(page)
+    t.check("모두 결정하면 절도 없다", ("/act", {"action": "plan", "id": "m2", "decision": "reject"}) in server.home_asked and "일정 제안" not in page.locator(".page.home").inner_text()
+            and page.locator("[data-proposal]").count() == 2, server.home_asked)
     context.close()
 
 
@@ -494,6 +514,9 @@ def busy(t: Bench) -> None:
             and "15곳의 거래 80건" in page.locator(".unsorted").inner_text(), (offers.count(), names_.count()))
     t.check("홈 길이는 화면 일곱 개 안", page.evaluate("document.documentElement.scrollHeight") < 800 * 7, page.evaluate("document.documentElement.scrollHeight"))
     t.shot(page, "busy-390", True)
+    t.check("일정 제안도 두 건만 먼저 보인다", page.locator("[data-plan]").count() == 2 and "5건 ·" in page.locator(".plans").inner_text(), page.locator("[data-plan]").count())
+    page.locator(".plans .more").click()
+    t.check("일정 제안 더 보기", page.locator("[data-plan]").count() == 5 and offers.count() == 2, page.locator("[data-plan]").count())
     page.locator(".proposals .more").click()
     page.locator(".unsorted .more").click()
     t.check("더 보기", offers.count() == 12 and names_.count() == 15 and page.locator(".unsorted .more").count() == 0, (offers.count(), names_.count()))
@@ -516,7 +539,7 @@ def unread(t: Bench) -> None:
     """읽지 못한 알림은 사용 내역에만 있고, 분류할 거래에 나오지 않으며, 눌러도 분류를 고르지 않는다."""
     name = "읽지 못한 알림"
     server, context, page = t.open(setup=lambda server: server.home["entries"].extend(
-        {"id": f"u{i}", "date": fixtures.TODAY, "time": f"20:0{i}", "kind": "spend", "source": source, "name": name, "category": "확인 필요", "amount": amount} for i, source, amount in ((1, "", 0), (2, "c1", 4300))))
+        {"id": f"u{i}", "date": fixtures.TODAY, "time": f"20:0{i}", "kind": "spend", "source": source, "name": name, "category": "확인 필요", "item": "", "amount": amount} for i, source, amount in ((1, "", 0), (2, "c1", 4300))))
     t.check("분류할 거래에 읽지 못한 알림이 없다", name not in page.locator(".unsorted").inner_text())
     ledger(page)
     row = page.locator(".home-entries .asset-item", has_text=name)
@@ -572,7 +595,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, hiding, calendar, checks, monthly, spending, proposals, stale, busy, unread, beat, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, hiding, calendar, checks, monthly, spending, plans, proposals, stale, busy, unread, beat, layout360, layout390)}
 
 
 def main() -> int:

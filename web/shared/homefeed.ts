@@ -15,7 +15,7 @@ export function homeFeed(signal, heard, lost) {
     return homeAsk().then((data) => { if (!signal.aborted && begun === acts) take(data); },
       (error) => { if (!signal.aborted && begun === acts) lost(WHY[error.message] || "홈 서버에 연결하지 못했어요.", error); });
   };
-  // 정기 항목 결정이나 분류를 보내고 바뀐 홈 값을 받는다. 그사이 먼저 떠난 요청이 가져온 옛 값은 버린다(`acts`).
+  // 제안의 결정이나 분류를 보내고 바뀐 홈 값을 받는다. 그사이 먼저 떠난 요청이 가져온 옛 값은 버린다(`acts`).
   // 답을 받지 못했어도 서버가 처리했을 수 있으므로 홈 값을 다시 받아 서버에 적힌 상태를 그린다. 서버가 처리했으면 `true`를, 아니면 응답 상태나 오류 문구를 돌려준다.
   const act = (body) => {
     acts += 1;
