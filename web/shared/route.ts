@@ -1,10 +1,11 @@
 // @ts-nocheck
 import * as alertsScreen from "../pages/alerts";
+import * as ledgerScreen from "../pages/ledger";
 import * as newsScreen from "../pages/news";
 import * as reportScreen from "../pages/report";
 import * as stockScreen from "../pages/stock";
 import * as tradesScreen from "../pages/trades";
-import { ASSET } from "./account";
+import { ASSET, HOME } from "./account";
 import { backEdge, backward } from "./back";
 import { INDEX, latest, masthead, pageName, paint, ticker, topGlass, unglos } from "./chrome";
 import { listed, parts, reportPart, reportText, texts } from "./data";
@@ -24,6 +25,7 @@ export let query = new URLSearchParams(location.search);
 // 알림 단추로 연 화면은 그 지수의 최신 리포트 키를 `r`에, 지수를 `trades`에 적은 주소로 기록을 바꾼다.
 // 봇 대화창 알림의 단추가 `start_param`으로 지수 키(`nasdaq`, `biotech`)를 주면 그 지수의 가장 늦은 리포트를 연다.
 // 주소에 `alerts`가 있으면 같은 틀에 알림 설정 화면을 그린다.
+// 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 월별 내역 화면을 그린다.
 export const opened = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || query.get("tgWebAppStartParam") || "";
 export const trades = ["nasdaq", "biotech"].find((index) => query.get("trades") === index || (!query.get("r") && opened === `trades-${index}`)) || "";
 export let key = query.get("r") || (trades ? "" : opened);
@@ -58,9 +60,19 @@ export const visit = (target, more = {}) => {
   params.delete("ticker");
   params.delete("page");
   params.delete("alerts");
+  params.delete("ledger");
   params.set("r", target);
   Object.entries(more).forEach(([name, value]) => params.set(name, value));
   location.search = params.toString();
+};
+// 월별 내역 화면은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
+export const descend = (month) => {
+  history.replaceState({ ...history.state, y: scrollY }, "");
+  const params = new URLSearchParams(location.search);
+  params.set("r", key);
+  params.set("ledger", month);
+  history.pushState({ depth: depth + 1, from: key }, "", `?${params}`);
+  reshow(false);
 };
 export const fail = (message) => { report.innerHTML = `<p class="status">${message}</p>`; };
 // 종목 상세는 리포트 대신 `r/stocks/{티커}.json`을 받아 그린다(`pages/stock.ts`). 거래 내역 화면은 리포트를 받지 않고 계좌 요약으로 그린다(`pages/trades.ts`).
@@ -79,7 +91,7 @@ export const leave = () => {
   document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .back-edge, .back-ring, nav.jump, body > .bubble").forEach((node) => node.remove());
   document.getElementById("index-ink")?.ownerSVGElement.remove();
   document.documentElement.classList.remove("edging");
-  masthead.classList.remove("stuck", "belled");
+  masthead.classList.remove("stuck", "belled", "plain");
   topGlass.classList.remove("off");
   report.classList.remove("flow");
   ticker.textContent = "";
@@ -102,14 +114,18 @@ const mount = (next, ctx) => {
   screen = next;
   return next.mount(report, { signal: life.signal, ...ctx });
 };
+// 리포트 화면이 아닌 화면은 머리 상자 대신 제목 띠를 쓰는 틀(`issue`)에 그린다.
+const framed = () => !!(["issue", "stock", "news", "alerts", "ledger"].some((name) => query.get(name)) || trades);
 export function present() {
   const { signal } = life;
+  const ledger = query.get("ledger");
   const arrive = () => {
     screen?.unmount();
     screen = null;
     leave();
+    document.documentElement.classList.toggle("issue", framed());
     paint();
-    if (depth > 0 && !query.get("issue") && !query.get("news") && !query.get("alerts") && !symbol && !trades) backEdge();
+    if (depth > 0 && !framed()) backEdge();
   };
   const dated = /^\d{8}-[a-z]+$/.test(key);
   const index = trades || (dated ? key.split("-")[1] : INDEX[key] ? key : INDEX[kept("index")] ? kept("index") : "nasdaq");
@@ -126,6 +142,11 @@ export function present() {
       if (!query.get("trades")) history.replaceState(history.state, "", `?r=${key}&trades=${trades}`);
       backward(["trades"], ASSET);
       return mount(tradesScreen, { index: trades });
+    }
+    if (ledger) {
+      arrive();
+      backward(["ledger"], HOME);
+      return mount(ledgerScreen, { month: ledger });
     }
     if (query.get("alerts")) {
       arrive();
@@ -168,7 +189,7 @@ export function present() {
   }).finally(() => landed());
 }
 export function initRoute() {
-  if (query.get("issue") || query.get("stock") || query.get("news") || query.get("alerts") || trades) document.documentElement.classList.add("issue");
+  if (framed()) document.documentElement.classList.add("issue");
 }
 export function initPopstate() {
   addEventListener("popstate", () => reshow(true));

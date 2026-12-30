@@ -8,7 +8,7 @@ import { indexMap } from "./market";
 import { newsTab } from "./news";
 import { figures } from "./outlook";
 import { ASSET, HOME } from "../shared/account";
-import { alertBell, indexPick, latest, pageName } from "../shared/chrome";
+import { alertBell, indexPick, latest, masthead, pageName, stick } from "../shared/chrome";
 import { marketed, relist } from "../shared/data";
 import { help } from "../shared/help";
 import { keep, kept } from "../shared/keep";
@@ -321,6 +321,9 @@ export function jump(pages, names) {
       if (page >= 0) wave(i);
       page = i;
       pageName.textContent = names[i];
+      // 홈은 지수와 관계없는 페이지라 머리 상자에 지수 단추와 시세를 두지 않는다.
+      masthead.classList.toggle("plain", names[i] === HOME);
+      stick();
       history.replaceState({ ...history.state, page: names[i] }, "");
     }
     let top = 0;

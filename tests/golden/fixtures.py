@@ -81,7 +81,8 @@ def account() -> dict:
         "accounts": {"KRW": {"cash": 152300.0, "value": 0, "purchase": 0, "profit": 0, "daily": 0},
                      "USD": {"cash": 812.44, "value": 0, "purchase": 0, "profit": 0, "daily": 0}},
         "items": [item("QQQ", 12.5, 600, 640, "nasdaq"), item("QLD", 80, 70, 40, "nasdaq"), item("TQQQ", 30, 55, 66, "nasdaq"),
-                  item("IBB", 15, 200, 190, "biotech"), item("BIB", 22, 61.2, 58.4, "biotech"), item("SGOV", 40, 100.5, 100.4, "sgov")],
+                  item("IBB", 15, 200, 190, "biotech"), item("BIB", 22, 61.2, 58.4, "biotech"), item("SGOV", 40, 100.5, 100.4, "sgov"),
+                  {**item("OUTS", 6, 150, 140, None), "name": "지수 밖 종목"}],
         "performance": {"sectors": {"nasdaq": perf(1.5, 1.82, 1.61, 38), "biotech": perf(1.0, 0.86, 0.92, 15)}},
         "trades": {"signal": signal, "time": stamp.isoformat(), "request": {"date": TODAY, "run_at": run_at, "sectors": {
             "nasdaq": {"status": "pending", "order_count": 2, "decided_at": None},
@@ -149,24 +150,24 @@ def home() -> dict:
         "entries": entries,
         "upcoming": [{"date": "2026-11-25", "name": "카드 하나 대금", "amount": 372100, "source": "a1"},
                      {"date": "2026-11-29", "name": "정기 상대 하나", "amount": 700000, "source": "a1"}],
-        "events": [{"date": day, "time": "07:30", "title": "아침 운동", "place": "", "daily": True} for day in (f"2026-11-{n:02d}" for n in range(1, 31))]
-        + [{"date": TODAY, "time": "", "title": "서류 준비", "place": "", "daily": False},
-           {"date": TODAY, "time": "19:00", "title": "저녁 모임", "place": "모임 장소", "daily": False},
-           {"date": TODAY, "time": "10:30", "title": "정기 회의", "place": "회의실", "daily": False},
-           {"date": "2026-11-24", "time": "14:00", "title": "상담 예약", "place": "상담실", "daily": False},
-           {"date": "2026-12-03", "time": "09:30", "title": "건강 검진", "place": "검진 센터", "daily": False}],
+        "checks": [{"date": f"2026-11-{n:02d}", "time": time, "title": title, "state": "open" if n == 19 else ("done", "missed")[n % 3 == 0]} for n in range(1, 20) for time, title in (("07:30", "아침 운동"), ("13:00", "물 마시기"))],
+        "events": [{"date": TODAY, "time": "", "title": "서류 준비", "place": ""},
+           {"date": TODAY, "time": "19:00", "title": "저녁 모임", "place": "모임 장소"},
+           {"date": TODAY, "time": "10:30", "title": "정기 회의", "place": "회의실"},
+           {"date": "2026-11-24", "time": "14:00", "title": "상담 예약", "place": "상담실"},
+           {"date": "2026-12-03", "time": "09:30", "title": "건강 검진", "place": "검진 센터"}],
         "proposals": [{"id": "p1", "name": "구독 상대", "direction": "spend", "amount": 13900, "rule": "매월 7일", "dates": ["2026-09-07", "2026-10-07", "2026-11-07"], "method": "카드 하나", "before": None},
                       {"id": "p2", "name": "급여 입금처", "direction": "income", "amount": 3100000, "rule": "매월 1일", "dates": ["2026-10-01", "2026-11-02"], "method": "", "before": {"rule": "매월 5일", "amount": 2950000}}],
     })
 
 
 def home_busy() -> dict:
-    """실제 자료만큼 큰 홈 값. 제안 14건, 분류하지 못한 이름 15개의 거래 80건, 일정 약 660건(매일 반복 다섯 개씩 넉 달)이다."""
+    """실제 자료만큼 큰 홈 값. 제안 14건, 분류하지 못한 이름 15개의 거래 80건, 매일 하는 일 250건, 일정 41건이다."""
     value = home()
     first = dt.date(2026, 10, 1)
     days = [(first + dt.timedelta(days=n)).isoformat() for n in range(123)]
-    value["events"] = [{"date": day, "time": f"{7 + 3 * n:02d}:30", "title": f"매일 일정 {n + 1}", "place": "", "daily": True} for day in days for n in range(5)] \
-        + [{"date": day, "time": "19:00", "title": "이따금 일정", "place": "모임 장소", "daily": False} for day in days[::3]]
+    value["checks"] = [{"date": day, "time": f"{7 + 3 * n:02d}:30", "title": f"매일 하는 일 {n + 1}", "state": "open" if day == TODAY else "done"} for day in days if day <= TODAY for n in range(5)]
+    value["events"] = [{"date": day, "time": "19:00", "title": "이따금 일정", "place": "모임 장소"} for day in days[::3]]
     value["entries"] = [e for e in value["entries"] if e["category"] != "확인 필요"] + [
         {"id": f"u{n}", "date": days[n % 50], "time": f"{8 + n % 12:02d}:{n % 60:02d}", "kind": "income" if n % 15 == 4 else "spend", "source": "c1", "name": f"미분류 상대 {n % 15 + 1}", "category": "확인 필요", "amount": 3700 * (n % 9 + 1)}
         for n in range(80)]
@@ -195,10 +196,13 @@ def home_sums(value: dict) -> dict:
 
 
 def home_act(kept: dict, body: str) -> dict:
-    """`/act`가 돌려주는 홈 값. 결정한 제안은 `kept`에서 빼고, 고른 분류는 이름이 같은 거래에 모두 적는다."""
+    """`/act`가 돌려주는 홈 값. 결정한 제안은 `kept`에서 빼고, 체크는 그날 그 일의 상태에, 고른 분류는 이름이 같은 거래에 모두 적는다."""
     asked = json.loads(body)
     if asked["action"] == "proposal":
         kept["proposals"] = [p for p in kept["proposals"] if p["id"] != asked["id"]]
+    elif asked["action"] == "check":
+        found = next(c for c in kept["checks"] if (c["date"], c["time"], c["title"]) == (asked["date"], asked["time"], asked["title"]))
+        found["state"] = "done" if asked["done"] else "open" if asked["date"] == TODAY else "missed"
     else:
         for e in kept["entries"]:
             if e["name"] == asked["name"]:

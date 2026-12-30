@@ -20,6 +20,8 @@ export const assetText = (value) => Object.assign(document.createElement("span")
 export const assetShares = (v) => `${v.toLocaleString("en-US", { maximumFractionDigits: 6 })}주`;
 export const assetRow = (name, sub, value, tail) => `<div class="asset-item"><div><strong>${name}</strong><small>${sub}</small></div>`
   + `<div><strong>${value}</strong>${tail ? `<small>${tail}</small>` : ""}</div></div>`;
+// 하위 화면을 여는 긴 단추(`.asset-trades`)의 오른쪽 꺽쇠.
+export const CHEVRON = '<svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export const assetDay = (date) => `${+date.slice(5, 7)}.${+date.slice(8, 10)}`;
 // 투자 페이지와 거래 내역 화면의 고른 상태. 금액 단위(`unit`), 총 자산 단추를 켰는지(`whole`), 판단 선을 보이는지(`judge`), 수익률 카드를 금액가중으로 그리는지(`money`),
 // 수익률 카드의 기준일(`since`, 첫날이면 `null`), 거래 내역의 출처 필터(`filter`)와 조회 기간(`period`, 최근 3개월이면 `null`)을 기기의 `asset-view`에 남긴다(`keep.ts`). 두 화면은 같은 금액 단위를 쓴다.
@@ -77,8 +79,9 @@ const forcedText = (data, index) => {
 // 그날 그 지수의 수기 리밸런싱 요청을 승인했으면(`overruled`) 집행 시각 전에는 그 요청 카드가 게이트 판정을 대신하고, 집행 시각 뒤에는 다음 판정 전까지 카드를 두지 않는다.
 // 카드는 신호등 색과 관계없이 모두 지수색 테두리를 두른다.
 // 카드를 누르면 주문 요청 절을 맨 위에 둔 거래 내역 화면을 연다. 오른쪽 위 ✕는 결정을 바꾸지 않고 그 카드만 걷으며, 걷은 카드는 날짜와 함께 기기에 남긴다(`asset-asks`).
+// 홈의 알림 묶음은 두 지수의 카드를 은행·카드 알림과 한 줄에 놓으므로, 카드 값(`askCards`)과 묶음의 모양(`askStrip`)을 함께 쓴다. 두 지수에 같은 카드로 두는 수기 요청은 `both`가 참이다.
 const ASKS = "asset-asks";
-export const assetAsks = (data, index, unit) => {
+export const askCards = (data, index, unit) => {
   const trades = data.trades, request = trades?.request, cards = [];
   if (request && Date.now() < Date.parse(`${request.run_at}:00+09:00`)) {
     const at = request.run_at.slice(11, 16);
@@ -91,16 +94,17 @@ export const assetAsks = (data, index, unit) => {
   // 수기 리밸런싱 요청을 승인한 지수는 집행 시각 전에는 그 요청 카드가, 집행 시각이 지난 뒤에는 다음 판정 전까지 아무 카드도 게이트 판정을 대신한다.
   const gate = assetGate(trades?.signal, index);
   if (gate && gate.color !== "green" && !overruled(data, index)) cards.push([trades.signal.date, `gate-${index}`, gate.color, gate.name, gate.reason]);
-  const hidden = kept(ASKS) || [], shown = cards.filter(([date, key]) => !hidden.includes(`${date}:${key}`));
-  if (!shown.length) return "";
-  return '<div class="carousel asks"><div class="track">' + shown.map(([date, key, color, name, text]) =>
-    `<div class="slide"><div class="signal" role="button" tabindex="0" data-ask="${date}:${key}">`
-    + '<button type="button" class="hide" aria-label="이 알림 끄기"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">'
-    + '<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
-    + `${gateBody(color, name, text)}</div></div>`).join("") + "</div></div>";
+  const hidden = kept(ASKS) || [];
+  return cards.map(([date, key, color, name, text]) => ({ ask: `${date}:${key}`, index, both: key === "instructed", color, name, text })).filter(({ ask }) => !hidden.includes(ask));
 };
+// 카드 묶음. 투자 알림(`ask`)은 누르면 여는 지수(`index`)와 ✕를 달고, 은행·카드 알림은 누르면 여는 달(`month`)을 단다.
+export const askStrip = (cards) => (cards.length ? '<div class="carousel asks"><div class="track">' + cards.map(({ ask, index, month, color, name, text }) =>
+  `<div class="slide"><div class="signal" role="button" tabindex="0" ${ask ? `data-ask="${ask}" data-index="${index}"` : `data-month="${month}"`}>`
+  + (ask ? '<button type="button" class="hide" aria-label="이 알림 끄기"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">'
+    + '<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>' : "")
+  + `${gateBody(color, name, text)}</div></div>`).join("") + "</div></div>" : "");
 // 걷은 알림 카드(`날짜:카드`)를 기기의 목록에 더한다. 목록은 최근 30장만 남긴다.
-const hideAsk = (ask) => keep(ASKS, [...(kept(ASKS) || []), ask].slice(-30));
+export const hideAsk = (ask) => keep(ASKS, [...(kept(ASKS) || []), ask].slice(-30));
 // 시각 `time`의 기준 시각 글씨. 요약 절의 그림 카드처럼 "정규장, 2026.11.21. 23:43 KST"로 쓰고, 뉴욕 시각으로 세션을 정해 그 세션의 색으로 칠한다.
 // 04:00~09:30 ET는 프리마켓, 09:30~16:00 ET는 정규장이고, 그 밖은 애프터마켓이다.
 // 선물 시간대의 주간거래 체결가이면(`futures`) 종목 상세 주가 카드처럼 "주간거래, 2026.11.24. 13:05 KST"라고 회색으로 쓴다. 체결가가 멈춘 휴장이면(`stale`) "휴장"과 지금 시각을 쓴다.
@@ -312,14 +316,13 @@ export function assetCards(perf, index, times = {}, pin = { day: null }, view = 
 export function assetPage(page) {
   // 보고 있는 그림 카드(`card`)는 기기에 남기지 않고, 페이지를 1분마다 다시 그리는 동안만 쓴다. 처음 항목으로 돌리는 규칙은 `motion.ts` `homing`이 정한다.
   const view = { ...assetView(), card: 0 }, remember = () => assetRemember({ unit: view.unit, whole: view.whole, judge: view.judge, money: view.money, since: view.since });
-  const chevron = '<svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   // 평가 금액의 가림을 벗겼는지(`bare`)는 미니 앱을 닫을 때까지만 기억하고 기기에는 적지 않으므로, 미니 앱을 열 때마다 보이는 채로 시작한다. 평가 금액을 누르면 가리고 다시 누르면 보인다.
   let last = null, bare = true;
   // 첫 절 내 투자는 보고 있는 리포트 지수의 종목(`sector`)만 모아 평가금 합계를 쓰고, 그 아래 회색 글씨로 그 합계가 총 자산에서 차지하는 비중을 "전체 투자 대비 N%"로 쓴다.
   // 총 자산은 두 지수 종목과 그 밖의 종목, 대기자금, 원화·달러 현금을 모두 더한 값이다. 그 아래에는 알림 카드 묶음(주문 요청과 집행 신호등)과 그림 카드를 둔다.
   // 제목 오른쪽 금액 단위 단추 옆의 총 자산 단추를 켜면(`whole`), 합계 자리에 총 자산을 쓰고 비중은 100%다. 값은 계좌 요약을 새로 받을 때(1분마다)마다 다시 쓴다.
-  // 둘째 절 상세 보유 종목은 그 종목들의 종목 줄을 쓰고, 그 아래 거래 내역 단추를 둔다.
-  // 맨 아래 절 내 계좌는 원화·달러 주문 가능 현금을 그 통화로, 대기자금(SGOV)을 고른 단위로 쓴다. SGOV를 들고 있지 않으면 대기자금 줄을 두지 않는다.
+  // 둘째 절 상세 보유 종목은 그 종목들의 종목 줄을 쓰고, 그 아래 거래 내역 단추를 둔다. 어느 지수에도 들지 않는 종목(`sector`가 없는 종목)은 나스닥 화면의 종목 줄 끝에만 보인다.
+  // 이 종목은 지수 합계, 비중, 그림 카드의 배율과 수익률에 넣지 않는다. 총 자산에는 들어간다. 주문 가능 현금과 대기자금(SGOV)은 홈의 총자산 절이 쓴다.
   // 그림 카드에서 고른 날짜는 화면을 닫을 때까지 기억해, 새 계좌 요약을 받아 다시 그려도 그 날짜로 그린다.
   const pin = { day: null };
   const fill = (data) => {
@@ -334,17 +337,17 @@ export function assetPage(page) {
       if (unit === "KRW" && item.currency === "USD" && item.purchaseKrw > 0) return { ...item, value, profit: value - item.purchaseKrw, rate: value / item.purchaseKrw - 1 };
       return { ...item, value, profit: into(item.profit, item.currency) };
     });
-    const mine = held.filter((item) => item.sector === index), waiting = held.find((item) => item.sector === "sgov");
+    const mine = held.filter((item) => item.sector === index), apart = index === "nasdaq" ? held.filter((item) => !item.sector) : [];
     const cash = Object.entries(accounts).reduce((sum, [currency, summed]) => sum + into(summed.cash, currency), 0);
     const whole = held.reduce((sum, item) => sum + item.value, 0) + cash, value = view.whole ? whole : mine.reduce((sum, item) => sum + item.value, 0);
     const item = (it, sub) => assetRow(assetText(it.name), sub, assetMoney(it.value, unit), change(it.profit, it.rate));
     const toggle = `<button type="button" class="whole${view.whole ? " on" : ""}" aria-pressed="${view.whole}">총 자산</button>`;
     page.innerHTML = `<h2 class="asset-head">내 투자<span class="tools">${toggle}${assetUnits(unit)}</span></h2><div class="asset-sum${bare ? "" : " veil"}" role="button" tabindex="0"><b class="veiled">평가 금액 보기</b>`
-      + `<b>${assetMoney(value, unit)}</b><span class="share">전체 투자 대비 ${+(whole > 0 ? value / whole * 100 : 0).toFixed(1)}%</span></div>${assetAsks(data, index, unit)}`
+      + `<b>${assetMoney(value, unit)}</b><span class="share">전체 투자 대비 ${+(whole > 0 ? value / whole * 100 : 0).toFixed(1)}%</span></div>${askStrip(askCards(data, index, unit))}`
       + `<h2>상세 보유 종목</h2>`
       + (mine.length ? mine.map((it) => item(it, assetShares(it.quantity))).join("") : `<p class="status">${INDEX_NAME[index]} 종목을 들고 있지 않다.</p>`)
-      + `<button type="button" class="asset-trades">거래 내역${chevron}</button><h2>내 계좌</h2>` + assetRow("원화", "주문 가능", assetMoney(accounts.KRW.cash, "KRW")) + assetRow("달러", "주문 가능", assetMoney(accounts.USD.cash, "USD"))
-      + (waiting ? item({ ...waiting, name: "대기자금" }, `${waiting.symbol} ${assetShares(waiting.quantity)}`) : "");
+      + apart.map((it) => item(it, `${assetShares(it.quantity)} · 배율 계산 제외`)).join("")
+      + `<button type="button" class="asset-trades">거래 내역${CHEVRON}</button>`;
     roll(page.querySelector(".asset-sum b:not(.veiled)"), `${view.whole ? "whole" : index}-sum-${unit}`);
     // 배율 카드의 현재 배율은 그 지수 종목의 평가액(Worker가 실시간 체결가로 다시 평가한 값)으로 셈한 섹터 배율(지수 노출 ÷ 평가액 합)이다. 종목마다 지수 대비 배수(`multiple`)는 계좌 요약에 있다.
     const sector = data.items.filter((item) => item.sector === index), capital = sector.reduce((sum, item) => sum + item.value, 0);

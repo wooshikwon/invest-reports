@@ -12,7 +12,8 @@ export const ticker = document.getElementById("ticker");
 export const pageName = document.getElementById("page-name");
 export const berth = document.getElementById("berth");
 export const topGlass = document.getElementById("top-glass");
-export const stick = () => topGlass.classList.toggle("off", masthead.classList.toggle("stuck", scrollY > 0 && berth.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(masthead).top) + .5));
+// 홈의 머리 상자(`plain`)는 본문과 함께 지나가므로 붙지 않는다.
+export const stick = () => topGlass.classList.toggle("off", masthead.classList.toggle("stuck", !masthead.classList.contains("plain") && scrollY > 0 && berth.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(masthead).top) + .5));
 // 붙어 있는 머리 상자에서 지수 단추와 지수 메뉴 밖을 누르면 문서 맨 위로 올라간다.
 const onMast = (event) => {
   if (!masthead.classList.contains("stuck") || event.target.closest(".index-pick, .index-menu")) return;

@@ -110,6 +110,9 @@ main.unveil { animation: unveil .2s ease-out; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { #top-glass { background: var(--bg); } }
 #top-glass.off { opacity: 0; }
 #masthead.stuck { cursor: pointer; }
+/* 홈의 머리 상자는 지수 단추를 감추고, 화면 위에 붙지 않고 본문과 함께 지나간다. */
+#masthead.plain { position: relative; top: 0; }
+#masthead.plain :is(.index-pick, .index-menu) { display: none; }
 /* 이슈 화면(`:root.issue`)은 머리 상자, 페이지 바로가기 알약 없이 이슈 하나만 보인다.
    대신 머리 상자의 유리 띠와 같은 색·흐림의 한 줄 띠(`#issue-bar`)를 화면 맨 위에 고정하고, 가운데에 보고 있는 이슈의 제목을 작은 회색 글씨 한 줄로 쓴다. 줄을 넘는 제목은 말줄임표로 줄인다.
    이 띠가 전체화면 위쪽 높이까지 덮으므로 위쪽 높이의 유리는 감춘다. */
