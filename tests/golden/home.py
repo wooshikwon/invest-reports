@@ -553,18 +553,22 @@ def beat(t: Bench) -> None:
     """홈이 보이는 동안 1분마다 정시 3초 뒤에 홈 값을 받고, 다른 페이지로 넘기면 받지 않는다."""
     server, context, page = t.open(clock=fixtures.NOW + dt.timedelta(seconds=30))
     page.wait_for_timeout(500)
+    # 시계를 멈추고 `run_for`로만 움직인다. 멈추지 않으면 시험에 걸린 실제 시간만큼 더 흐른다.
+    page.clock.pause_at(fixtures.NOW + dt.timedelta(seconds=50))
     def advance(seconds):
-        begun = len(server.home_asked)
+        heard = []
         for _ in range(seconds):
+            begun = len(server.home_asked)
             page.clock.run_for(1000)
             page.wait_for_timeout(15)
-        return len(server.home_asked) - begun
-    count = advance(180)
-    t.check("홈이 보이는 3분 동안 세 번 받는다", count == 3, count)
+            heard += [page.evaluate("new Date().getSeconds()")] * (len(server.home_asked) - begun)
+        return heard
+    heard = advance(180)
+    t.check("홈이 보이는 3분 동안 세 번, 정시 3초 뒤에 받는다", len(heard) == 3 and all(3 <= second <= 4 for second in heard), heard)
     page.locator("nav.jump button", has_text="지수").first.click()
     page.wait_for_timeout(300)
-    count = advance(180)
-    t.check("다른 페이지에서는 받지 않는다", count == 0, count)
+    heard = advance(180)
+    t.check("다른 페이지에서는 받지 않는다", heard == [], heard)
     context.close()
 
 
