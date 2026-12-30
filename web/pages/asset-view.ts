@@ -318,11 +318,11 @@ export function assetCards(perf, index, times = {}, pin = { day: null }, view = 
 
 // 투자 페이지(`page`)를 그리는 함수를 돌려준다. 공개 화면 `asset.ts`가 Worker가 건넨 계좌 요약(`data`)마다 이 함수를 부른다.
 export function assetPage(page) {
-  // 보고 있는 그림 카드(`card`)는 기기에 남기지 않고, 페이지를 1분마다 다시 그리는 동안만 쓴다. 처음 항목으로 돌리는 규칙은 `motion.ts` `homing`이 정한다.
-  const view = { ...assetView(), card: 0 }, remember = () => assetRemember({ unit: view.unit, minus: view.minus, judge: view.judge, money: view.money, since: view.since });
+  // 보고 있는 그림 카드(`card`)는 기기에 남기지 않고, 페이지를 1분마다 다시 그리는 동안만 쓴다. 총자산의 항목을 펼쳤는지(`open`)도 남기지 않아, 화면을 열 때마다 접혀 있다. 처음 항목으로 돌리는 규칙은 `motion.ts` `homing`이 정한다.
+  const view = { ...assetView(), card: 0, open: false }, remember = () => assetRemember({ unit: view.unit, minus: view.minus, judge: view.judge, money: view.money, since: view.since });
   // 평가 금액의 가림을 벗겼는지(`bare`)는 미니 앱을 닫을 때까지만 기억하고 기기에는 적지 않으므로, 미니 앱을 열 때마다 보이는 채로 시작한다. 평가 금액을 누르면 가리고 다시 누르면 보인다.
   let last = null, bare = true;
-  // 첫 절 내 투자는 총자산을 큰 값으로 쓰고, 그 아래에 총자산을 이루는 항목마다 합계와 세부 이름, 세부 금액을 쓴다. 은행과 카드 값은 홈 값(`homeHeld`)에서, 증권 값은 계좌 요약에서 읽는다.
+  // 첫 절 내 투자는 총자산을 큰 값으로 쓰고, 그 아래 자세히 보기 단추를 누르면 총자산을 이루는 항목마다 합계와 세부 이름, 세부 금액을 펼친다. 은행과 카드 값은 홈 값(`homeHeld`)에서, 증권 값은 계좌 요약에서 읽는다.
   // 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이다. 카드 사용액은 출금될 때까지 은행 잔고에 남아 있으므로, 카드 사용액 빼기 단추를 켜면(`minus`) 총자산에서 뺀다.
   // 증권 평가액은 지수마다 나누고 보고 있는 지수의 줄을 밝게 쓴다. 대기자금(SGOV)은 증권 현금에 넣는다. 홈 값이 없으면 합계 자리에 그 사실을 쓰고 증권 항목만 둔다. `lost`는 홈 값을 받지 못했는지다.
   // 그 아래에는 알림 카드 묶음(주문 요청과 집행 신호등)과 그림 카드를 둔다. 금액은 제목 오른쪽 단위 단추로 고른 단위로 쓰고, 계좌 요약과 홈 값을 새로 받을 때마다 다시 쓴다.
@@ -353,12 +353,12 @@ export function assetPage(page) {
     const part = (name, lines, off) => `<div class="asset-part${off ? " off" : ""}"><strong><span>${name}</span><span>${money(total(lines))}</span></strong>`
       + lines.map(([label, v, on]) => `<small${on ? ' class="on"' : ""}><span>${assetText(label)}</span><span>${money(v)}</span></small>`).join("") + "</div>";
     const sum = home && total(bank) + total(shares) + total(cash) - (view.minus ? total(owed) : 0);
-    const figures = home ? `<b>${money(sum)}</b><span class="share">총자산</span>`
+    const figures = home ? `<b>${money(sum)}</b>`
       : `<b class="none">${lost ? "합계 없음" : "합계 계산 중"}</b><span class="share">${lost ? "은행 값을 받지 못해 증권 값만 보인다" : "은행 값을 불러오는 중이다"}</span>`;
     const item = (it, sub) => assetRow(assetText(it.name), sub, assetMoney(it.value, unit), change(it.profit, it.rate));
     const minus = home ? `<button type="button" class="check${view.minus ? " on" : ""}" aria-pressed="${view.minus}">${CHECK}<span>카드 사용액 빼기</span></button>` : "";
     page.innerHTML = `<h2 class="asset-head">내 투자<span class="tools">${minus}${assetUnits(unit)}</span></h2><div class="asset-sum${bare ? "" : " veil"}" role="button" tabindex="0"><b class="veiled">평가 금액 보기</b>`
-      + `${figures}</div><div class="asset-parts">${home ? part("은행 잔고", bank) + part("출금 전 카드 사용액", owed, view.minus) : ""}${part("증권 평가액", shares)}${part("증권 현금", cash)}</div>${askStrip(askCards(data, index, unit))}`
+      + `${figures}</div><button type="button" class="asset-more" aria-expanded="${view.open}">${view.open ? "접기" : "자세히 보기"}${CARET}</button><div class="asset-parts"${view.open ? "" : " hidden"}>${home ? part("은행 잔고", bank) + part("출금 전 카드 사용액", owed, view.minus) : ""}${part("증권 평가액", shares)}${part("증권 현금", cash)}</div>${askStrip(askCards(data, index, unit))}`
       + `<h2>상세 보유 종목</h2>`
       + (mine.length ? mine.map((it) => item(it, assetShares(it.quantity))).join("") : `<p class="status">${INDEX_NAME[index]} 종목을 들고 있지 않다.</p>`)
       + apart.map((it) => item(it, `${assetShares(it.quantity)} · 배율 계산 제외`)).join("")
@@ -423,6 +423,7 @@ export function assetPage(page) {
     const hide = event.target.closest(".asks .hide");
     if (hide) { feelPress(); return hideAsk(hide.closest("[data-ask]").dataset.ask); }
     if (event.target.closest(".asset-trades, .asks [data-ask]")) { feelPress(); visit(key, { trades: key.split("-")[1] }); }
+    if (event.target.closest(".asset-more")) { feelPress(); view.open = !view.open; fill(...last); }
     const sum = event.target.closest(".asset-sum");
     if (sum) { feelPress(); bare = !bare; sum.classList.toggle("veil", !bare); }
   });

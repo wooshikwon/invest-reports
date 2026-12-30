@@ -25,7 +25,7 @@ export function homes(show) {
   const draw = (roll = false) => {
     const last = homeHeld();
     if (!last) {
-      page.innerHTML = `<h2>달력</h2><p class="status">${failed || "홈을 불러오고 있어요."}</p>${failed ? '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>' : ""}`;
+      page.innerHTML = `<p class="status">${failed || "홈을 불러오고 있어요."}</p>${failed ? '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>' : ""}`;
       return;
     }
     // 홈 값의 `time`은 받을 때마다 바뀌므로, 보이는 값이 같은지 가릴 때는 뺀다.

@@ -428,7 +428,7 @@ h2.tabbed + .issue-asof { margin-top: 14px; }
 .days button.on { color: #fff; }
 .days button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 h2.events { margin-bottom: 20px; }
-h2.events > .today { float: right; margin-top: -2px; padding: 4px 11px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .08);
+:is(h2.events, .home-key) > .today { float: right; margin-top: -2px; padding: 4px 11px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .08);
                      color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.5; cursor: pointer; }
 /* 날짜를 꾹 누르면 뜨는 말풍선은 달력 창과 같은 진한 회색 상자에 꼬리를 달고, 날짜 상자 위(자리가 없으면 아래)에 둔다. 누를 수 있는 단추는 흰 글자와
    오른쪽 꺽쇠로, 안내 문장은 흐린 글자로 쓴다. 뜰 때 살짝 커지며 나타난다. */
