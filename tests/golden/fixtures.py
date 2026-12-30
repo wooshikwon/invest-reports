@@ -168,7 +168,7 @@ def home_busy() -> dict:
     value["events"] = [{"date": day, "time": f"{7 + 3 * n:02d}:30", "title": f"매일 일정 {n + 1}", "place": "", "daily": True} for day in days for n in range(5)] \
         + [{"date": day, "time": "19:00", "title": "이따금 일정", "place": "모임 장소", "daily": False} for day in days[::3]]
     value["entries"] = [e for e in value["entries"] if e["category"] != "확인 필요"] + [
-        {"id": f"u{n}", "date": days[n % 50], "time": f"{8 + n % 12:02d}:{n % 60:02d}", "kind": "spend", "source": "c1", "name": f"미분류 가맹점 {n % 15 + 1}", "category": "확인 필요", "amount": 3700 * (n % 9 + 1)}
+        {"id": f"u{n}", "date": days[n % 50], "time": f"{8 + n % 12:02d}:{n % 60:02d}", "kind": "income" if n % 15 == 4 else "spend", "source": "c1", "name": f"미분류 상대 {n % 15 + 1}", "category": "확인 필요", "amount": 3700 * (n % 9 + 1)}
         for n in range(80)]
     value["proposals"] = [{**value["proposals"][n % 2], "id": f"p{n + 1}", "name": f"정기 상대 {n + 1}"} for n in range(14)]
     value["proposals"][2]["before"] = {"method": "카드 둘"}

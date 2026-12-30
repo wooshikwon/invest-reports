@@ -53,10 +53,10 @@ export function homes(show) {
     draw(true);
   };
   // 정기 항목 결정이나 분류를 보내고 바뀐 홈 값으로 다시 그린다. 그사이 먼저 떠난 요청이 가져온 옛 값은 버린다(`acts`).
-  // 답을 받지 못했어도 서버가 처리했을 수 있으므로 홈 값을 다시 받아 서버에 적힌 상태를 그린다. 서버의 답을 받았는지를 돌려준다.
+  // 답을 받지 못했어도 서버가 처리했을 수 있으므로 홈 값을 다시 받아 서버에 적힌 상태를 그린다. 서버가 처리했으면 `true`를, 아니면 응답 상태나 오류 문구를 돌려준다.
   const act = (body) => {
     acts += 1;
-    return homeAsk("/act", body).then((data) => { acts += 1; if (!signal.aborted) take(data); return true; }, () => { acts += 1; return load().then(() => false); });
+    return homeAsk("/act", body).then((data) => { acts += 1; if (!signal.aborted) take(data); return true; }, (error) => { acts += 1; return load().then(() => error.message); });
   };
   const load = () => {
     const begun = acts;

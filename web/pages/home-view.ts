@@ -26,13 +26,13 @@ const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8"
 const MINUS = "home-minus";
 // 지출·수입 합계에 들어가지 않는 거래의 이름.
 const ASIDE = { transfer: "본인 이체", settlement: "카드 대금" };
-// 분류하지 못한 지출의 분류 이름. 이 분류는 이름 옆 배지로 쓴다.
+// 분류하지 못한 지출과 수입의 분류 이름. 이 분류는 이름 옆 배지로 쓴다.
 const UNSORTED = "확인 필요";
 // 홈 맨 위 알림 카드의 종류마다 신호등 색과 제목. 카드 모양은 거래 내역 화면의 집행 신호등 카드와 같다.
 const NOTICE = { unpaid: ["red", "카드 대금 미납"], short: ["red", "잔고 부족"], stale: ["orange", "오래된 값"] };
 const card = (color, name, side, text, more = "") => `<div class="trade gate"><div class="top ask"><span><i class="lamp ${color}"></i><b>${name}</b></span><span class="day">${side}</span></div>`
   + `<p class="why">${assetText(text)}</p>${more}</div>`;
-// 사용 내역, 정기 항목 제안, 분류할 가맹점은 앞의 `STEP`건, `FEW`건, `SOME`곳만 보이고, 더 보기를 누를 때마다 `STEP`개씩 더 보인다.
+// 사용 내역, 정기 항목 제안, 분류할 거래의 이름은 앞의 `STEP`건, `FEW`건, `SOME`곳만 보이고, 더 보기를 누를 때마다 `STEP`개씩 더 보인다.
 const STEP = 10, FEW = 2, SOME = 5;
 const more = (list, name, count) => (list.length > count ? `<div class="news-box"><button type="button" class="more" data-more="${name}">${list.length - count}개 더 보기${CARET}</button></div>` : "");
 
@@ -44,9 +44,9 @@ const holdings = (stock) => {
 };
 
 // 홈 페이지(`page`)를 그리는 함수를 돌려준다. `home.ts`가 홈 값(`data`), 계좌 요약(`stock`), 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다.
-// `act(body)`는 정기 항목 결정이나 분류를 서버에 보내고, 답을 받았는지를 돌려준다.
+// `act(body)`는 정기 항목 결정이나 분류를 서버에 보내고, 처리했으면 `true`를, 아니면 이유를 돌려준다. 400번대는 결정할 제안이나 고칠 줄이 그사이 바뀐 경우다.
 export function homePage(page, act) {
-  // 고른 상태. 보고 있는 달(`month`)과 날짜(`day`, 없으면 `null`), 사용 내역을 거르는 항목(`category`), 보이는 사용 내역 수(`count`), 제안 수(`proposals`), 분류할 가맹점 수(`unsorted`)는 기기에 남기지 않는다.
+  // 고른 상태. 보고 있는 달(`month`)과 날짜(`day`, 없으면 `null`), 사용 내역을 거르는 항목(`category`), 보이는 사용 내역 수(`count`), 제안 수(`proposals`), 분류할 이름 수(`unsorted`)는 기기에 남기지 않는다.
   const view = { minus: kept(MINUS) === true, month: "", day: null, category: null, count: STEP, proposals: FEW, unsorted: SOME };
   let last = null, today = "", months = [], box = null, drawn = "";
   const sourceName = (id) => [...last.data.accounts, ...last.data.cards].find((source) => source.id === id)?.name || "";
@@ -80,15 +80,15 @@ export function homePage(page, act) {
         + `<small>${spend ? `−${brief(spend)}` : ""}</small><small class="up">${income ? `+${brief(income)}` : ""}</small></button>`;
     }).join("");
   };
-  // 누르면 `entries[at]`의 가맹점 분류를 고르는 줄.
+  // 누르면 `entries[at]`의 이름에 붙일 분류를 고르는 줄.
   const pressed = (row, at) => row.replace('"asset-item"', `"asset-item" role="button" tabindex="0" data-entry="${at}"`);
-  // 거래 한 줄. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다. 지출 줄을 누르면 그 가맹점의 분류를 고른다.
+  // 거래 한 줄. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다. 지출과 수입 줄을 누르면 그 이름의 분류를 고른다.
   const entry = (e, dated) => {
-    const aside = ASIDE[e.kind], unsorted = e.kind === "spend" && e.category === UNSORTED, name = assetText(e.name) + (unsorted ? `<span class="badge">${UNSORTED}</span>` : "");
+    const aside = ASIDE[e.kind], unsorted = !aside && e.category === UNSORTED, name = assetText(e.name) + (unsorted ? `<span class="badge">${UNSORTED}</span>` : "");
     const at = join(dated && assetDay(e.date), e.time), sub = join(at, aside || (unsorted ? "" : assetText(e.category)), assetText(sourceName(e.source)));
     const amount = aside ? won(e.amount) : e.kind === "income" ? `<span class="up">+${won(e.amount)}</span>` : `−${won(e.amount)}`;
     const row = assetRow(name, sub, amount);
-    return aside ? row.replace('"asset-item"', '"asset-item aside"') : e.kind === "spend" ? pressed(row, last.data.entries.indexOf(e)) : row;
+    return aside ? row.replace('"asset-item"', '"asset-item aside"') : pressed(row, last.data.entries.indexOf(e));
   };
   const late = (a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`);
   // 고른 날짜의 목록. 일정을 시각 순서로 쓰고, 이어서 거래와 지출 예정을 쓴다. 시각을 모르는 일정은 맨 뒤에 둔다.
@@ -116,7 +116,7 @@ export function homePage(page, act) {
       return `<button type="button" class="kind${view.category === c.name ? " on" : ""}" data-kind-name="${assetText(c.name).replaceAll('"', "&quot;")}" aria-pressed="${view.category === c.name}">`
         + `${assetRow(assetText(c.name), `${c.count}건`, won(c.amount), `${share.toFixed(1)}%`)}<span class="bar"><i style="width: ${share}%"></i></span></button>`;
     }).join("") : '<div class="empty">지출이 없어요</div>';
-    entries.innerHTML = list.length ? `<p class="issue-asof">${view.category ? `${assetText(view.category)} ${list.length}건만 보여줘요. ` : ""}지출을 누르면 그 가맹점의 분류를 바꿔요</p>`
+    entries.innerHTML = list.length ? `<p class="issue-asof">${view.category ? `${assetText(view.category)} ${list.length}건만 보여줘요. ` : ""}지출이나 수입을 누르면 분류를 바꿔요</p>`
       + rows(list.slice(0, view.count).map((e) => entry(e, true))) + more(list, "count", view.count)
       : '<div class="empty">거래가 없어요</div>';
   };
@@ -135,21 +135,21 @@ export function homePage(page, act) {
         + '</div><div class="act"><button type="button" data-decision="reject">거절</button><button type="button" data-decision="approve">승인</button></div></div>';
     }).join("") + more(list, "proposals", view.proposals);
   };
-  // 분류하지 못한 지출을 이름마다 묶은 목록. 거래가 많은 이름부터 쓰고, 줄을 누르면 그 이름의 분류를 한 번에 고른다.
+  // 분류하지 못한 지출과 수입을 이름마다 묶은 목록. 거래가 많은 이름부터 쓰고, 줄을 누르면 그 이름의 분류를 한 번에 고른다.
   const unsorted = ({ entries }) => {
     const names = new Map();
     entries.forEach((e, at) => {
-      if (e.kind !== "spend" || e.category !== UNSORTED) return;
+      if (ASIDE[e.kind] || e.category !== UNSORTED) return;
       const held = names.get(e.name) || { name: e.name, at, count: 0, amount: 0, date: "" };
-      names.set(e.name, { ...held, count: held.count + 1, amount: held.amount + e.amount, date: e.date > held.date ? e.date : held.date });
+      names.set(e.name, { ...held, count: held.count + 1, amount: held.amount + (e.kind === "income" ? e.amount : -e.amount), date: e.date > held.date ? e.date : held.date });
     });
-    return [...names.values()].sort((a, b) => b.count - a.count || b.amount - a.amount);
+    return [...names.values()].sort((a, b) => b.count - a.count || Math.abs(b.amount) - Math.abs(a.amount));
   };
   const unsortedList = () => {
     const node = page.querySelector(".unsorted"), list = unsorted(last.data);
     if (!node) return;
     node.innerHTML = `<p class="issue-asof">${list.length}곳의 거래 ${sum(list, (n) => n.count)}건 · 누르면 분류를 한 번에 정해요</p>`
-      + rows(list.slice(0, view.unsorted).map((n) => pressed(assetRow(assetText(n.name), `${n.count}건 · 최근 ${assetDay(n.date)}`, `−${won(n.amount)}`), n.at))) + more(list, "unsorted", view.unsorted);
+      + rows(list.slice(0, view.unsorted).map((n) => pressed(assetRow(assetText(n.name), `${n.count}건 · 최근 ${assetDay(n.date)}`, n.amount > 0 ? `<span class="up">+${won(n.amount)}</span>` : won(n.amount)), n.at))) + more(list, "unsorted", view.unsorted);
   };
   // 고른 달과 날짜를 달력에 표시한다.
   const mark = () => {
@@ -192,7 +192,7 @@ export function homePage(page, act) {
       + `<div class="month"><button type="button" class="prev" aria-label="앞 달">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 달">${CARET}</button></div>`
       + `<p class="home-total"></p><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>지출 예정</span></p><div class="home-day"></div>`;
     const below = "<h2>지출 예정</h2>" + (upcoming.length ? rows(upcoming.map((u) => assetRow(assetText(u.name), join(`${assetDay(u.date)} (${weekday(u.date)})`, assetText(sourceName(u.source))), won(u.amount)))) : '<div class="empty">예정된 지출이 없어요</div>')
-      + (data.proposals.length ? '<h2>정기 항목 제안</h2><div class="proposals"></div>' : "") + (unsorted(data).length ? '<h2>분류할 가맹점</h2><div class="unsorted"></div>' : "")
+      + (data.proposals.length ? '<h2>정기 항목 제안</h2><div class="proposals"></div>' : "") + (unsorted(data).length ? '<h2>분류할 거래</h2><div class="unsorted"></div>' : "")
       + '<h2></h2><div class="home-spend"></div><h2></h2><div class="home-entries"></div>';
     // 달력은 달의 범위가 바뀔 때만 새로 만들고, 다시 그릴 때는 칸만 바꾼다. 그래서 1분마다 새 값을 받아도 넘기던 달이 끊기지 않는다.
     const range = `${months[0]} ${months.at(-1)} ${today.slice(0, 7)}`, same = drawn === range && page.contains(box);
@@ -217,10 +217,10 @@ export function homePage(page, act) {
 
   // 분류 고르기 상자. 고른 분류는 같은 이름의 거래에 모두 적용된다.
   const sort = ({ name, category }) => {
-    const count = last.data.entries.filter((e) => e.kind === "spend" && e.name === name).length;
+    const count = last.data.entries.filter((e) => !ASIDE[e.kind] && e.name === name).length;
     const sheet = Object.assign(document.createElement("div"), { className: "help-card home-sort" }), shut = () => sheet.remove();
     life.signal.addEventListener("abort", shut, { once: true });
-    sheet.innerHTML = `<div class="card"><h3>${assetText(name)}<button type="button" class="close" aria-label="닫기">✕</button></h3><p>고른 분류를 이 가맹점의 거래 ${count}건에 모두 적용해요</p><div class="tabs"></div></div>`;
+    sheet.innerHTML = `<div class="card"><h3>${assetText(name)}<button type="button" class="close" aria-label="닫기">✕</button></h3><p>고른 분류를 이름이 같은 거래 ${count}건에 모두 적용해요</p><div class="tabs"></div></div>`;
     sheet.querySelector(".tabs").append(...last.data.categories.map((label) => Object.assign(document.createElement("button"), { type: "button", textContent: label, className: label === category ? "on" : "" })));
     sheet.addEventListener("click", (event) => {
       if (event.target === sheet || event.target.closest(".close")) return shut();
@@ -233,7 +233,7 @@ export function homePage(page, act) {
     });
     document.body.append(sheet);
   };
-  const send = (body) => act(body).then((heard) => heard || toast("답을 받지 못했어요. 바뀌지 않았으면 다시 눌러 주세요"));
+  const send = (body) => act(body).then((heard) => heard === true || toast(/^4/.test(heard) ? "그사이 내용이 바뀌어 처리하지 못했어요" : "답을 받지 못했어요. 바뀌지 않았으면 다시 눌러 주세요"));
 
   page.addEventListener("click", (event) => {
     const hit = (selector) => event.target.closest(selector);

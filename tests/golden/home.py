@@ -6,7 +6,7 @@
 - 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행 잔고만 쓴다.
 - 홈 서버가 500·503·504를 답하면 이유와 다시 시도 단추를 쓰고, 답을 되찾으면 홈을 그린다. 그린 뒤에 끊기면 그린 값 위에 그 사실과 값의 시각을 쓴다.
 - 달력은 달을 넘기고, 누른 날짜의 일정을 시각 순서로 쓴다. 매일 반복하는 일정은 날짜 칸에 표시하지 않는다. 거래가 없는 달은 빈 안내를 쓴다.
-- 정기 항목 제안은 새로 추가와 변경을 가르고, 변경은 이전 값과 새 값을 함께 쓴다. 자료가 실제 규모여도 제안과 분류할 가맹점은 앞의 몇 개만 보인다.
+- 정기 항목 제안은 새로 추가와 변경을 가르고, 변경은 이전 값과 새 값을 함께 쓴다. 자료가 실제 규모여도 제안과 분류할 거래는 앞의 몇 개만 보인다.
 - 정기 항목의 승인과 거절, 분류 고르기는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
 - 폭 360px와 390px에서 가로로 넘치는 요소, 접힌 단추 글씨, 잘린 금액이 없다.
 """
@@ -299,19 +299,33 @@ def proposals(t: Bench) -> None:
     context.close()
 
 
+def stale(t: Bench) -> None:
+    """서버가 결정할 제안이 없거나(404) 고칠 줄이 바뀌었다고(409) 답하면 그 사실을 알리고 홈 값을 다시 받는다."""
+    for status in (404, 409):
+        server, context, page = t.open()
+        context.route(f"{capture.HOME_URL}/act", lambda route: route.fulfill(status=status, body="{}", headers=capture.JSON_HEAD))
+        before = len(server.home_asked)
+        page.locator("[data-proposal]", has_text="구독 상대").get_by_role("button", name="승인").click()
+        capture.settle(page, 300)
+        t.check(f"/act {status}은 바뀐 사실을 알리고 다시 받는다", "그사이 내용이 바뀌어" in page.locator(".toast").inner_text() and len(server.home_asked) > before
+                and page.locator("[data-proposal]", has_text="구독 상대").get_by_role("button", name="승인").is_enabled(), server.home_asked[before:])
+        context.close()
+
+
 def busy(t: Bench) -> None:
-    """실제 자료 규모(`fixtures.home_busy()`)에서 제안과 분류할 가맹점은 앞의 몇 개만 보이고, 가맹점마다 분류를 한 번에 정한다."""
+    """실제 자료 규모(`fixtures.home_busy()`)에서 제안과 분류할 거래는 앞의 몇 개만 보이고, 이름마다 분류를 한 번에 정한다."""
     server, context, page = t.open(setup=lambda server: setattr(server, "home", fixtures.home_busy()))
     offers, names_ = page.locator("[data-proposal]"), page.locator(".unsorted .asset-item")
     size = len(server.home["events"]), len(server.home["proposals"]), len([e for e in server.home["entries"] if e["category"] == "확인 필요"])
     t.check("자료 규모", size == (656, 14, 80), size)
-    t.check("제안 두 건과 가맹점 다섯 곳만 먼저 보인다", offers.count() == 2 and names_.count() == 5 and "14건 ·" in page.locator(".proposals").inner_text()
+    t.check("제안 두 건과 분류할 이름 다섯 개만 먼저 보인다", offers.count() == 2 and names_.count() == 5 and "14건 ·" in page.locator(".proposals").inner_text()
             and "15곳의 거래 80건" in page.locator(".unsorted").inner_text(), (offers.count(), names_.count()))
     t.check("홈 길이는 화면 일곱 개 안", page.evaluate("document.documentElement.scrollHeight") < 800 * 7, page.evaluate("document.documentElement.scrollHeight"))
     t.shot(page, "busy-390", True)
     page.locator(".proposals .more").click()
     page.locator(".unsorted .more").click()
     t.check("더 보기", offers.count() == 12 and names_.count() == 15 and page.locator(".unsorted .more").count() == 0, (offers.count(), names_.count()))
+    t.check("분류하지 못한 수입도 함께 보인다", "+" in page.locator(".unsorted .asset-item", has_text="미분류 상대 5").inner_text() and page.locator(".unsorted .up").count() == 1)
     methods = page.locator("[data-proposal]", has_text="결제 수단")
     t.check("결제 수단만 바뀌는 제안", methods.count() == 1 and "카드 둘 → 카드 하나" in methods.inner_text() and methods.inner_text().count("→") == 1, methods.all_inner_texts())
     name = names_.first.locator("strong").first.inner_text()
@@ -321,7 +335,7 @@ def busy(t: Bench) -> None:
     t.check("분류 상자가 거래 수를 알린다", name in text and f"거래 {held}건에 모두" in text, text)
     page.locator(".home-sort .tabs button", has_text="식비").click()
     capture.settle(page)
-    t.check("가맹점의 거래를 한 번에 분류한다", ("/act", {"action": "category", "name": name, "category": "식비"}) in server.home_asked and names_.count() == 14
+    t.check("이름이 같은 거래를 한 번에 분류한다", ("/act", {"action": "category", "name": name, "category": "식비"}) in server.home_asked and names_.count() == 14
             and f"거래 {80 - held}건" in page.locator(".unsorted").inner_text() and {e["category"] for e in server.home["entries"] if e["name"] == name} == {"식비"}, names_.count())
     context.close()
 
@@ -361,7 +375,7 @@ def layout(t: Bench) -> None:
             context.close()
 
 
-TESTS = {test.__name__: test for test in (pages, assets, failures, calendar, spending, proposals, busy, beat, layout)}
+TESTS = {test.__name__: test for test in (pages, assets, failures, calendar, spending, proposals, stale, busy, beat, layout)}
 
 
 def main() -> int:
