@@ -139,6 +139,8 @@ class Server:
                     return route.fulfill(status=403, body="", headers=JSON_HEAD)
                 if path == "/act":
                     self.home = fixtures.home_act(self.home, request.post_data)
+                elif not self.home_status:
+                    self.home = fixtures.home_read(self.home)
                 if self.home_status:
                     return route.fulfill(status=self.home_status, body="", headers=JSON_HEAD)
                 return route.fulfill(status=200, body=json.dumps(self.home), headers=JSON_HEAD)

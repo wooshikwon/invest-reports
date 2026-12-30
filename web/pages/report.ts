@@ -281,6 +281,7 @@ export function jump(pages, names) {
     return head.getBoundingClientRect().top + (band.content === "none" ? 0 : parseFloat(band.height) + parseFloat(band.marginBottom));
   };
   // 화면 위치를 여는 페이지의 위치(`y`)로 먼저 옮기고, 흐르는 동안 떠나는 페이지는 떠날 때의 화면 위치(`left`)에, 가운데 페이지는 맨 위에 있는 것처럼 위아래로 맞춰 그린다.
+  // 홈의 알림 묶음은 머리 상자 위에 있어 홈을 열고 떠날 때 본문의 시작이 바뀌므로, 떠날 때의 화면 위치에 그만큼을 더하거나 뺀다.
   // 흐르는 도중에 다른 페이지를 열면 앞 흐름을 끝낸 자리에서 새로 흐른다. 흐름이 끝나면 여는 페이지만 남긴다.
   let flowing = null;
   const flow = (from, to, y, left) => {
@@ -309,7 +310,7 @@ export function jump(pages, names) {
     ICON_MOTIONS[names[i]](svg);
   };
   const open = (i, head, still = false) => {
-    const from = page, left = scrollY;
+    const from = page, left = scrollY, high = report.offsetTop;
     if (i !== page) {
       pages.forEach((node, j) => node.classList.toggle("off", j !== i));
       buttons.forEach((button, j) => button.classList.toggle("on", j === i));
@@ -332,7 +333,7 @@ export function jump(pages, names) {
       const lack = top + innerHeight - document.documentElement.scrollHeight;
       if (lack > 0) pages[i].style.paddingBottom = `${parseFloat(getComputedStyle(pages[i]).paddingBottom) + lack}px`;
     }
-    if (from >= 0 && from !== i && !still && !motion.matches) flow(from, i, top, left);
+    if (from >= 0 && from !== i && !still && !motion.matches) flow(from, i, top, left - high + report.offsetTop);
     else if (from >= 0 && from !== i) home(pages[i]);
     scrollTo(0, top);
   };

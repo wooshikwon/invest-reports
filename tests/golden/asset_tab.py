@@ -42,9 +42,9 @@ def read(page, card: int) -> dict:
     """카드 하나의 큰 값, 집행 선(주황)의 마지막 점, '현재' 점의 가로 위치를 읽는다."""
     return page.evaluate("""([cards, i, color]) => {
       const slide = document.querySelectorAll(cards + ' .slide')[i];
-      const path = [...slide.querySelectorAll('svg path')].filter((p) => p.getAttribute('stroke') === color).pop();
+      const path = [...slide.querySelectorAll('.fig svg path')].filter((p) => p.getAttribute('stroke') === color).pop();
       const points = path ? path.getAttribute('d').slice(1).split('L') : [];
-      const mark = slide.querySelector('svg circle');
+      const mark = slide.querySelector('.fig svg circle');
       return { value: slide.querySelector('.val')?.textContent ?? null, last: points.at(-1) ?? null, count: points.length,
                mark: mark ? [+mark.getAttribute('cx'), +mark.getAttribute('cy')] : null };
     }""", [CARDS, card, NOW_COLOR])
@@ -57,7 +57,9 @@ def tab(page, i):
 
 def tap_at(page, card: int, fraction: float):
     """카드 하나의 그림에서 가로 `fraction` 자리(0~1)를 누른다. 누른 뒤 카드가 다시 그려지길 기다린다."""
-    box = page.locator(f"{CARDS} .slide").nth(card).locator("svg").first.bounding_box()
+    figure = page.locator(f"{CARDS} .slide").nth(card).locator(".fig svg")
+    figure.evaluate("(node) => node.scrollIntoView({ block: 'center' })")
+    box = figure.bounding_box()
     page.mouse.click(box["x"] + box["width"] * fraction, box["y"] + box["height"] * 0.5)
     capture.settle(page, 400)
 
@@ -86,34 +88,22 @@ def main():
         capture.settle(page)
         capture.turn(page, "투자")
 
-        # 총 자산 단추: 모든 보유 종목과 원화·달러 현금을 원화로 더한 값을 쓰고, 고른 상태를 기기에 남긴다.
+        # 총자산: 은행 잔고와 모든 보유 종목, 원화·달러 현금을 원화로 더한 값을 쓴다.
         sum_text = lambda: page.locator(".asset-sum b:not(.veiled)").first.text_content()
-        sector_sum = sum_text()
-        page.locator(".asset-head .whole").click()
-        capture.settle(page, 600)
         rate = account["rate"]
         won = lambda v, c: v * rate if c == "USD" else v
-        expected = sum(won(it["value"], it["currency"]) for it in account["items"]) + sum(won(a["cash"], c) for c, a in account["accounts"].items())
-        whole_sum = sum_text()
-        check("A1 총 자산 단추를 켜면 모든 보유 종목과 현금의 합계를 쓴다",
-              whole_sum != sector_sum and abs(int(whole_sum.replace(",", "").replace("원", "")) - round(expected)) <= 1, [sector_sum, whole_sum, round(expected)])
-        page.reload(wait_until="networkidle")
-        capture.settle(page)
-        capture.turn(page, "투자")
-        check("A1 총 자산 단추를 켠 상태가 다시 열어도 남는다", page.locator(".asset-head .whole.on").count() == 1 and sum_text() == whole_sum, sum_text())
-        page.locator(".asset-head .whole").click()
-        capture.settle(page, 600)
-        check("A1 다시 누르면 보고 있는 지수 종목의 합계로 돌아간다", sum_text() == sector_sum, sum_text())
+        expected = sum(won(it["value"], it["currency"]) for it in account["items"]) + sum(won(a["cash"], c) for c, a in account["accounts"].items()) + sum(a["balance"] for a in server.home["accounts"])
+        check("A1 총자산은 은행 잔고와 모든 보유 종목, 현금의 합계", abs(int(sum_text().replace(",", "").replace("원", "")) - round(expected)) <= 1, [sum_text(), round(expected)])
 
         # 판단 보기 단추: 두 수익률 카드의 판단 선(지수색)을 함께 감추고 보이며, 상태를 기기에 남긴다.
         judged = lambda: page.evaluate("""(cards) => [...document.querySelectorAll(cards + ' .slide')].slice(0, 2)
           .map((slide) => slide.querySelectorAll('svg path[stroke="url(#index-ink)"]').length)""", CARDS)
         check("A1 판단 선이 처음에는 보인다", judged() == [1, 1], judged())
-        page.locator(f"{CARDS} .slide").first.locator("button.aim").click()
+        page.locator(f"{CARDS} .slide").first.locator("button.check").first.click()
         capture.settle(page, 500)
-        check("A1 판단 보기 단추를 끄면 두 카드의 판단 선이 함께 사라진다", judged() == [0, 0] and page.locator(f"{CARDS} button.aim.on").count() == 0, judged())
+        check("A1 판단 보기 단추를 끄면 두 카드의 판단 선이 함께 사라진다", judged() == [0, 0] and page.locator(f"{CARDS} button.check.on").count() == 0, judged())
         check("A1 판단 보기 상태를 기기에 남긴다", page.evaluate("JSON.parse(localStorage.getItem('asset-view')).judge") is False)
-        page.locator(f"{CARDS} .slide").first.locator("button.aim").click()
+        page.locator(f"{CARDS} .slide").first.locator("button.check").first.click()
         capture.settle(page, 500)
         check("A1 다시 켜면 판단 선이 돌아온다", judged() == [1, 1], judged())
 
@@ -121,7 +111,7 @@ def main():
         check("A2 단추 순서", names == ["누적 수익률", "초과 수익률", "배율"], names)
         on = lambda: page.evaluate("(cards) => [...document.querySelectorAll('h2.asset-tabs .tabline > button')].findIndex((b) => b.classList.contains('on'))", CARDS)
         tab(page, 2)
-        capture.turn(page, "예측")
+        capture.turn(page, "지수")
         capture.turn(page, "투자")
         check("A2 바로가기 탭을 옮기고 돌아오면 누적 수익률 카드로 돌아간다", on() == 0, on())
         tab(page, 2)
@@ -158,7 +148,7 @@ def main():
         # 1분 값: 최신 점을 고른 상태로 읽는다.
         before = read(page, 0)
         clock = dt.datetime.fromisoformat(account["live"]["time"]).strftime("%H:%M")
-        counts = page.evaluate("""(cards) => [...document.querySelectorAll(cards + ' .slide')[0].querySelectorAll('svg path')]
+        counts = page.evaluate("""(cards) => [...document.querySelectorAll(cards + ' .slide')[0].querySelectorAll('.fig svg path')]
           .map((p) => [p.getAttribute('stroke'), p.getAttribute('d').split('L').length])""", CARDS)
         check("A4 판단 선도 최신 날짜 점까지 그린다", len({n for _, n in counts}) == 1 and len(counts) == 3, counts)
         stamp = page.evaluate("(cards) => document.querySelector('h2.asset-tabs + .issue-asof .ctx:not([hidden]) .kind')?.textContent", CARDS)

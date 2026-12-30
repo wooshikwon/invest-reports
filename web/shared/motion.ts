@@ -135,7 +135,9 @@ export function slider(slides, after, { fit = false, start = 0, change = null, n
   };
   // 손을 뗀 뒤 브라우저의 장 맞추기가 장 위치 1.5px 안까지 오면 그 장 위치로 바로 옮겨 남은 미세한 움직임을 끝낸다.
   // iOS는 넘기기 묶음이 움직이는 동안 새 손가락을 묶음의 넘기기로 받으므로, 움직임이 남아 있으면 날짜 슬라이더 레버를 눌러도 레버가 잡히지 않는다.
+  // 가려졌거나 문서에서 빠진 묶음은 장의 폭을 잴 수 없으므로 늦게 온 스크롤 손길을 넘긴다.
   track.addEventListener("scroll", () => {
+    if (!track.offsetWidth) return;
     if (!touching && !aligning) {
       const exact = current() * step(), gap = Math.abs(track.scrollLeft - exact);
       if (gap > 0 && gap <= 1.5) track.scrollLeft = exact;

@@ -122,7 +122,7 @@ def decide(kept: dict, body: str) -> dict:
 
 # 홈의 거래. (날짜, 시각, 종류, 출처, 상대, 분류, 금액)이고 값은 모두 지어낸 값이다. 9월은 거래가 없는 달이다.
 HOME_ENTRIES = [
-    ("2026-08-24", "12:10", "spend", "c1", "가맹점 가", "식비", 14500), ("2026-08-27", "", "spend", "c2", "카드 둘 대금", "내역 없는 카드", 230000),
+    ("2026-08-24", "12:10", "spend", "c1", "가맹점 가", "식비", 14500), ("2026-08-27", "", "spend", "c2", "카드 둘 대금", "법카 개인 사용분", 230000),
     ("2026-10-01", "09:00", "income", "a1", "급여 입금처", "급여", 3100000), ("2026-10-05", "19:22", "spend", "c1", "가맹점 나", "장보기", 87400),
     ("2026-10-25", "08:00", "settlement", "a1", "카드 하나 대금", "", 498200), ("2026-10-29", "10:00", "spend", "a1", "정기 상대 하나", "주거", 700000),
     ("2026-11-02", "09:00", "income", "a1", "급여 입금처", "급여", 3100000), ("2026-11-02", "12:31", "spend", "c1", "가맹점 가", "식비", 11000),
@@ -141,7 +141,8 @@ ITEMS = {"가맹점 라": "무선 청소기 먼지 봉투 외 2개", "가맹점 
 
 def home() -> dict:
     """`invest-home`이 `POST /`에 돌려주는 홈 값. 달·날짜·항목 합계는 `HOME_ENTRIES`에서 셈하므로 서로 맞는다."""
-    entries = [{"id": f"e{i}", "date": date, "time": time, "kind": kind, "source": source, "name": name, "category": category, "item": ITEMS.get(name, ""), "amount": amount}
+    entries = [{"id": f"e{i}", "date": date, "time": time, "kind": kind, "source": source, "name": name, "category": category, "item": ITEMS.get(name, ""), "amount": amount,
+                "group": f"g-{name}" if kind in ("spend", "income") else ""}
                for i, (date, time, kind, source, name, category, amount) in enumerate(HOME_ENTRIES)]
     return home_sums({
         "version": 1, "time": NOW.astimezone(KST).isoformat(), "notices": [],
@@ -149,37 +150,49 @@ def home() -> dict:
                      {"id": "a2", "name": "저축 통장", "balance": 12500000, "asOf": "2026-11-10T21:00:00+09:00"}],
         "cards": [{"id": "c1", "name": "카드 하나", "unpaid": 457600, "detail": True, "asOf": f"{TODAY}T18:52:00+09:00"},
                   {"id": "c2", "name": "카드 둘", "unpaid": 0, "detail": False, "asOf": "2026-08-27T00:00:00+09:00"}],
-        "categories": ["식비", "장보기", "교통", "쇼핑", "문화", "주거", "급여", "기타 수입", "내역 없는 카드", "확인 필요"],
+        "categories": ["식비", "장보기", "교통", "쇼핑", "문화", "주거", "급여", "기타 수입", "법카 개인 사용분", "확인 필요", "본인 이체"],
         "entries": entries,
         "upcoming": [{"date": "2026-11-25", "name": "카드 하나 대금", "amount": 372100, "source": "a1"},
                      {"date": "2026-11-29", "name": "정기 상대 하나", "amount": 700000, "source": "a1"}],
         "checks": [{"date": f"2026-11-{n:02d}", "time": time, "title": title, "state": "open" if n == 19 else ("done", "missed")[n % 3 == 0]} for n in range(1, 20) for time, title in (("07:30", "아침 운동"), ("13:00", "물 마시기"))],
-        "events": [{"date": TODAY, "time": "", "title": "서류 준비", "place": ""},
-           {"date": TODAY, "time": "19:00", "title": "저녁 모임", "place": "모임 장소"},
-           {"date": TODAY, "time": "10:30", "title": "정기 회의", "place": "회의실"},
-           {"date": "2026-11-24", "time": "14:00", "title": "상담 예약", "place": "상담실"},
-           {"date": "2026-12-03", "time": "09:30", "title": "건강 검진", "place": "검진 센터"}],
+        "events": [{"date": TODAY, "time": "", "title": "서류 준비", "place": "", "state": "open"},
+           {"date": TODAY, "time": "19:00", "title": "저녁 모임", "place": "모임 장소", "state": "open"},
+           {"date": TODAY, "time": "10:30", "title": "정기 회의", "place": "회의실", "state": ""},
+           {"date": "2026-11-24", "time": "14:00", "title": "상담 예약", "place": "상담실", "state": "open"},
+           {"date": "2026-12-03", "time": "09:30", "title": "건강 검진", "place": "검진 센터", "state": "open"}],
         "plans": [{"id": "m1", "date": "2026-11-21", "time": "18:30", "title": "저녁 약속", "place": "약속 장소", "app": "메신저"},
                   {"id": "m2", "date": "2026-11-27", "time": "", "title": "신청서 제출", "place": "", "app": "문자"}],
-        "proposals": [{"id": "p1", "name": "구독 상대", "direction": "spend", "amount": 13900, "rule": "매월 7일", "dates": ["2026-09-07", "2026-10-07", "2026-11-07"], "method": "카드 하나", "before": None},
-                      {"id": "p2", "name": "급여 입금처", "direction": "income", "amount": 3100000, "rule": "매월 1일", "dates": ["2026-10-01", "2026-11-02"], "method": "", "before": {"rule": "매월 5일", "amount": 2950000}}],
+        "reviews": [
+            {"id": "p1", "group": "g-가맹점 가", "name": "가맹점 가", "kind": "spend", "entries": ["e16", "e12", "e7"], "ready": True, "category": "", "guess": "월요일마다 먹는 점심값으로 보여요",
+             "reason": "월요일 12시쯤 11,000원에서 13,500원이 세 주 이어서 나갔어요.", "regular": {"rule": "매주 월요일", "amount": 12000, "method": "카드 하나", "before": None}},
+            {"id": "p2", "group": "g-급여 입금처", "name": "급여 입금처", "kind": "income", "entries": ["e6", "e2"], "ready": True, "category": "", "guess": "월급으로 보여요",
+             "reason": "적어 둔 급여와 이름이 같은데 들어온 날과 금액이 달라졌어요.", "regular": {"rule": "매월 1일", "amount": 3100000, "method": "", "before": {"rule": "매월 5일", "amount": 2950000}}},
+            {"id": "g-가맹점 다", "group": "g-가맹점 다", "name": "가맹점 다", "kind": "spend", "entries": ["e10"], "ready": True, "category": "쇼핑", "guess": "청소용품을 산 돈으로 보여요",
+             "reason": "주문 알림의 상품이 먼지 봉투예요.", "regular": None}],
+        "memos": [],
+        "wealth": [{"month": "2026-08", "invest": 31000000, "bank": None}, {"month": "2026-09", "invest": 33500000, "bank": None},
+                   {"month": "2026-10", "invest": 36200000, "bank": 13900000}, {"month": "2026-11", "invest": 35800000, "bank": 14845600}],
     })
 
 
 def home_busy() -> dict:
-    """실제 자료만큼 큰 홈 값. 일정 제안 5건, 정기 항목 제안 14건, 분류하지 못한 이름 15개의 거래 80건, 매일 하는 일 250건, 일정 41건이다."""
+    """실제 자료만큼 큰 홈 값. 일정 제안 5건, 정기 항목 제안 14건, 분류하지 못한 거래 15묶음의 거래 80건, 매일 하는 일 250건, 일정 41건이다."""
     value = home()
     first = dt.date(2026, 10, 1)
     days = [(first + dt.timedelta(days=n)).isoformat() for n in range(123)]
     value["checks"] = [{"date": day, "time": f"{7 + 3 * n:02d}:30", "title": f"매일 하는 일 {n + 1}", "state": "open" if day == TODAY else "done"} for day in days if day <= TODAY for n in range(5)]
-    value["events"] = [{"date": day, "time": "19:00", "title": "이따금 일정", "place": "모임 장소"} for day in days[::3]]
+    value["events"] = [{"date": day, "time": "19:00", "title": "이따금 일정", "place": "모임 장소", "state": "open"} for day in days[::3]]
     value["entries"] = [e for e in value["entries"] if e["category"] != "확인 필요"] + [
-        {"id": f"u{n}", "date": days[n % 50], "time": f"{8 + n % 12:02d}:{n % 60:02d}", "kind": "income" if n % 15 == 4 else "spend", "source": "c1", "name": f"미분류 상대 {n % 15 + 1}", "category": "확인 필요", "item": "", "amount": 3700 * (n % 9 + 1)}
+        {"id": f"u{n}", "date": days[n % 50], "time": f"{8 + n % 12:02d}:{n % 60:02d}", "kind": "income" if n % 15 == 4 else "spend", "source": "c1", "name": f"미분류 상대 {n % 15 + 1}", "category": "확인 필요", "item": "", "amount": 3700 * (n % 9 + 1), "group": f"g-미분류 상대 {n % 15 + 1}"}
         for n in range(80)]
     value["plans"] = [{**value["plans"][n % 2], "id": f"m{n + 1}", "title": f"메시지 일정 {n + 1}"} for n in range(5)]
-    value["proposals"] = [{**value["proposals"][n % 2], "id": f"p{n + 1}", "name": f"정기 상대 {n + 1}"} for n in range(14)]
-    value["proposals"][2]["before"] = {"method": "카드 둘"}
-    value["proposals"][4]["before"] = {"amount": 12900}
+    value["reviews"] = [{**value["reviews"][n % 2], "id": f"p{n + 1}", "name": f"정기 상대 {n + 1}"} for n in range(14)]
+    value["reviews"][2]["regular"] = {**value["reviews"][2]["regular"], "before": {"method": "카드 둘"}}
+    for n in range(15):
+        name = f"미분류 상대 {n + 1}"
+        found = [e for e in value["entries"] if e["name"] == name]
+        value["reviews"].append({"id": f"g-{name}", "group": f"g-{name}", "name": name, "kind": found[0]["kind"], "entries": [e["id"] for e in found], "ready": n < 12, "category": "", "guess": "",
+                                 "reason": "이름만으로는 무엇을 샀는지 알 수 없어요. 산 물건을 적어 주세요." if n < 12 else "", "regular": None})
     return home_sums(value)
 
 
@@ -202,22 +215,42 @@ def home_sums(value: dict) -> dict:
 
 
 def home_act(kept: dict, body: str) -> dict:
-    """`/act`가 돌려주는 홈 값. 결정한 제안은 `kept`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 이름이 같은 거래에 모두 적는다."""
+    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다."""
     asked = json.loads(body)
-    if asked["action"] == "proposal":
-        kept["proposals"] = [p for p in kept["proposals"] if p["id"] != asked["id"]]
+    def sort(group, category):
+        for e in kept["entries"]:
+            if e["group"] == group:
+                e["category"] = category
+        kept["reviews"] = [one for one in kept["reviews"] if one["group"] != group or one["regular"]]
+    if asked["action"] == "review":
+        one = next(one for one in kept["reviews"] if one["id"] == asked["id"])
+        kept["reviews"].remove(one)
+        if asked["decision"] == "approve" and asked["category"]:
+            sort(one["group"], asked["category"])
     elif asked["action"] == "plan":
         plan = next(p for p in kept["plans"] if p["id"] == asked["id"])
         kept["plans"].remove(plan)
         if asked["decision"] == "approve":
-            kept["events"].append({name: plan[name] for name in ("date", "time", "title", "place")})
+            kept["events"].append({**{name: plan[name] for name in ("date", "time", "title", "place")}, "state": "open"})
     elif asked["action"] == "check":
-        found = next(c for c in kept["checks"] if (c["date"], c["time"], c["title"]) == (asked["date"], asked["time"], asked["title"]))
+        found = next(c for c in kept["checks"] + kept["events"] if (c["date"], c["time"], c["title"]) == (asked["date"], asked["time"], asked["title"]))
         found["state"] = "done" if asked["done"] else "open" if asked["date"] == TODAY else "missed"
+    elif asked["action"] == "memo":
+        kept["memos"] = [m for m in kept["memos"] if m["target"] != asked["target"]] + [{"target": asked["target"], "text": asked["text"], "state": "reading", "reply": ""}]
     else:
-        for e in kept["entries"]:
-            if e["name"] == asked["name"]:
-                e["category"] = asked["category"]
+        sort(asked["group"], asked["category"])
+    return home_sums(kept)
+
+
+def home_read(kept: dict) -> dict:
+    """읽는 중인 메모를 읽은 홈 값. 메모를 적은 묶음은 `쇼핑`으로 분류한다."""
+    for memo in kept["memos"]:
+        if memo["state"] == "reading":
+            memo |= {"state": "done", "reply": "거래를 쇼핑으로 분류했어요."}
+            for e in kept["entries"]:
+                if e["group"] == memo["target"]:
+                    e["category"] = "쇼핑"
+            kept["reviews"] = [one for one in kept["reviews"] if one["id"] != memo["target"]]
     return home_sums(kept)
 
 

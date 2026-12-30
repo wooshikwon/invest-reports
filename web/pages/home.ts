@@ -7,7 +7,7 @@ import { life } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 홈 페이지를 만들고 본인 계정이면 `show(page, true)`로 리포트 화면에 넣는다(`report.ts` `owned`).
 // 투자 페이지의 표시(`ASSET_FLAG`)가 있는 기기는 리포트 화면을 열자마자 홈을 넣고, 표시가 없는 기기는 invest-home Worker가 본인으로 확인한 뒤에 넣는다. Worker가 403을 답하면 홈을 빼고 받아 둔 값을 지운다.
-// 리포트 화면을 열 때와 미니 앱으로 돌아올 때, 홈이 보이는 동안 1분마다 홈 값과 계좌 요약을 새로 받는다. 총자산의 증권 값은 투자 페이지와 같은 계좌 요약(`account`)에서 읽는다.
+// 리포트 화면을 열 때와 미니 앱으로 돌아올 때, 홈이 보이는 동안 1분마다 홈 값과 계좌 요약을 새로 받는다. 투자 알림은 투자 페이지와 같은 계좌 요약(`account`)에서 읽는다.
 export function homes(show) {
   const { signal } = life;
   const page = Object.assign(document.createElement("div"), { className: "page home" });
@@ -19,20 +19,20 @@ export function homes(show) {
     arm();
   };
   // 홈을 그리는 글씨와 그림은 홈 조각(`home-view.ts`)에 있고, Worker가 홈 값을 건넨 뒤에야 조각을 불러온다. 홈 값을 받기 전과 한 번도 받지 못했을 때는 안내와 다시 시도 단추만 쓴다.
-  // 그린 뒤에 받지 못하면 그린 값은 두고, 받지 못한 이유(`failed`)와 값의 시각을 홈 맨 위에 쓴다.
+  // 그린 뒤에 받지 못하면 그린 값은 두고, 받지 못한 이유(`failed`)와 값의 시각을 달력 위에 쓴다.
   // 계좌 요약(`stock`)은 받기 전이면 `undefined`, 받지 못했으면 `null`이다. 한 번 받은 요약은 받지 못한 회차에도 그대로 둔다.
   let stock = assetSaved() ?? undefined, failed = "", seen = null, paint = null;
   const draw = (roll = false) => {
     const last = homeHeld();
     if (!last) {
-      page.innerHTML = `<h2>총자산</h2><p class="status">${failed || "홈을 불러오고 있어요."}</p>${failed ? '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>' : ""}`;
+      page.innerHTML = `<h2>달력</h2><p class="status">${failed || "홈을 불러오고 있어요."}</p>${failed ? '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>' : ""}`;
       return;
     }
     // 홈 값의 `time`은 받을 때마다 바뀌므로, 보이는 값이 같은지 가릴 때는 뺀다.
     const now = JSON.stringify([{ ...last, time: failed && last.time }, stock === undefined ? "" : stock, failed]);
     if (now === seen) return;
     seen = now;
-    (paint ||= import("./home-view").then((chunk) => chunk.homePage(page, feed.act))).then((view) => {
+    (paint ||= import("./home-view").then((chunk) => chunk.homePage(page, { act: feed.act, load }))).then((view) => {
       if (signal.aborted || !homeHeld()) return;
       const fill = () => view({ data: homeHeld(), stock, failed });
       if (roll) rolled(fill); else fill();
@@ -41,6 +41,7 @@ export function homes(show) {
   const feed = homeFeed(signal, (data) => {
     if (!data) {
       page.replaceChildren();
+      document.getElementById("home-asks")?.remove();
       return put(false);
     }
     failed = "";

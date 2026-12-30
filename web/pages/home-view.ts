@@ -1,17 +1,18 @@
 // @ts-nocheck
 import "./home-view.css";
-import { CARET, CHEVRON, askCards, askStrip, assetDay, assetMoney, assetRow, assetShares, assetText, hideAsk, onHide } from "./asset-view";
+import { CARET, CHECK, CHEVRON, askCards, askStrip, assetDay, assetMoney, assetRow, assetText, hideAsk, onHide } from "./asset-view";
+import { assetSaved } from "../shared/account";
+import { gaugeCard, indexInk } from "../shared/card";
 import { INDEX_NAME } from "../shared/chrome";
 import { weekday } from "../shared/format";
-import { keep, kept } from "../shared/keep";
-import { slider, toast } from "../shared/motion";
-import { roll } from "../shared/roll";
+import { slider, tabLine, toast } from "../shared/motion";
 import { descend, key, life, visit } from "../shared/route";
+import { DIMS, legend, nearest, onTap, shape } from "../shared/svg";
 import { feelPress, feelSlide } from "../shared/telegram";
 // 홈 조각. 홈의 글씨와 그림은 모두 이 파일에 있고, 공개 화면(`home.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 빌드는 이 파일과 `home-view.css`를 `assets/home-view-*.js`·`assets/home-view-*.css`로 따로 낸다. 금액·날짜 글씨와 종목 줄은 투자 조각(`asset-view.ts`)의 것을 쓴다.
-// 홈 값의 뜻(거래, 분류, 잔고, 카드 미결제액, 지출 예정)은 claude-svr의 home-agent가 정하고, 이 파일은 총자산 합과 카드 사용액 빼기만 계산한다.
-// 홈 페이지(`homePage`)는 오늘과 고른 날짜까지만 보이고, 달마다의 지출 예정, 항목별 지출, 사용 내역은 월별 내역 화면(`ledgerPage`)이 보인다.
+// 홈 값의 뜻(거래, 분류, 잔고, 카드 미결제액, 지출 예정)은 claude-svr의 home-agent가 정하고, 이 파일은 그림에 쓰는 누적 지출과 이번 달 총자산만 셈한다.
+// 홈 페이지(`homePage`)는 달력과 고른 날짜의 할 일, 최근 거래, 확인할 거래를 보이고, 달마다의 지출 그림, 지출 예정, 거래는 월별 내역 화면(`ledgerPage`)이 보인다.
 const won = (v) => `${v < 0 ? "−" : ""}${assetMoney(v, "KRW")}`;
 // 날짜 칸의 짧은 금액. 만 원부터는 만 단위, 억 원부터는 억 단위로 쓰고, 백만 원 미만과 억 단위는 소수 첫째 자리까지 쓰며 그 아래는 버린다.
 const brief = (v) => v < 1e4 ? v.toLocaleString("ko-KR") : v < 1e6 ? `${Math.floor(v / 1e3) / 10}만` : v < 1e8 ? `${Math.floor(v / 1e4).toLocaleString("ko-KR")}만` : `${Math.floor(v / 1e7) / 10}억`;
@@ -23,67 +24,101 @@ const monthName = (month) => `${+month.slice(0, 4)}년 ${+month.slice(5)}월`;
 const join = (...words) => words.filter(Boolean).join(" · ");
 const sum = (list, value) => list.reduce((total, item) => total + value(item), 0);
 const rows = (list) => `<div class="rows">${list.join("")}</div>`;
-const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6"/><path d="M5.2 8.2l1.9 1.9 3.7-3.9"/></svg>';
-// 카드 사용액 빼기 단추를 켰는지는 기기의 `home-minus`에 남긴다(`keep.ts`). 처음에는 꺼져 있다.
-const MINUS = "home-minus";
 // 지출·수입 합계에 들어가지 않는 거래의 이름.
 const ASIDE = { transfer: "본인 이체", settlement: "카드 대금" };
-// 분류하지 못한 지출과 수입의 분류 이름. 이 분류는 이름 옆 배지로 쓴다.
+// 분류하지 못한 지출과 수입의 분류 이름. 이 분류는 거래 이름 옆 배지로 쓴다.
 const UNSORTED = "확인 필요";
-// 서버가 상대 이름을 읽지 못한 알림의 이름. 이름으로 분류할 수 없어 분류할 거래에서 빼고, 줄을 눌러도 분류를 고르지 않는다. 금액도 읽지 못했으면 0원이다.
+// 서버가 상대 이름을 읽지 못한 알림의 이름. 금액도 읽지 못했으면 0원이다.
 const UNREAD = "읽지 못한 알림";
 // 은행·카드 알림의 종류마다 신호등 색과 제목. 홈에서는 투자 알림과 한 줄로 넘기는 묶음에 두고, 월별 내역 화면에서는 거래 내역 화면의 집행 신호등 카드와 같은 모양으로 문장을 모두 보인다.
 const NOTICE = { unpaid: ["red", "카드 대금 미납"], short: ["red", "잔고 부족"], stale: ["orange", "오래된 값"] };
 const card = (color, name, side, text, more = "") => `<div class="trade gate"><div class="top ask"><span><i class="lamp ${color}"></i><b>${name}</b></span><span class="day">${side}</span></div>`
   + `<p class="why">${assetText(text)}</p>${more}</div>`;
-// 사용 내역, 제안(일정, 정기 항목), 분류할 거래의 이름은 앞의 `STEP`건, `FEW`건, `SOME`곳만 보이고, 더 보기를 누를 때마다 `STEP`개씩 더 보인다.
-const STEP = 10, FEW = 2, SOME = 5;
+// 거래, 일정 제안, 확인할 거래는 앞의 `STEP`건, `FEW`건, `SOME`건만 보이고, 더 보기를 누를 때마다 `STEP`개씩 더 보인다. 홈의 거래 절은 가까운 지출 예정 `SOON`건까지와 최근 거래를 합쳐 `STEP`건만 보인다.
+const STEP = 10, FEW = 2, SOME = 5, SOON = 3;
 const more = (list, name, count) => (list.length > count ? `<div class="news-box"><button type="button" class="more" data-more="${name}">${list.length - count}개 더 보기${CARET}</button></div>` : "");
 
-// 증권 값. 계좌 요약(`stock`)의 보유 종목 평가액 합(`value`), 대기자금 종목(SGOV, `waiting`)과 그 평가액(`idle`), 원화·달러 주문 가능 현금의 합(`cash`)을 요약을 만든 시각의 환율로 원 단위 정수로 바꾼다.
-// 대기자금은 보유 종목 평가액 합에서 뺀다.
-const holdings = (stock) => {
-  const krw = (v, currency) => (currency === "USD" ? v * stock.rate : v), worth = (list) => Math.round(sum(list, (item) => krw(item.value, item.currency)));
-  const waiting = stock.items.find((item) => item.sector === "sgov");
-  return { value: worth(stock.items.filter((item) => item !== waiting)), waiting, idle: waiting ? worth([waiting]) : 0,
-           cash: Math.round(sum(Object.entries(stock.accounts), ([currency, held]) => krw(held.cash, currency))), time: stock.live?.time || stock.time };
-};
-
-// 거래 줄. 홈의 고른 날짜와 월별 내역 화면이 함께 쓴다.
+// 거래 줄. 홈의 거래 절과 월별 내역 화면이 함께 쓴다.
 const sourceName = ({ accounts, cards }, id) => [...accounts, ...cards].find((source) => source.id === id)?.name || "";
-// 누르면 `entries[at]`의 이름에 붙일 분류를 고르는 줄.
-const pressed = (row, at) => row.replace('"asset-item"', `"asset-item" role="button" tabindex="0" data-entry="${at}"`);
-// 거래 한 줄. 산 물건을 알면(`item`) 분류 앞에 쓴다. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다. 지출과 수입 줄을 누르면 그 이름의 분류를 고른다. 읽지 못한 알림은 누를 수 없다.
-const entry = (data, e, dated) => {
+const plus = (v, kind) => (kind === "income" ? `<span class="up">+${won(v)}</span>` : `−${won(v)}`);
+// 거래 한 줄. 산 물건을 알면(`item`) 분류 앞에 쓴다. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다.
+// 분류를 바꿀 수 있는 거래(`group`이 있는 거래)를 누르면 거래 상자를 연다.
+const entry = (data, e) => {
   const aside = ASIDE[e.kind], unsorted = !aside && e.category === UNSORTED, name = assetText(e.name) + (unsorted ? `<span class="badge">${UNSORTED}</span>` : "");
-  const at = join(dated && assetDay(e.date), e.time), sub = join(at, assetText(e.item), aside || (unsorted ? "" : assetText(e.category)), assetText(sourceName(data, e.source)));
-  const amount = aside ? won(e.amount) : e.name === UNREAD && !e.amount ? "금액 모름" : e.kind === "income" ? `<span class="up">+${won(e.amount)}</span>` : `−${won(e.amount)}`;
-  const row = assetRow(name, sub, amount);
-  return aside ? row.replace('"asset-item"', '"asset-item aside"') : e.name === UNREAD ? row : pressed(row, data.entries.indexOf(e));
+  const sub = join(assetDay(e.date), e.time, assetText(e.item), aside || (unsorted ? "" : assetText(e.category)), assetText(sourceName(data, e.source)));
+  const row = assetRow(name, sub, aside ? won(e.amount) : e.name === UNREAD && !e.amount ? "금액 모름" : plus(e.amount, e.kind));
+  return row.replace('"asset-item"', `"asset-item${aside ? " aside" : ""}"${e.group ? ` role="button" tabindex="0" data-entry="${data.entries.indexOf(e)}"` : ""}`);
 };
+// 지출 예정 한 줄. 아직 나가지 않은 돈이라 거래보다 흐리게 쓴다.
+const soon = (data, u) => assetRow(assetText(u.name), join(assetDay(u.date), "지출 예정", assetText(sourceName(data, u.source))), `−${won(u.amount)}`).replace('"asset-item"', '"asset-item soon"');
 const late = (a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`);
 // 홈 값을 받지 못했을 때 맨 위에 두는 카드. 받지 못한 이유와 그린 값의 시각을 쓴다.
 const lost = (failed, time) => (failed ? card("orange", "연결 끊김", "", `${failed} 아래는 ${asOf(time).replace(" 기준", "")}에 받은 값이에요.`, '<div class="act one"><button type="button" data-retry>다시 시도</button></div>') : "");
-// 결정이나 분류를 보내는 함수를 만든다. 서버가 처리하지 못했으면 이유를 알린다.
-const sender = (act) => (body) => act(body).then((heard) => heard === true || toast(/^4/.test(heard) ? "그사이 내용이 바뀌어 처리하지 못했어요" : "답을 받지 못했어요. 바뀌지 않았으면 다시 눌러 주세요"));
-// 분류 고르기 상자. 고른 분류는 같은 이름의 거래에 모두 적용된다.
-const sort = (data, { name, category }, send) => {
-  const count = data.entries.filter((e) => !ASIDE[e.kind] && e.name === name).length;
-  const sheet = Object.assign(document.createElement("div"), { className: "help-card home-sort" }), shut = () => sheet.remove();
-  life.signal.addEventListener("abort", shut, { once: true });
-  sheet.innerHTML = `<div class="card"><h3>${assetText(name)}<button type="button" class="close" aria-label="닫기">✕</button></h3><p>고른 분류를 이름이 같은 거래 ${count}건에 모두 적용해요</p><div class="tabs"></div></div>`;
-  sheet.querySelector(".tabs").append(...data.categories.map((label) => Object.assign(document.createElement("button"), { type: "button", textContent: label, className: label === category ? "on" : "" })));
+// 결정, 분류, 메모, 체크를 보내는 함수를 만든다. 서버가 처리하지 못했으면 이유를 알린다.
+const sender = (act) => (body) => act(body).then((heard) => {
+  if (heard !== true) toast(/^4/.test(heard) ? "그사이 내용이 바뀌어 처리하지 못했어요" : "답을 받지 못했어요. 바뀌지 않았으면 다시 눌러 주세요");
+  return heard;
+});
+// 거래 상자. 거래 줄이나 확인할 거래를 누르면 그 묶음의 거래, 서버가 낸 제안과 이유, 분류 단추, 메모 칸을 띄운다. 분류는 묶음의 거래에 모두 적용된다.
+// 새 홈 값을 받으면 열린 상자(`opened`)도 다시 그리고, 적고 있던 메모는 그대로 둔다. 서버가 메모를 읽는 동안에는 `WAIT`마다 홈 값을 다시 받아 처리 결과를 보인다.
+const WAIT = 3000, MEMO = 300;
+let opened = null;
+const detail = (given, { id, group, ids }, { act, load }) => {
+  const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-detail" }), send = sender(act);
+  sheet.innerHTML = '<div class="card"><h3><span></span><button type="button" class="close" aria-label="닫기">✕</button></h3><div class="offer"></div><div class="list"></div><div class="sorts"></div>'
+    + `<mark>메모</mark><textarea rows="2" maxlength="${MEMO}" placeholder="무슨 돈인지 적어 주면 읽고 반영해요"></textarea><div class="act one"><button type="button" class="send" disabled>메모 보내기</button></div><div class="answer"></div></div>`;
+  const at = (name) => sheet.querySelector(name), area = at("textarea");
+  let data = given, count = SOME, timer = 0, busy = false;
+  const shut = () => { clearTimeout(timer); sheet.remove(); opened = null; };
+  const lock = (on) => { busy = on; sheet.querySelectorAll(".act button, .tabs button").forEach((button) => (button.disabled = on)); at(".send").disabled = on || !area.value.trim(); };
+  const draw = () => {
+    const review = data.reviews.find((one) => one.id === id), list = data.entries.filter((e) => ids.includes(e.id)).sort(late), last = list[0];
+    if (!last) return shut();
+    const memo = data.memos.find((one) => one.target === id) || data.memos.find((one) => one.target === group), { regular } = review || {};
+    at("h3 span").textContent = review?.name || last.name;
+    const row = (name, old, now) => `<div class="asset-item"><strong>${name}</strong><div><strong>${old}${now}</strong></div></div>`;
+    const changed = (key, write) => (regular.before && key in regular.before ? `<s>${regular.before[key] ? write(regular.before[key]) : "없음"}</s> → ` : "");
+    const facts = regular ? row(regular.before ? "정기 항목 변경" : "정기 항목으로 적기", changed("rule", assetText), assetText(regular.rule)) + row(review.kind === "income" ? "수입" : "지출", changed("amount", won), won(regular.amount))
+      + (regular.before && "method" in regular.before ? row("결제 수단", changed("method", assetText), assetText(regular.method || "모름")) : "") : "";
+    const sorted = review?.category ? row("분류", "", assetText(review.category)) : "", approve = '<button type="button" data-decision="approve">제안대로 반영</button>';
+    at(".offer").innerHTML = !review ? "" : `<div class="trade">${review.guess ? `<div class="top"><b>${assetText(review.guess)}</b></div>` : ""}<p class="why">${review.ready ? assetText(review.reason) : "어떤 거래인지 살펴보고 있어요."}</p>`
+      + (facts || sorted ? `<div class="rows">${facts}${sorted}</div>` : "")
+      + (regular ? `<div class="act"><button type="button" data-decision="reject">${regular.before ? "바꾸지 않기" : "정기 아님"}</button>${approve}</div>` : sorted ? `<div class="act one">${approve}</div>` : "") + "</div>";
+    at(".list").innerHTML = `<mark>거래 ${list.length}건</mark>` + rows(list.slice(0, count).map((e) => assetRow(`${longDay(e.date)}${e.time && ` ${e.time}`}`, join(list.some((o) => o.name !== last.name) && assetText(e.name), assetText(e.item), assetText(sourceName(data, e.source))), ASIDE[e.kind] ? won(e.amount) : plus(e.amount, e.kind))))
+      + more(list, "list", count);
+    const label = ASIDE[last.kind] || last.category, names = data.categories.filter((name) => name !== UNSORTED);
+    at(".sorts").innerHTML = `<mark>분류</mark><div class="tabs">${names.map((name) => `<button type="button"${name === label ? ' class="on"' : ""}>${assetText(name)}</button>`).join("")}</div>`;
+    at(".answer").innerHTML = memo ? `<p class="said">${assetText(memo.text)}</p><p>${memo.state === "reading" ? "메모를 읽고 있어요." : assetText(memo.reply)}</p>` : "";
+    lock(busy);
+    clearTimeout(timer);
+    if (memo?.state === "reading") timer = setTimeout(load, WAIT);
+  };
+  opened = (fresh) => { data = fresh; draw(); };
+  const decide = (body) => { lock(true); return send(body).then((heard) => { lock(false); return heard === true; }); };
+  area.addEventListener("input", () => lock(busy));
   sheet.addEventListener("click", (event) => {
-    if (event.target === sheet || event.target.closest(".close")) return shut();
-    const pick = event.target.closest(".tabs button");
-    if (!pick) return;
-    feelPress();
-    if (pick.classList.contains("on")) return shut();
-    sheet.querySelectorAll(".tabs button").forEach((button) => (button.disabled = true));
-    send({ action: "category", name, category: pick.textContent }).then(shut);
+    const hit = (selector) => event.target.closest(selector);
+    if (event.target === sheet || hit(".close")) return shut();
+    const review = data.reviews.find((one) => one.id === id), chosen = hit("[data-decision]"), pick = hit(".tabs button");
+    if (hit("[data-more]")) { feelPress(); count += STEP; return draw(); }
+    if (chosen) {
+      feelPress();
+      return decide({ action: "review", id, decision: chosen.dataset.decision, category: review.category }).then((done) => done && shut());
+    }
+    if (pick) {
+      feelPress();
+      return pick.classList.contains("on") ? shut() : decide({ action: "category", group, category: pick.textContent }).then((done) => done && shut());
+    }
+    if (hit(".send")) {
+      feelPress();
+      return decide({ action: "memo", target: review ? id : group, text: area.value.trim() }).then((done) => { if (done) { area.value = ""; lock(false); at(".card").scrollTop = at(".card").scrollHeight; } });
+    }
   });
+  life.signal.addEventListener("abort", shut, { once: true });
   document.body.append(sheet);
+  draw();
 };
+const detailOf = (data, e, feed) => detail(data, { id: data.reviews.find((one) => one.entries.includes(e.id))?.id, group: e.group, ids: data.entries.filter((o) => o.group === e.group).map((o) => o.id) }, feed);
 const seoulToday = () => seoul(new Date().toISOString()).slice(0, 10);
 // 값이 있는 가장 이른 달부터 가장 늦은 달까지의 달 이름(YYYY-MM) 목록. 달력과 월별 내역 화면은 이 범위의 달을 한 달씩 넘긴다.
 const range = (data, today) => {
@@ -97,13 +132,17 @@ const range = (data, today) => {
 const seat = { month: "", day: null };
 
 // 홈 페이지(`page`)를 그리는 함수를 돌려준다. `home.ts`가 홈 값(`data`), 계좌 요약(`stock`), 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다.
-// `act(body)`는 제안의 결정이나 분류를 서버에 보내고, 처리했으면 `true`를, 아니면 이유를 돌려준다. 400번대는 결정할 제안이나 고칠 줄이 그사이 바뀐 경우다.
-export function homePage(page, act) {
-  // 고른 상태. 보고 있는 달(`month`)과 날짜(`day`, 없으면 `null`), 보이는 일정 제안 수(`plans`)와 정기 항목 제안 수(`proposals`), 분류할 이름 수(`unsorted`)는 기기에 남기지 않는다.
-  const view = { minus: kept(MINUS) === true, ...seat, plans: FEW, proposals: FEW, unsorted: SOME };
+// `feed.act(body)`는 제안의 결정, 분류, 메모, 체크를 서버에 보내고, 처리했으면 `true`를, 아니면 이유를 돌려준다. 400번대는 결정할 제안이나 고칠 줄이 그사이 바뀐 경우다. `feed.load()`는 홈 값을 새로 받는다.
+export function homePage(page, feed) {
+  // 고른 상태. 보고 있는 달(`month`)과 날짜(`day`, 없으면 `null`), 보이는 일정 제안 수(`plans`)와 확인할 거래 수(`reviews`)는 기기에 남기지 않는다.
+  const view = { ...seat, plans: FEW, reviews: SOME };
   let last = null, today = "", months = [], box = null, drawn = "";
-  const send = sender(act);
+  const send = sender(feed.act);
 
+  // 알림 자리(`#home-asks`)는 머리 상자의 홈 제목 위에 둔다. 홈이 열려 있을 때만 보인다(`home-view.css`). 홈 값을 받지 못한 사실도 이 자리에 쓴다.
+  const top = Object.assign(document.createElement("div"), { id: "home-asks", className: "home" });
+  document.getElementById("home-asks")?.remove();
+  document.getElementById("berth").before(top);
   // 알림 묶음. 은행·카드 알림(대금 미납, 잔고 부족)과 두 지수의 투자 알림을 옆으로 넘기는 한 줄에 놓는다. 급하지 않은 오래된 값 알림은 맨 뒤에 둔다.
   // 투자 알림을 누르면 그 지수의 거래 내역 화면을, 은행·카드 알림을 누르면 알림에 적힌 달의 월별 내역 화면을 연다. 투자 알림의 ✕는 투자 페이지의 같은 카드도 걷는다.
   const alerts = ({ notices }, stock) => {
@@ -111,21 +150,6 @@ export function homePage(page, act) {
     const asks = stock ? Object.keys(INDEX_NAME).flatMap((index) => askCards(stock, index, "KRW")).filter((c, i, list) => list.findIndex(({ ask }) => ask === c.ask) === i)
       .map((c) => ({ ...c, name: c.both ? c.name : `${INDEX_NAME[c.index]} ${c.name}` })) : [];
     return askStrip([...money(false), ...asks, ...money(true)]);
-  };
-  // 총자산 절. 총자산은 은행 잔고, 증권 평가액, 대기자금, 증권 현금의 합이다. 카드 사용액은 출금될 때까지 은행 잔고에 남아 있으므로, 카드 사용액 빼기를 켜면
-  // 총자산에서 빼고 출금 전 카드 사용액 줄을 흐리게 쓴다. 은행 잔고 줄은 늘 실제 잔고다.
-  // 증권 값을 받지 못했으면 합계 자리에 그 사실을 쓰고 은행과 카드 줄만 보인다.
-  const assets = ({ accounts, cards }, stock) => {
-    const unpaid = sum(cards, (c) => c.unpaid), bank = sum(accounts, (a) => a.balance), held = stock && holdings(stock);
-    const total = held ? `<b>${won(bank + held.value + held.idle + held.cash - (view.minus ? unpaid : 0))}</b>` : `<b class="none">${stock === null ? "합계 없음" : "합계 계산 중"}</b>`;
-    const note = held ? "" : `<span class="share">${stock === null ? "증권 값을 받지 못해 은행 잔고만 보여줘요" : "증권 값을 불러오고 있어요"}</span>`;
-    const owed = assetRow("출금 전 카드 사용액", view.minus ? "총자산에서 제외" : "은행 잔고에 포함", won(unpaid));
-    return `<h2 class="home-head">총자산<button type="button" class="check${view.minus ? " on" : ""}" aria-pressed="${view.minus}">${CHECK}<span>카드 사용액 빼기</span></button></h2>`
-      + `<div class="home-sum">${total}${note}</div>`
-      + rows([assetRow("은행 잔고", asOf(accounts.map((a) => a.asOf).filter(Boolean).sort().at(-1)), won(bank)), view.minus ? owed.replace('"asset-item"', '"asset-item off"') : owed,
-              ...(held ? [assetRow("증권 평가액", asOf(held.time), won(held.value)),
-                          ...(held.waiting ? [assetRow("대기자금", `${assetText(held.waiting.symbol)} ${assetShares(held.waiting.quantity)}`, won(held.idle))] : []),
-                          assetRow("증권 현금", join(`원화 ${assetMoney(stock.accounts.KRW.cash, "KRW")}`, `달러 ${assetMoney(stock.accounts.USD.cash, "USD")}`), won(held.cash))] : [])]);
   };
 
   // 달력의 한 달. 날짜 칸에 날짜, 표시, 지출액, 수입액을 위에서 아래로 쓴다. 표시는 이벤트 캘린더의 별이고, 일정이 있으면 지수색, 지출 예정이 있으면 회색이다.
@@ -140,22 +164,29 @@ export function homePage(page, act) {
         + `<small>${spend ? `−${brief(spend)}` : ""}</small><small class="up">${income ? `+${brief(income)}` : ""}</small></button>`;
     }).join("");
   };
-  // 매일 하는 일 한 줄. 누르면 그날의 체크를 적거나 지운다. 체크는 claude-svr이 그날의 일일 노트에 적는다. 지난 날에 체크하지 않은 일은 "안 했어요"로 쓴다.
-  const task = (c, at) => `<div class="asset-item task${c.state === "done" ? " on" : ""}" role="checkbox" tabindex="0" aria-checked="${c.state === "done"}" data-check="${at}">`
-    + `<div><strong>${assetText(c.title)}</strong><small>${join(c.time, { done: "했어요", missed: "안 했어요" }[c.state])}</small></div>${CHECK}</div>`;
-  // 고른 날짜의 목록. 매일 하는 일의 체크리스트와 일정을 시각 순서로 쓰고, 이어서 거래와 지출 예정을 쓴다. 시각을 모르는 일정은 맨 뒤에 둔다.
+  // 할 일 한 줄. 시각과 장소는 이름 아래에 쓰고 오른쪽에는 체크 표시만 둔다. 누르면 체크를 적거나 지운다. 매일 하는 일의 체크는 그날의 일일 노트에, 일정의 체크는 일정을 적은 문서에 claude-svr이 적는다.
+  // 체크를 적을 수 없는 일정(`state`가 빈 일정)은 체크 표시를 두지 않는다. 하지 않은 일로 적힌 일은 "안 했어요"로 쓴다.
+  const task = (kind, c) => {
+    const text = `<div><strong>${assetText(c.title)}</strong><small>${join(c.time || "시각 미정", assetText(c.place || ""), { done: "했어요", missed: "안 했어요" }[c.state])}</small></div>`;
+    return c.state ? `<div class="asset-item task${c.state === "done" ? " on" : ""}" role="checkbox" tabindex="0" aria-checked="${c.state === "done"}" data-check="${last.data[kind].indexOf(c)}" data-kind="${kind}">${text}${CHECK}</div>` : `<div class="asset-item task still">${text}</div>`;
+  };
+  // 고른 날짜의 목록. 매일 하는 일의 체크리스트와 일정을 시각 순서로 쓴다. 시각을 모르는 일정은 맨 뒤에 둔다.
   const dayView = () => {
     const { data } = last, day = view.day, node = page.querySelector(".home-day");
     if (!day) {
-      node.innerHTML = '<div class="empty">날짜를 누르면 그날의 체크리스트와 일정, 거래가 나와요</div>';
+      node.innerHTML = '<div class="empty">날짜를 누르면 그날의 체크리스트와 일정이 나와요</div>';
       return;
     }
-    const on = (list) => list.filter((item) => item.date === day), block = (name, list) => (list.length ? `<mark>${name}</mark>${rows(list)}` : "");
-    const done = on(data.checks).filter((c) => c.state === "done").length;
-    const body = block(`체크리스트 ${done}/${on(data.checks).length}`, on(data.checks).map((c) => task(c, data.checks.indexOf(c)))) + block("일정", on(data.events).sort((a, b) => (a.time || "99").localeCompare(b.time || "99")).map((e) => assetRow(assetText(e.title), assetText(e.place || ""), e.time || "시각 미정")))
-      + block("거래", on(data.entries).sort(late).map((e) => entry(data, e, false)))
-      + block("지출 예정", on(data.upcoming).map((u) => assetRow(assetText(u.name), assetText(sourceName(data, u.source)), won(u.amount))));
-    node.innerHTML = `<h3>${longDay(day)}</h3>${body || '<div class="empty">일정과 거래가 없어요</div>'}`;
+    const block = (name, kind) => {
+      const list = data[kind].filter((item) => item.date === day).sort((a, b) => (a.time || "99").localeCompare(b.time || "99")), able = list.filter((c) => c.state);
+      return list.length ? `<mark>${join(name, able.length && `${able.filter((c) => c.state === "done").length}/${able.length}`).replace(" · ", " ")}</mark>${rows(list.map((c) => task(kind, c)))}` : "";
+    };
+    node.innerHTML = `<h3>${longDay(day)}</h3>${block("체크리스트", "checks") + block("일정", "events") || '<div class="empty">할 일이 없어요</div>'}`;
+  };
+  // 거래 절. 날짜와 상관없이 가까운 지출 예정과 최근 거래를 최신순으로 이어 쓴다.
+  const recent = (data) => {
+    const dues = [...data.upcoming].sort((a, b) => a.date.localeCompare(b.date)).slice(0, SOON).reverse();
+    return rows([...dues.map((u) => soon(data, u)), ...[...data.entries].sort(late).slice(0, STEP - dues.length).map((e) => entry(data, e))]) || "";
   };
   const DECIDE = '<div class="act"><button type="button" data-decision="reject">거절</button><button type="button" data-decision="approve">승인</button></div>';
   // 메시지에서 찾은 일정 제안. 어느 앱의 메시지인지 배지로 쓴다.
@@ -166,36 +197,16 @@ export function homePage(page, act) {
       `<div class="trade" data-plan="${i}"><div class="top"><b>${assetText(p.title)}</b><span class="badge">${assetText(p.app)}</span></div>`
         + `<p class="why">${join(longDay(p.date), p.time || "시각 미정", assetText(p.place))}</p>${DECIDE}</div>`).join("") + more(list, "plans", view.plans);
   };
-  // 정기 항목 제안. 새로 더하는 제안과 기존 항목을 고치는 제안(`before`)을 배지로 가르고, 고치는 제안은 바뀌는 칸에 이전 값과 새 값을 함께 쓴다. 결제 수단은 바뀔 때만 쓴다.
-  const proposalList = () => {
-    const node = page.querySelector(".proposals"), list = last.data.proposals;
+  // 확인할 거래. 정기 항목 제안과 분류하지 못한 거래의 묶음마다 한 줄을 두고, 서버가 짐작한 내용을 이름 아래에 쓴다. 누르면 거래 상자를 연다.
+  const reviewList = () => {
+    const node = page.querySelector(".reviews"), { data } = last, list = data.reviews;
     if (!node) return;
-    const row = (name, old, now) => `<div class="asset-item"><strong>${name}</strong><div><strong>${old}${now}</strong></div></div>`;
-    const changed = (before, key, write) => (before && key in before ? `<s>${before[key] ? write(before[key]) : "없음"}</s> → ` : "");
-    node.innerHTML = `<p class="issue-asof">${list.length}건 · 승인하면 일정에 적고 거절하면 다시 안 물어요</p>` + list.slice(0, view.proposals).map((p, i) => {
-      const income = p.direction === "income", { before } = p;
-      return `<div class="trade" data-proposal="${i}"><div class="top"><b>${assetText(p.name)}</b><span class="badge${before ? " llm" : ""}">${before ? "변경" : "새로 추가"}</span></div>`
-        + `<p class="why">${p.dates.map(assetDay).join(", ")}에 ${income ? "들어왔어요" : "나갔어요"}</p><div class="rows">`
-        + row("시기", changed(before, "rule", assetText), assetText(p.rule)) + row(income ? "수입" : "지출", changed(before, "amount", won), won(p.amount))
-        + (before && "method" in before ? row("결제 수단", changed(before, "method", assetText), assetText(p.method || "모름")) : "")
-        + `</div>${DECIDE}</div>`;
-    }).join("") + more(list, "proposals", view.proposals);
-  };
-  // 분류하지 못한 지출과 수입을 이름마다 묶은 목록. 거래가 많은 이름부터 쓰고, 줄을 누르면 그 이름의 분류를 한 번에 고른다.
-  const unsorted = ({ entries }) => {
-    const names = new Map();
-    entries.forEach((e, at) => {
-      if (ASIDE[e.kind] || e.category !== UNSORTED || e.name === UNREAD) return;
-      const held = names.get(e.name) || { name: e.name, at, count: 0, amount: 0, date: "" };
-      names.set(e.name, { ...held, count: held.count + 1, amount: held.amount + (e.kind === "income" ? e.amount : -e.amount), date: e.date > held.date ? e.date : held.date });
-    });
-    return [...names.values()].sort((a, b) => b.count - a.count || Math.abs(b.amount) - Math.abs(a.amount));
-  };
-  const unsortedList = () => {
-    const node = page.querySelector(".unsorted"), list = unsorted(last.data);
-    if (!node) return;
-    node.innerHTML = `<p class="issue-asof">${list.length}곳의 거래 ${sum(list, (n) => n.count)}건 · 누르면 분류를 한 번에 정해요</p>`
-      + rows(list.slice(0, view.unsorted).map((n) => pressed(assetRow(assetText(n.name), `${n.count}건 · 최근 ${assetDay(n.date)}`, n.amount > 0 ? `<span class="up">+${won(n.amount)}</span>` : won(n.amount)), n.at))) + more(list, "unsorted", view.unsorted);
+    node.innerHTML = `<p class="issue-asof">${list.length}건 · 누르면 거래와 제안한 이유를 보여줘요</p>` + rows(list.slice(0, view.reviews).map((one, i) => {
+      const total = one.regular ? one.regular.amount : sum(data.entries.filter((e) => one.entries.includes(e.id)), (e) => e.amount);
+      const badge = one.regular ? `<span class="badge">${one.regular.before ? "정기 변경" : "정기 제안"}</span>` : "", said = data.memos.find((m) => m.target === one.id && m.state === "reading");
+      return assetRow(assetText(one.name) + badge, said ? "메모를 읽고 있어요" : one.ready ? assetText(one.guess || "무슨 돈인지 알려 주세요") : "살펴보고 있어요", plus(total, one.kind), one.regular ? assetText(one.regular.rule) : `${one.entries.length}건`)
+        .replace('"asset-item"', `"asset-item" role="button" tabindex="0" data-review="${i}"`);
+    })) + more(list, "reviews", view.reviews);
   };
   // 고른 달과 날짜를 달력에 표시한다.
   const mark = () => {
@@ -225,56 +236,46 @@ export function homePage(page, act) {
     months = range(data, today);
     if (!months.includes(view.month)) Object.assign(view, { month: today.slice(0, 7), day: today });
     // 새 값으로 다시 그려도 알림 묶음은 보던 카드에 머문다.
-    const slid = page.querySelector(".asks .track")?.scrollLeft || 0;
-    const above = (failed ? `<div class="notices">${lost(failed, data.time)}</div>` : "") + alerts(data, stock) + assets(data, stock);
-    const middle = '<h2 class="events">달력<button type="button" class="today" hidden>오늘 보기</button></h2>'
+    const slid = top.querySelector(".track")?.scrollLeft || 0;
+    top.innerHTML = (failed ? `<div class="notices">${lost(failed, data.time)}</div>` : "") + alerts(data, stock);
+    if (slid) top.querySelector(".track")?.scrollTo(slid, 0);
+    const calendar = '<h2 class="events">달력<button type="button" class="today" hidden>오늘 보기</button></h2>'
       + `<div class="month"><button type="button" class="prev" aria-label="앞 달">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 달">${CARET}</button></div>`
       + `<p class="home-total"></p><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>지출 예정</span></p><div class="home-day"></div>`;
-    const below = `<button type="button" class="asset-trades">월별 상세 내역${CHEVRON}</button>`
-      + (data.plans.length ? '<h2>일정 제안</h2><div class="plans"></div>' : "")
-      + (data.proposals.length ? '<h2>정기 항목 제안</h2><div class="proposals"></div>' : "") + (unsorted(data).length ? '<h2>분류할 거래</h2><div class="unsorted"></div>' : "");
+    const below = `<h2>거래</h2><div class="recent">${recent(data)}</div><button type="button" class="asset-trades">월별 상세 내역${CHEVRON}</button>`
+      + (data.reviews.length ? '<h2>확인할 거래</h2><div class="reviews"></div>' : "") + (data.plans.length ? '<h2>일정 제안</h2><div class="plans"></div>' : "");
     // 달력은 달의 범위가 바뀔 때만 새로 만들고, 다시 그릴 때는 칸만 바꾼다. 그래서 1분마다 새 값을 받아도 넘기던 달이 끊기지 않는다.
-    const shape = `${months[0]} ${months.at(-1)} ${today.slice(0, 7)}`, same = drawn === shape && page.contains(box);
+    const span = `${months[0]} ${months.at(-1)} ${today.slice(0, 7)}`, same = drawn === span && page.contains(box);
     if (same) {
-      const head = page.querySelector("h2.events"), day = page.querySelector(".home-day");
-      while (head.previousSibling) head.previousSibling.remove();
+      const day = page.querySelector(".home-day");
       while (day.nextSibling) day.nextSibling.remove();
-      head.insertAdjacentHTML("beforebegin", above);
       day.insertAdjacentHTML("afterend", below);
       box.querySelectorAll(".grid").forEach((node, i) => (node.innerHTML = grid(months[i], data)));
       turn(months.indexOf(view.month));
-    } else page.innerHTML = above + middle + below;
-    drawn = shape;
-    if (slid) page.querySelector(".asks .track")?.scrollTo(slid, 0);
+    } else page.innerHTML = calendar + below;
+    drawn = span;
     planList();
-    proposalList();
-    unsortedList();
-    const total = page.querySelector(".home-sum b:not(.none)");
-    if (total) roll(total, "home-sum");
+    reviewList();
     if (!same) box = slider(months.map((month) => [Object.assign(document.createElement("div"), { className: "grid", innerHTML: grid(month, data) })]), page.querySelector(".week"),
       { fit: true, start: months.indexOf(view.month), change: turn, name: "home-months", feel: true, home: months.indexOf(today.slice(0, 7)) });
+    opened?.(data);
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
   };
 
   onHide(() => last && fill(last));
+  top.addEventListener("click", (event) => {
+    const retry = event.target.closest("[data-retry]"), hide = event.target.closest(".asks .hide"), alert = event.target.closest(".asks .signal");
+    if (!retry && !alert) return;
+    feelPress();
+    if (retry) {
+      retry.disabled = true;
+      return feed.load().finally(() => { retry.disabled = false; });
+    }
+    if (hide) return hideAsk(hide.closest("[data-ask]").dataset.ask);
+    return alert.dataset.index ? visit(key, { trades: alert.dataset.index }) : descend(alert.dataset.month);
+  });
   page.addEventListener("click", (event) => {
     const hit = (selector) => event.target.closest(selector);
-    if (hit(".home-head .check")) {
-      feelPress();
-      view.minus = !view.minus;
-      keep(MINUS, view.minus);
-      return fill(last);
-    }
-    const hide = hit(".asks .hide");
-    if (hide) {
-      feelPress();
-      return hideAsk(hide.closest("[data-ask]").dataset.ask);
-    }
-    const alert = hit(".asks .signal");
-    if (alert) {
-      feelPress();
-      return alert.dataset.index ? visit(key, { trades: alert.dataset.index }) : descend(alert.dataset.month);
-    }
     if (hit(".asset-trades")) {
       feelPress();
       return descend(view.month);
@@ -298,13 +299,13 @@ export function homePage(page, act) {
     if (wider) {
       feelPress();
       view[wider] += STEP;
-      return { plans: planList, proposals: proposalList, unsorted: unsortedList }[wider]();
+      return { plans: planList, reviews: reviewList }[wider]();
     }
     const ticked = hit("[data-check]");
     if (ticked) {
       if (ticked.classList.contains("busy")) return;
       feelPress();
-      const { date, time, title, state } = last.data.checks[+ticked.dataset.check];
+      const { date, time, title, state } = last.data[ticked.dataset.kind][+ticked.dataset.check];
       ticked.classList.add("busy");
       ticked.classList.toggle("on", state !== "done");
       return send({ action: "check", date, time, title, done: state !== "done" }).then(() => ticked.isConnected && dayView());
@@ -312,58 +313,146 @@ export function homePage(page, act) {
     const row = hit("[data-entry]");
     if (row) {
       feelPress();
-      return sort(last.data, last.data.entries[+row.dataset.entry], send);
+      return detailOf(last.data, last.data.entries[+row.dataset.entry], feed);
+    }
+    const review = hit("[data-review]");
+    if (review) {
+      feelPress();
+      const { id, group, entries } = last.data.reviews[+review.dataset.review];
+      return detail(last.data, { id, group, ids: entries }, feed);
     }
     const decide = hit("[data-decision]");
     if (decide) {
       feelPress();
-      const asked = decide.closest(".trade"), { plan, proposal } = asked.dataset;
+      const asked = decide.closest(".trade");
       asked.querySelectorAll(".act button").forEach((button) => (button.disabled = true));
-      send({ action: plan ? "plan" : "proposal", id: (plan ? last.data.plans[+plan] : last.data.proposals[+proposal]).id, decision: decide.dataset.decision })
+      send({ action: "plan", id: last.data.plans[+asked.dataset.plan].id, decision: decide.dataset.decision })
         .then(() => asked.isConnected && asked.querySelectorAll(".act button").forEach((button) => (button.disabled = false)));
     }
   });
   return fill;
 }
 
-// 월별 내역 화면(`page`)을 그리는 함수를 돌려준다. `ledger.ts`가 홈 값(`data`)과 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다. `month`는 처음 보일 달이다.
-// 맨 위 달 이름 줄로 달을 넘기고, 그 아래에 그 달의 지출과 수입 합계, 그 달의 은행·카드 알림, 지출 예정, 항목별 지출, 사용 내역을 둔다. 달의 범위는 홈의 달력과 같다.
-// 지출 예정은 아직 나가지 않은 돈이다. 이미 나간 돈은 사용 내역에 있으므로 지난 달에는 지출 예정 절을 두지 않는다.
-export function ledgerPage(page, act, month) {
-  // 사용 내역을 거르는 항목(`category`)과 보이는 사용 내역 수(`count`)는 달을 넘기면 처음으로 돌린다.
-  const view = { month, category: null, count: STEP }, send = sender(act);
+// 월별 내역의 그림 카드 세 장. 폭 `W`, 높이 `H`의 그림에서 위 `T`부터 아래 `B`까지, 왼쪽 `L`부터 오른쪽 `R`까지 선을 긋는다. 왼쪽에는 세로축 금액을 쓴다.
+const W = 360, H = 200, T = 34, B = 170, L = 44, R = 350, GRAY = "#A7ABB0";
+// 세로축. 자료의 범위(`low`~`high`)를 담는 둥근 눈금 셋 안팎을 옅은 선과 짧은 금액으로 쓰고, 값을 세로 자리로 바꾸는 함수를 돌려준다.
+const scale = (svg, low, high) => {
+  const rough = Math.max(high - low, high * .02, 1) / 3, unit = 10 ** Math.floor(Math.log10(rough)), step = [1, 2, 5, 10].find((n) => n * unit >= rough) * unit;
+  const from = Math.floor(low / step) * step, to = Math.max(from + step, Math.ceil(high / step) * step), Y = (v) => B - (v - from) / (to - from) * (B - T);
+  for (let v = from; v <= to + step / 2; v += step) {
+    svg.append(shape("line", { x1: L, x2: R, y1: Y(v), y2: Y(v), stroke: "rgba(255, 255, 255, .07)" }), shape("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end", "font-size": 11, fill: DIMS }, v ? brief(Math.round(v)) : "0"));
+  }
+  return Y;
+};
+const line = (svg, points, color) => svg.append(shape("path", { d: points.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(""), fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+const spot = (svg, x, y, color, hollow) => svg.append(shape("circle", { cx: x, cy: y, r: 4, fill: hollow ? "#171719" : color, stroke: hollow ? color : "#171719", "stroke-width": 2 }));
+const gap_text = (v, more, less) => (v ? `${won(Math.abs(v))} ${v > 0 ? more : less}` : "같음");
+// 상태 글씨. 앞 달보다 늘었으면 빨간색, 줄었으면 파란색으로 쓴다.
+const tint = (box, v) => ["up", "down"].forEach((name, i) => box.querySelector(".state").classList.toggle(name, i ? v < 0 : v > 0));
+const daysIn = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
+const before = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 2, 1)).toISOString().slice(0, 7);
+
+// 항목별 지출 카드. 항목마다 세로 막대 하나를 금액이 큰 순서로 왼쪽부터 세우고, 폭을 넘는 항목은 옆으로 밀어 본다. 막대를 누르면 거래를 그 항목으로 거르고, 다시 누르면 거르지 않는다.
+const kindCard = ({ spend = 0, categories = [] } = {}, view) => {
+  const { box, svg, head } = gaugeCard("", W, H, "ledger-kinds"), list = [...categories].sort((a, b) => b.amount - a.amount), picked = list.find((c) => c.name === view.category), high = Math.max(1, ...list.map((c) => c.amount));
+  head(picked ? `${picked.name} ${picked.count}건 · ${(spend > 0 ? Math.max(0, picked.amount) / spend * 100 : 0).toFixed(1)}%` : "", won(picked ? picked.amount : spend), "막대를 누르면 그 항목의 거래만 모아 봐요");
+  const bars = Object.assign(document.createElement("div"), { className: `bars${picked ? " picked" : ""}` });
+  bars.innerHTML = list.map((c) => `<button type="button" class="${c === picked ? "on" : ""}" data-kind-name="${assetText(c.name).replaceAll('"', "&quot;")}" aria-pressed="${c === picked}" aria-label="${assetText(c.name).replaceAll('"', "&quot;")} ${won(c.amount)}">`
+    + `<span class="column"><small>${c.amount < 0 ? "−" : ""}${brief(Math.abs(c.amount))}</small><i style="--share: ${Math.max(0, c.amount) / high}"></i></span><span class="label">${assetText(c.name)}</span></button>`).join("") || '<div class="empty">지출이 없어요</div>';
+  bars.addEventListener("scroll", () => { view.left = bars.scrollLeft; }, { passive: true });
+  svg.replaceWith(bars);
+  return box;
+};
+// 지난달 비교 카드. 1일부터 더해 온 지출을 고른 달은 지수색 선, 앞 달은 회색 선으로 긋는다. 이번 달은 오늘까지만 긋는다. 그림을 누르면 그날까지의 두 달 지출을 견준다.
+const paceCard = (data, month, today) => {
+  const { box, svg, head } = gaugeCard("", W, H, "ledger-pace"), past = before(month);
+  const pile = (name, to) => { let total = 0; return Array.from({ length: to }, (_, i) => (total += data.days[`${name}-${String(i + 1).padStart(2, "0")}`]?.spend || 0)); };
+  const now = pile(month, month === today.slice(0, 7) ? +today.slice(8) : month > today ? 0 : daysIn(month)), old = data.months[past] ? pile(past, daysIn(past)) : [];
+  if (!now.length) { head("", "0원", "아직 시작하지 않은 달이에요"); return box; }
+  const X = (i) => L + 4 + i / 30 * (R - L - 8), xs = now.map((_, i) => X(i));
+  const paint = (at) => {
+    svg.replaceChildren();
+    const Y = scale(svg, 0, Math.max(...now, ...old, 1)), then = old[Math.min(at, old.length - 1)], ink = indexInk(W);
+    [0, 9, 19, 29].forEach((i) => svg.append(shape("text", { x: X(i), y: H - 8, "text-anchor": "middle", "font-size": 11, fill: DIMS }, `${i + 1}일`)));
+    svg.append(shape("line", { x1: X(at), x2: X(at), y1: T, y2: B, stroke: "rgba(255, 255, 255, .22)" }));
+    if (old.length) line(svg, old.map((v, i) => [X(i), Y(v)]), GRAY);
+    line(svg, now.map((v, i) => [xs[i], Y(v)]), ink);
+    if (old.length) spot(svg, X(Math.min(at, old.length - 1)), Y(then), GRAY);
+    spot(svg, xs[at], Y(now[at]), "var(--index)");
+    legend(svg, [[`${+month.slice(5)}월`, "var(--index)", "box"], ...(old.length ? [[`${+past.slice(5)}월`, GRAY, "box"]] : [])], R);
+    head(old.length ? `${+past.slice(5)}월보다 ${gap_text(now[at] - then, "더 씀", "덜 씀")}` : "", won(now[at]), `${+month.slice(5)}월 1일~${at + 1}일 지출`);
+    tint(box, old.length ? now[at] - then : 0);
+  };
+  paint(now.length - 1);
+  onTap(svg, (x) => { feelSlide(); paint(nearest(xs, x)); });
+  return box;
+};
+// 총자산 변화 카드. 달마다 마지막으로 적은 총자산(은행 잔고와 증권 총액, 카드 사용액을 빼기 전)을 선으로 잇는다. 이번 달은 받아 둔 계좌 요약이 있으면 지금 값으로 바꾼다.
+// 은행 기록이 없는 달은 증권 총액만 회색 선과 빈 점으로 그리고, 총자산 선과 잇지 않는다.
+const wealthCard = (data, month, today) => {
+  const { box, svg, head } = gaugeCard("", W, H, "ledger-wealth"), stock = assetSaved(), current = today.slice(0, 7), krw = (v, currency) => (currency === "USD" ? v * stock.rate : v);
+  const list = data.wealth.filter((m) => !stock?.items || m.month !== current).map((m) => ({ month: m.month, amount: m.invest + (m.bank ?? 0), whole: m.bank != null }));
+  if (stock?.items) list.push({ month: current, amount: Math.round(sum(stock.items, (it) => krw(it.value, it.currency)) + sum(Object.entries(stock.accounts), ([currency, held]) => krw(held.cash, currency))) + sum(data.accounts, (a) => a.balance), whole: true });
+  if (!list.length) { head("", "기록 없음", "아직 적은 총자산이 없어요"); return box; }
+  const gap = Math.min(64, (R - L - 32) / Math.max(1, list.length - 1)), xs = list.map((_, i) => R - 16 - (list.length - 1 - i) * gap);
+  const paint = (at) => {
+    svg.replaceChildren();
+    const amounts = list.map((m) => m.amount), Y = scale(svg, Math.min(...amounts), Math.max(...amounts)), ink = indexInk(W), one = list[at], last = list[at - 1];
+    const tone = (m) => (m.whole ? "var(--index)" : GRAY);
+    svg.append(shape("line", { x1: xs[at], x2: xs[at], y1: T, y2: B, stroke: "rgba(255, 255, 255, .22)" }));
+    [false, true].forEach((whole) => { const points = list.flatMap((m, i) => (m.whole === whole ? [[xs[i], Y(m.amount)]] : [])); if (points.length > 1) line(svg, points, whole ? ink : GRAY); });
+    list.forEach((m, i) => { if (!m.whole || i === at || list.length < 13) spot(svg, xs[i], Y(m.amount), tone(m), !m.whole); });
+    const every = Math.ceil(list.length / 8);
+    list.forEach((m, i) => { if ((list.length - 1 - i) % every === 0) svg.append(shape("text", { x: xs[i], y: H - 8, "text-anchor": "middle", "font-size": 11, fill: DIMS }, `${+m.month.slice(5)}월`)); });
+    if (list.some((m) => !m.whole)) legend(svg, [["총자산", "var(--index)", "dot"], ["증권만", GRAY, "dot"]], R);
+    const change = last && last.whole === one.whole ? one.amount - last.amount : 0;
+    head(change ? `${+last.month.slice(5)}월보다 ${gap_text(change, "늘어남", "줄어듦")}` : "", won(one.amount), join(one.month === current ? "지금" : `${monthName(one.month)} 말`, one.whole ? "은행과 증권 합계" : "은행 기록이 없어 증권만"));
+    tint(box, change);
+  };
+  const seen = list.findIndex((m) => m.month === month);
+  paint(seen < 0 ? list.length - 1 : seen);
+  onTap(svg, (x) => { feelSlide(); paint(nearest(xs, x)); });
+  return box;
+};
+
+// 월별 내역 화면(`page`)을 그리는 함수를 돌려준다. `ledger.ts`가 홈 값(`data`)과 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다. `month`는 처음 보일 달이다. `feed`는 `homePage`와 같다.
+// 맨 위 달 이름 줄로 달을 넘기고, 그 아래에 그 달의 지출과 수입 합계, 그 달의 은행·카드 알림, 탭으로 넘기는 그림 카드 세 장, 지출 예정, 거래를 둔다. 달의 범위는 홈의 달력과 같다.
+// 지출 예정은 아직 나가지 않은 돈이다. 이미 나간 돈은 거래에 있으므로 지난 달에는 지출 예정 절을 두지 않는다.
+export function ledgerPage(page, feed, month) {
+  // 거래를 거르는 항목(`category`), 보이는 거래 수(`count`), 막대 그림을 옆으로 민 거리(`left`)는 달을 넘기면 처음으로 돌린다. 보고 있는 그림 카드(`card`)는 그대로 둔다.
+  const view = { month, category: null, count: STEP, left: 0, card: 0 };
   let last = null, months = [];
   const fill = (given) => {
     last = given;
     const { data, failed } = given, y = scrollY, today = seoulToday(), now = today.slice(0, 7);
     months = range(data, today);
     if (!months.includes(view.month)) view.month = now;
-    const at = months.indexOf(view.month), { spend = 0, income = 0, categories = [] } = data.months[view.month] || {};
+    const at = months.indexOf(view.month), { spend = 0, income = 0 } = data.months[view.month] || {};
     const notices = data.notices.filter((n) => (n.date || today).startsWith(view.month)).map((n) => card(NOTICE[n.kind]?.[0] || "orange", NOTICE[n.kind]?.[1] || "알림", join(n.date && assetDay(n.date), n.amount && won(n.amount)), n.text));
     const upcoming = data.upcoming.filter((u) => u.date.startsWith(view.month)).sort((a, b) => a.date.localeCompare(b.date));
     const list = data.entries.filter((e) => e.date.startsWith(view.month) && (!view.category || (e.kind === "spend" && e.category === view.category))).sort(late);
-    // 항목마다 금액과 그 달 지출에서 차지하는 비중을 쓰고 비중만큼 막대를 긋는다. 항목을 누르면 사용 내역을 그 항목으로 거르고, 다시 누르면 거르지 않는다.
-    const kinds = [...categories].sort((a, b) => b.amount - a.amount).map((c) => {
-      const share = spend > 0 ? Math.max(0, c.amount) / spend * 100 : 0;
-      return `<button type="button" class="kind${view.category === c.name ? " on" : ""}" data-kind-name="${assetText(c.name).replaceAll('"', "&quot;")}" aria-pressed="${view.category === c.name}">`
-        + `${assetRow(assetText(c.name), `${c.count}건`, won(c.amount), `${share.toFixed(1)}%`)}<span class="bar"><i style="width: ${share}%"></i></span></button>`;
-    }).join("");
     page.innerHTML = `<div class="month"><button type="button" class="prev" aria-label="앞 달"${at === 0 ? " disabled" : ""}>${CARET}</button><h4>${monthName(view.month)}</h4>`
       + `<button type="button" class="next" aria-label="다음 달"${at === months.length - 1 ? " disabled" : ""}>${CARET}</button></div>`
       + `<p class="home-total">지출 <b>${won(spend)}</b> 수입 <b class="up">${won(income)}</b></p>`
       + (failed || notices.length ? `<div class="notices">${lost(failed, data.time)}${notices.join("")}</div>` : "")
-      + (view.month >= now ? `<h2>지출 예정</h2><div class="home-dues">${upcoming.length ? `<p class="issue-asof">${upcoming.length}건 · ${won(sum(upcoming, (u) => u.amount))}</p>`
-        + rows(upcoming.map((u) => assetRow(assetText(u.name), join(`${assetDay(u.date)} (${weekday(u.date)})`, assetText(sourceName(data, u.source))), won(u.amount)))) : '<div class="empty">예정된 지출이 없어요</div>'}</div>` : "")
-      + `<h2>항목별 지출</h2><div class="home-spend">${kinds || '<div class="empty">지출이 없어요</div>'}</div>`
-      + `<h2>사용 내역</h2><div class="home-entries">${list.length ? `<p class="issue-asof">${view.category ? `${assetText(view.category)} ${list.length}건만 보여줘요. ` : ""}지출이나 수입을 누르면 분류를 바꿔요</p>`
-        + rows(list.slice(0, view.count).map((e) => entry(data, e, true))) + more(list, "count", view.count) : '<div class="empty">거래가 없어요</div>'}</div>`;
+      + '<h2 class="asset-tabs"></h2>'
+      + (view.month >= now ? `<h2>지출 예정</h2><div class="home-dues">${upcoming.length ? `<p class="issue-asof">${upcoming.length}건 · ${won(sum(upcoming, (u) => u.amount))}</p>${rows(upcoming.map((u) => soon(data, u)))}` : '<div class="empty">예정된 지출이 없어요</div>'}</div>` : "")
+      + `<h2>거래</h2><div class="home-entries">${list.length ? `<p class="issue-asof">${view.category ? `${assetText(view.category)} ${list.length}건만 보여줘요` : "누르면 분류를 바꾸거나 메모를 적어요"}</p>`
+        + rows(list.slice(0, view.count).map((e) => entry(data, e))) + more(list, "count", view.count) : '<div class="empty">거래가 없어요</div>'}</div>`;
+    const cards = [["항목별 지출", kindCard(data.months[view.month], view)], ["지난달 비교", paceCard(data, view.month, today)], ["총자산 변화", wealthCard(data, view.month, today)]];
+    const head = page.querySelector("h2.asset-tabs"), mark = tabLine(head, cards.map(([name]) => name), (i) => box.go(i));
+    let drawn = false;
+    const left = view.left;
+    const box = slider(cards.map(([, node]) => [node]), head, { start: view.card, change: (i) => { mark(i, drawn); drawn = true; view.card = i; }, name: "home-charts", feel: true });
+    box.querySelector(".bars").scrollLeft = left;
+    opened?.(data);
     if (scrollY !== y) scrollTo(0, y);
   };
   page.addEventListener("click", (event) => {
     const hit = (selector) => event.target.closest(selector), step = hit(".month button"), kind = hit("[data-kind-name]"), row = hit("[data-entry]");
     if (step) {
       feelSlide();
-      Object.assign(view, { month: months[months.indexOf(view.month) + (step.classList.contains("next") ? 1 : -1)], category: null, count: STEP });
+      Object.assign(view, { month: months[months.indexOf(view.month) + (step.classList.contains("next") ? 1 : -1)], category: null, count: STEP, left: 0 });
       // 보는 달을 주소에 적어, 새로 고쳐도 그 달을 연다.
       const params = new URLSearchParams(location.search);
       params.set("ledger", view.month);
@@ -377,7 +466,7 @@ export function ledgerPage(page, act, month) {
     } else {
       if (!row) return;
       feelPress();
-      return sort(last.data, last.data.entries[+row.dataset.entry], send);
+      return detailOf(last.data, last.data.entries[+row.dataset.entry], feed);
     }
     fill(last);
   });

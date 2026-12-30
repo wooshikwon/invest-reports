@@ -1,27 +1,36 @@
-/* 투자 페이지는 보고 있는 리포트의 지수(나스닥은 QQQ·QLD·TQQQ, 바이오는 IBB·BIB) 종목만 쓴다. 첫 절 내 투자는 제목 오른쪽에 달러·원화 표시 단추를 두고,
-   그 아래 그 지수 종목의 평가금 합계를 요약 절 그림 카드의 값과 같은 크기로 크게 쓴 뒤 수익·수익률을 쓴다. 합계와 수익·수익률은 처음에 가려 두고(`veil`)
-   그 자리에 합계와 같은 크기의 회색 글씨로 "평가 금액 보기"를 쓴다. 그 자리를 누를 때마다 가림을 벗기거나 다시 씌운다. 그 아래 배율·누적 수익률·초과 수익률 그림 카드 세 장을
-   넘기는 묶음과 집행 신호등 카드를 둔다. 수익·수익률과 그림 카드 묶음 사이는 24px 띄운다. 옵티마이저 게이트가 초록이면 신호등 카드에 지수색 테두리를 두르고 누를 수 있게 한다(`go`).
+/* 첫 절 내 투자는 제목 오른쪽에 카드 사용액 빼기 단추와 달러·원화 표시 단추를 두고, 그 아래 총자산을 요약 절 그림 카드의 값과 같은 크기로 크게 쓴다.
+   큰 값 아래에는 은행 잔고, 출금 전 카드 사용액, 증권 평가액, 증권 현금을 이름과 합계로 쓰고, 항목마다 왼쪽에 세부 이름, 오른쪽에 세부 금액을 작은 글씨로 쓴다. 보고 있는 지수의 줄은 지수색으로 쓴다.
+   큰 값을 누르면 금액을 모두 가리고(`veil`) 그 자리에 같은 크기의 회색 글씨로 "평가 금액 보기"를 쓰고, 다시 누르면 보인다. 그 아래 배율·누적 수익률·초과 수익률 그림 카드 세 장을
+   넘기는 묶음과 집행 신호등 카드를 둔다. 옵티마이저 게이트가 초록이면 신호등 카드에 지수색 테두리를 두르고 누를 수 있게 한다(`go`).
    둘째 절 상세 보유 종목은 종목마다 이름과 수량, 평가금과 수익·수익률을 쓰고, 종목 줄 아래 24px 띄워 거래 내역 화면을 여는 긴 단추를 둔다. 종목 줄은 둘째 줄이 한쪽에만 있어도 양쪽 첫 줄의 위를 맞춘다. 표시 단추는 옅은 바탕에 고른 칸을 밝게 칠한다. 손익과 매수는 빨간색, 손실과 매도는 파란색으로 쓴다.
    글씨는 다른 페이지와 같은 위계로 쓴다. 합계는 그림 카드의 값과 같은 30px 굵은 글씨, 거래 블록의 날짜는 그림 카드 이름과 같은 15.5px 굵은 글씨,
    수익·수익률 줄과 종목 줄의 이름·값은 본문과 같은 15px, 종목 줄의 둘째 줄은 13px 회색으로 쓴다. 종목 줄의 값은 이름보다 굵게 쓴다.
    표시 단추는 세션 단추 묶음과 같은 크기로, 칸마다 가로 34px, 세로 22px에 12px 글씨를 쓴다. */
-#report > .page > h2:is(.asset-head, .home-head) { display: flex; justify-content: space-between; align-items: center; }
+#report > .page > h2.asset-head { display: flex; justify-content: space-between; align-items: center; }
 :is(.asset-head, .trade-head) .seg { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(255, 255, 255, .06); }
 :is(.asset-head, .trade-head) .seg button { width: 34px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 12px; font-weight: 600;
                                             line-height: 22px; color: var(--hint); cursor: pointer; }
 :is(.asset-head, .trade-head) .seg button.on { background: rgba(255, 255, 255, .16); color: #fff; font-weight: 700; }
-/* 총 자산 단추는 표시 단추 바로 왼쪽에 같은 높이의 알약 하나로 두고, 켜면 고른 칸처럼 밝게 칠한다. */
-.asset-head .tools { display: flex; align-items: center; gap: 6px; }
-.asset-head .whole { height: 26px; padding: 0 10px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, .06); font: inherit; font-size: 12px; font-weight: 600;
-                     line-height: 26px; color: var(--hint); cursor: pointer; }
-.asset-head .whole.on { background: rgba(255, 255, 255, .16); color: #fff; font-weight: 700; }
-:is(.asset-sum, .home-sum, .asset-item, .trade) { line-height: 1.35; letter-spacing: -.2px; font-variant-numeric: tabular-nums; }
-:is(.asset-sum, .home-sum) { font-size: 15px; font-weight: 600; }
+.asset-head .tools { display: flex; align-items: center; gap: 12px; }
+:is(.asset-sum, .asset-parts, .asset-item, .trade) { line-height: 1.35; letter-spacing: -.2px; font-variant-numeric: tabular-nums; }
+.asset-sum { font-size: 15px; font-weight: 600; }
 .asset-sum { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-:is(.asset-sum, .home-sum) b { display: block; margin-bottom: 3px; font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--accent); }
+.asset-sum b { display: block; margin-bottom: 3px; font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--accent); }
 .asset-sum b.veiled { color: var(--hint); }
 .asset-sum.veil > :not(.veiled), .asset-sum:not(.veil) > .veiled { display: none; }
+/* 합계를 내지 못하면 합계 자리에 회색으로 그 사실을 쓴다. */
+.asset-sum b.none { color: var(--hint); }
+.asset-parts { margin-top: 12px; }
+.asset-part { padding: 8px 0; }
+.asset-part :is(strong, small) { display: flex; justify-content: space-between; gap: 12px; }
+.asset-part strong { margin-bottom: 4px; font-size: 15px; font-weight: 500; color: var(--text); }
+.asset-part strong > :last-child { font-weight: 700; color: var(--accent); }
+.asset-part small { margin-top: 2px; font-size: 13px; color: var(--dim); }
+.asset-part small.on { font-weight: 700; color: var(--index); }
+.asset-part span:last-child { flex: none; }
+/* 총자산에서 뺀 출금 전 카드 사용액은 흐리게 쓴다. */
+.asset-part.off { opacity: .45; }
+.asset-sum.veil + .asset-parts span:last-child { visibility: hidden; }
 .asset-trades { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 48px; margin: 24px 0 0; padding: 0 14px 0 16px; border: 0;
                 border-radius: 12px; background: rgba(255, 255, 255, .05); font: inherit; font-size: 15px; font-weight: 600; color: var(--text); cursor: pointer; }
 .asset-trades svg { color: var(--dim); }
@@ -159,16 +168,16 @@
 .trade .asset-item { padding: 8px 0; }
 .trade .asset-item.miss > :last-child strong { color: var(--hint); }
 .trade .note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--dim); }
-.trade .act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 10px; }
+:is(.trade, .home-detail) .act { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 10px; }
 /* 게이트 카드의 [수기 요청] 단추는 하나라 폭을 다 쓴다. */
-.trade .act.one { grid-template-columns: 1fr; margin-bottom: 0; }
-.trade .act button { height: 44px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); font: inherit; font-size: 15px; font-weight: 700;
+:is(.trade, .home-detail) .act.one { grid-template-columns: 1fr; margin-bottom: 0; }
+:is(.trade, .home-detail) .act button { height: 44px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); font: inherit; font-size: 15px; font-weight: 700;
                      color: var(--text); cursor: pointer; }
-.trade .act button.on { background: var(--index-ink); color: var(--bg); }
-.trade .act button:disabled { opacity: .4; cursor: default; }
-.trade .act button.on:disabled { opacity: 1; }
+:is(.trade, .home-detail) .act button.on { background: var(--index-ink); color: var(--bg); }
+:is(.trade, .home-detail) .act button:disabled { opacity: .4; cursor: default; }
+:is(.trade, .home-detail) .act button.on:disabled { opacity: 1; }
 /* 내 투자 큰 값 아래의 비중 줄은 회색으로 쓴다. */
-:is(.asset-sum, .home-sum) .share { color: var(--hint); }
+.asset-sum .share { color: var(--hint); }
 /* 그림 카드 아래 가운데의 기준일 단추. 바탕 없이 달력 아이콘과 기준일만 쓰고, 기준일을 고른 동안 글씨를 밝힌다. 배율 카드에서는 자리만 남긴다(`off`). */
 .since-row { display: flex; justify-content: center; margin-top: 6px; }
 .since-row.off { visibility: hidden; }
