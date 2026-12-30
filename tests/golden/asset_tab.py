@@ -89,7 +89,7 @@ def main():
         capture.turn(page, "투자")
 
         # 내 투자: 고른 지수 종목의 평가액을 원화로 더한 값을 쓴다.
-        sum_text = lambda: page.locator(".asset-sum b:not(.veiled)").first.text_content()
+        sum_text = lambda: page.locator(".page:not(.home) .asset-sum b:not(.veiled)").first.text_content()
         rate = account["rate"]
         won = lambda v, c: v * rate if c == "USD" else v
         expected = sum(won(it["value"], it["currency"]) for it in account["items"] if it["sector"] == "nasdaq")

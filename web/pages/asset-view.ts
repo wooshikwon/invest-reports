@@ -26,7 +26,7 @@ export const CHEVRON = '<svg width="18" height="18" viewBox="0 0 16 16" aria-hid
 // 켜고 끄는 단추와 할 일 줄의 체크 표시.
 export const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6"/><path d="M5.2 8.2l1.9 1.9 3.7-3.9"/></svg>';
 export const assetDay = (date) => `${+date.slice(5, 7)}.${+date.slice(8, 10)}`;
-// 투자 페이지, 거래 내역 화면, 자산 상세 내역 화면의 고른 상태. 금액 단위(`unit`), 총자산에서 카드 사용액을 빼는지(`minus`), 판단 선을 보이는지(`judge`), 수익률 카드를 금액가중으로 그리는지(`money`),
+// 투자 페이지, 거래 내역 화면, 홈의 고른 상태. 금액 단위(`unit`), 총자산에서 카드 사용액을 빼는지(`minus`), 판단 선을 보이는지(`judge`), 수익률 카드를 금액가중으로 그리는지(`money`),
 // 수익률 카드의 기준일(`since`, 첫날이면 `null`), 거래 내역의 출처 필터(`filter`)와 조회 기간(`period`, 최근 3개월이면 `null`)을 기기의 `asset-view`에 남긴다(`keep.ts`). 세 화면은 같은 금액 단위를 쓴다.
 // 상태를 바꾼 화면은 바꾼 값(`change`)만 넘기고, 남기는 쪽이 기기에 적힌 값을 다시 읽어 그 값만 바꿔 적는다.
 export const assetView = () => {
@@ -35,17 +35,19 @@ export const assetView = () => {
            since: /^\d{4}-\d{2}-\d{2}$/.test(saved.since) ? saved.since : null,
            filter: TRADE_SOURCE[saved.filter] ? saved.filter : "all", period: saved.period?.start && saved.period?.end ? saved.period : null };
 };
-export const assetRemember = (change) => keep("asset-view", { ...assetView(), ...change });
+// 홈과 투자 페이지는 한 문서에 함께 있으므로, 남긴 뒤에 `ASSET_LOOK` 이벤트로 다른 페이지에 알린다.
+export const ASSET_LOOK = "asset-look";
+export const assetRemember = (change) => { keep("asset-view", { ...assetView(), ...change }); document.dispatchEvent(new Event(ASSET_LOOK)); };
 // 원화로 쓴 총자산. 은행 잔고(홈 값 `home`)와 증권 평가액, 증권 현금(계좌 요약 `stock`)의 합이고, 달러는 요약을 만든 시각의 환율로 바꾼다.
 export const assetWhole = (home, stock) => {
   const krw = (v, currency) => (currency === "USD" ? v * stock.rate : v), add = (list, value) => list.reduce((sum, one) => sum + value(one), 0);
   return add(home.accounts, (a) => a.balance) + add(stock.items, (it) => krw(it.value, it.currency)) + add(Object.entries(stock.accounts), ([currency, held]) => krw(held.cash, currency));
 };
-// 평가 금액을 가렸는지(`on`). 투자 페이지와 자산 상세 내역 화면이 함께 쓴다. 미니 앱을 닫을 때까지만 기억하고 기기에는 적지 않으므로, 미니 앱을 열 때마다 보이는 채로 시작한다. 평가 금액을 누르면 가리고 다시 누르면 보인다.
+// 평가 금액을 가렸는지(`on`). 투자 페이지와 홈이 함께 쓴다. 미니 앱을 닫을 때까지만 기억하고 기기에는 적지 않으므로, 미니 앱을 열 때마다 보이는 채로 시작한다. 평가 금액을 누르면 가리고 다시 누르면 보인다.
 export const veil = { on: false };
-// 내 투자 절의 큰 값. 가렸을 때 쓸 글씨와 값의 글씨(`figures`)를 함께 두고, `hush`가 누른 큰 값을 가리거나 보인다.
+// 내 투자 절과 내 자산 절의 큰 값. 가렸을 때 쓸 글씨와 값의 글씨(`figures`)를 함께 두고, `hush`가 문서에 있는 큰 값을 모두 가리거나 보인다.
 export const assetSum = (figures) => `<div class="asset-sum${veil.on ? " veil" : ""}" role="button" tabindex="0"><b class="veiled">평가 금액 보기</b>${figures}</div>`;
-export const hush = (box) => { feelPress(); veil.on = !veil.on; box.classList.toggle("veil", veil.on); };
+export const hush = () => { feelPress(); veil.on = !veil.on; document.querySelectorAll(".asset-sum:has(> .veiled)").forEach((box) => box.classList.toggle("veil", veil.on)); };
 // 금액 단위 단추. 칸마다 `data-unit`에 통화를 적고, 고른 칸을 밝게 칠한다.
 export const assetUnits = (unit) => '<div class="seg">' + [["USD", "$"], ["KRW", "원"]].map(([currency, label]) =>
   `<button type="button" data-unit="${currency}"${currency === unit ? ' class="on"' : ""}>${label}</button>`).join("") + "</div>";
@@ -419,8 +421,15 @@ export function assetPage(page) {
     if (hide) { feelPress(); hideAsk(ask.dataset.ask); return fill(...last); }
     if (ask || event.target.closest(".asset-trades")) { feelPress(); visit(key, { trades: key.split("-")[1] }); }
     const sum = event.target.closest(".asset-sum");
-    if (sum) hush(sum);
+    if (sum) hush();
   });
+  // 홈에서 금액 단위를 바꾸면 같은 단위로 다시 쓴다.
+  document.addEventListener(ASSET_LOOK, () => {
+    const { unit } = assetView();
+    if (unit === view.unit) return;
+    view.unit = unit;
+    if (last) fill(...last);
+  }, { signal: life.signal });
   return fill;
 }
 

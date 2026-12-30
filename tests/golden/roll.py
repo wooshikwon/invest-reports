@@ -19,7 +19,7 @@ CARDS = asset_tab.CARDS
 COUNT = """window.__rolls = []; new MutationObserver((records) => records.forEach((r) => r.addedNodes.forEach((node) => {
   if (node.nodeType === 1) [node, ...node.querySelectorAll('.roll')].filter((n) => n.matches('.roll'))
     .forEach((n) => window.__rolls.push({ to: n.querySelector('.d').textContent, strip: [...n.querySelectorAll('.strip span')].map((s) => s.textContent),
-      at: n.closest('.gauge, .asset-sum')?.className ?? '' }));
+      at: n.closest('.home') ? 'home' : n.closest('.gauge, .asset-sum')?.className ?? '' }));
 }))).observe(document, { childList: true, subtree: true });"""
 
 
@@ -88,13 +88,13 @@ def asset(browser, server):
     item["value"] += 1234
     refresh(page)
     got = rolls(page)
-    check("R3 평가 금액 숫자를 굴린다", any("asset-sum" in r["at"] for r in got), got[:2])
+    check("R3 평가 금액과 홈의 총자산 숫자를 굴린다", any("asset-sum" in r["at"] for r in got) and any(r["at"] == "home" for r in got), got[:2])
     page.wait_for_timeout(900)
 
-    page.locator(".asset-head [data-unit]:not(.on)").first.click()
+    page.locator("#report > .page:not(.home) .asset-head [data-unit]:not(.on)").click()
     page.wait_for_timeout(120)
     check("R4 금액 단위를 바꾸면 굴리지 않는다", not rolls(page))
-    page.locator(".asset-head [data-unit]:not(.on)").first.click()
+    page.locator("#report > .page:not(.home) .asset-head [data-unit]:not(.on)").click()
     page.wait_for_timeout(120)
     rolls(page)
     asset_tab.tap_at(page, 0, 0.4)

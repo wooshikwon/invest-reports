@@ -4,15 +4,15 @@
 
 - 본인 화면에는 홈·투자·지수·이슈·시장이 이 순서로 있고 홈이 먼저 열린다. 본인이 아닌 화면에는 지수·이슈·시장만 있고, 홈 조각을 받지 않으며, 기기와 화면에 홈 값이 남지 않는다.
 - 투자 페이지의 내 투자는 고른 지수의 평가금 합계와 총자산 대비 비중을 쓴다. 홈 값을 받지 못하면 비중 대신 그 사실을 쓴다.
-- 자산 상세 내역 화면의 첫 절은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다.
+- 홈의 내 자산은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다. 금액 단위와 가리기는 홈과 투자 페이지가 함께 바뀐다. 은행·카드 알림은 내 자산 아래에 있다.
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
 - 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림을 한 목록에 쓴다. 누르면 자산 상세 내역 화면과 그 지수의 거래 내역 화면을 연다. 투자 페이지에서 끈 투자 알림도 목록에 남는다. 누른 알림은 흐려지고, 읽지 않은 알림이 있는 동안 알림 단추에 빨간 점이 있다. 본인이 아니면 알림 설정만 있다.
 - 거래 상자는 화면의 60%를 넘지 않고, 띄운 동안 뒤의 페이지는 움직이지 않는다.
-- 자산 상세 내역 단추는 보던 달의 자산 상세 내역 화면을 열고, 뒤로 가면 보던 달의 홈으로 돌아온다. 자산 상세 내역 화면은 달을 넘기며 그림 카드 세 장과 거래를 보인다. 첫 절의 은행·카드 알림과 마지막 절의 정기 지출 항목은 어느 달에서나 같다.
+- 자산 상세 내역 단추는 보던 달의 자산 상세 내역 화면을 열고, 뒤로 가면 보던 달의 홈으로 돌아온다. 자산 상세 내역 화면은 달을 넘기며 그림 카드 세 장과 거래를 보인다. 마지막 절의 정기 지출 항목은 어느 달에서나 같다.
 - 지수 밖 종목은 나스닥 화면의 상세 보유 종목에만 있고, 지수 금액에 들어가지 않는다.
 - 홈 서버가 500·503·504를 답하면 이유와 다시 시도 단추를 쓰고, 답을 되찾으면 홈을 그린다. 그린 뒤에 끊기면 그린 값 위에 그 사실과 값의 시각을 쓴다.
 - 달력은 달을 넘기고, 달마다 주의 수가 달라도 높이가 같다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓴다. 거래가 없는 달은 빈 안내를 쓴다.
-- 거래 절은 고른 날짜의 거래를, 지출 예정 절은 오늘이나 고른 날짜부터의 지출 예정을 보인다. 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
+- 최근 거래 절은 고른 날짜와 관계없이 새 거래부터 다섯 건을 보인다. 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
 - 제안의 승인과 거절, 분류 고르기, 메모는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
 - 폭 360px와 390px에서 가로로 넘치는 요소, 접힌 단추 글씨, 잘린 금액이 없다.
 """
@@ -155,42 +155,42 @@ def pages(t: Bench) -> None:
     context.close()
 
 
+# 투자 페이지. 내 투자와 홈의 내 자산은 같은 모양의 큰 값(`.asset-sum`)을 쓰므로, 두 페이지를 함께 여는 시험은 페이지를 가려 찾는다.
+INVEST = "#report > .page:not(.home)"
 PARTS = "[...document.querySelectorAll('.asset-part')].map((n) => [...n.children].map((line) => [line.children[0].textContent, line.children[1].textContent]))"
 
 
 def assets(t: Bench) -> None:
-    """투자 페이지의 지수 합계와 비중, 자산 상세 내역 화면의 총자산과 항목."""
+    """투자 페이지의 지수 합계와 비중, 홈의 총자산과 항목."""
     server, context, page = t.open()
     capture.turn(page, "투자")
-    figure = lambda: won(page.locator(".asset-sum b:not(.veiled)").inner_text())
-    share = lambda: page.locator(".asset-sum .share").inner_text()
-    mine = {"나스닥": (figure(), share())}
-    t.check("투자 페이지의 내 투자는 지수 합계와 비중만", page.locator(".asset-parts, .asset-more, .asset-head .check").count() == 0 and page.locator(".asset-head .seg").count() == 1, share())
+    figure = lambda scope=INVEST: won(page.locator(f"{scope} .asset-sum b:not(.veiled)").inner_text())
+    share = lambda: page.locator(f"{INVEST} .asset-sum .share").inner_text()
+    shown = {"나스닥": (figure(), share())}
+    t.check("투자 페이지의 내 투자는 지수 합계와 비중만", page.locator(INVEST).locator(".asset-parts, .asset-more, .asset-head .check").count() == 0 and page.locator(f"{INVEST} .asset-head .seg").count() == 1, share())
     t.shot(page, "invest-top-390")
     page.locator(".index-pick").click()
     page.locator(".index-menu .item", has_text="바이오").click()
     page.wait_for_load_state("networkidle")
     capture.settle(page)
-    mine["바이오"] = (figure(), share())
+    shown["바이오"] = (figure(), share())
     capture.turn(page, "홈")
-    ledger(page)
-    figure = lambda: won(page.locator(".asset-sum b:not(.veiled)").inner_text())
-    total, parts = figure(), page.evaluate(PARTS)
+    total, parts = figure(".home"), page.evaluate(PARTS)
     held = {head[0]: won(head[1]) for head, *_ in parts}
     folded = page.locator(".asset-parts").is_visible()
     page.locator(".asset-more").click()
     capture.settle(page)
-    t.check("항목은 접혀 있다가 자세히 보기를 누르면 펼친다", not folded and page.locator(".asset-parts").is_visible() and page.locator(".asset-more").inner_text() == "접기" and "총자산" not in page.locator(".asset-sum").inner_text(), page.locator(".asset-more").inner_text())
+    t.check("항목은 접혀 있다가 자세히 보기를 누르면 펼친다", not folded and page.locator(".asset-parts").is_visible() and page.locator(".asset-more").inner_text() == "접기" and "총자산" not in page.locator(".home .asset-sum").inner_text(), page.locator(".asset-more").inner_text())
     t.shot(page, "parts-390")
     t.check("항목 네 개", list(held) == ["은행 잔고", "출금 전 카드 사용액", "증권 평가액", "증권 현금"], held)
     t.check("총자산은 은행 잔고·증권 평가액·증권 현금의 합", abs(total - held["은행 잔고"] - held["증권 평가액"] - held["증권 현금"]) <= 2 and held["은행 잔고"] == 14845600 and held["출금 전 카드 사용액"] == 457600, (total, held))
     t.check("세부 금액의 합은 항목의 금액", all(abs(won(head[1]) - sum(won(value) for _, value in lines)) <= 2 for head, *lines in parts), parts)
     t.check("세부 이름", [[name for name, _ in lines] for _, *lines in parts] == [["생활비 통장", "저축 통장"], ["카드 하나"], ["나스닥", "바이오", "지수 밖 종목"], ["현금", "달러", "SGOV"]], parts)
     shares = {name: won(value) for name, value in parts[2][1:]}
-    t.check("투자 페이지의 지수 합계는 총자산의 그 지수 줄과 같고, 비중은 총자산 대비", all(value == shares[name] and text == f"총자산 대비 {round(value / total * 100, 1):g}%" for name, (value, text) in mine.items()), (mine, shares, total))
+    t.check("투자 페이지의 지수 합계는 총자산의 그 지수 줄과 같고, 비중은 총자산 대비", all(value == shares[name] and text == f"총자산 대비 {round(value / total * 100, 1):g}%" for name, (value, text) in shown.items()), (shown, shares, total))
     page.locator(".asset-head .check").click()
     capture.settle(page)
-    lower = figure()
+    lower = figure(".home")
     t.check("카드 사용액 빼기는 미결제액만큼 줄인다", total - lower == 457600 and page.evaluate(PARTS) == parts, (total, lower))
     t.check("뺀 카드 사용액만 흐리다", page.locator(".asset-part.off strong > :first-child").all_inner_texts() == ["출금 전 카드 사용액"])
     t.shot(page, "minus-390")
@@ -198,35 +198,37 @@ def assets(t: Bench) -> None:
     capture.settle(page)
     t.check("다시 열면 항목이 접혀 있다", not page.locator(".asset-parts").is_visible())
     page.locator(".asset-more").click()
-    t.check("카드 사용액 빼기는 다시 열어도 남는다", figure() == lower and "on" in page.locator(".asset-head .check").get_attribute("class"))
-    page.locator('.asset-head [data-unit="USD"]').click()
+    t.check("카드 사용액 빼기는 다시 열어도 남는다", figure(".home") == lower and "on" in page.locator(".asset-head .check").get_attribute("class"))
+    page.locator('.home .asset-head [data-unit="USD"]').click()
     capture.settle(page)
     t.check("달러를 고르면 은행 금액도 달러로 쓴다", page.evaluate(PARTS)[0][0][1] == f"${14845600 / 1330.5:,.2f}", page.evaluate(PARTS)[0])
-    page.locator(".asset-sum").click()
-    t.check("큰 값을 누르면 항목의 금액도 가린다", page.locator(".asset-part strong > :last-child").first.evaluate("(node) => getComputedStyle(node).visibility") == "hidden" and page.locator(".asset-sum .veiled").is_visible(), page.locator(".asset-sum").evaluate("(node) => [node.outerHTML, getComputedStyle(document.querySelector('.asset-part strong > :last-child')).visibility]"))
-    page.locator("button.back").click()
-    capture.settle(page, 1200)
+    t.check("홈에서 고른 단위는 투자 페이지에도 쓴다", page.locator(f"{INVEST} .asset-sum b:not(.veiled)").text_content().startswith("$") and page.locator(f"{INVEST} .asset-head .seg .on").text_content() == "$")
+    page.locator(".home .asset-sum").click()
+    t.check("큰 값을 누르면 항목의 금액도 가린다", page.locator(".asset-part strong > :last-child").first.evaluate("(node) => getComputedStyle(node).visibility") == "hidden" and page.locator(".home .asset-sum .veiled").is_visible(), page.locator(".home .asset-sum").evaluate("(node) => [node.outerHTML, getComputedStyle(document.querySelector('.asset-part strong > :last-child')).visibility]"))
     capture.turn(page, "투자")
-    t.check("가린 금액은 투자 페이지에서도 가린다", page.locator(".asset-sum .veiled").is_visible() and not page.locator(".asset-sum .share").is_visible())
-    page.locator(".asset-sum").click()
-    t.check("다시 누르면 보인다", page.locator(".asset-sum .share").is_visible())
+    mine = page.locator(f"{INVEST} .asset-sum")
+    t.check("가린 금액은 투자 페이지에서도 가린다", mine.locator(".veiled").is_visible() and not mine.locator(".share").is_visible())
+    mine.click()
+    t.check("다시 누르면 보인다", mine.locator(".share").is_visible())
+    page.locator(f'{INVEST} .asset-head [data-unit="KRW"]').click()
+    capture.turn(page, "홈")
+    t.check("투자 페이지에서 보이고 고른 단위는 홈에도 쓴다", not page.locator(".home .asset-sum .veiled").is_visible() and figure(".home") == lower, page.locator(".home .asset-sum").inner_text())
     context.close()
 
     server, context, page = t.open(setup=lambda server: setattr(server, "home_status", 503))
     capture.turn(page, "투자")
-    text = page.locator(".asset-sum").inner_text()
-    t.check("홈 값이 없으면 지수 합계만 쓰고 비중을 셈하지 못한 사실을 쓴다", figure() == mine["나스닥"][0] and "은행 값을 받지 못해" in text, text)
+    text = page.locator(f"{INVEST} .asset-sum").inner_text()
+    t.check("홈 값이 없으면 지수 합계만 쓰고 비중을 셈하지 못한 사실을 쓴다", figure() == shown["나스닥"][0] and "은행 값을 받지 못해" in text, text)
     t.shot(page, "no-bank-390")
     server.home_status = None
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("홈 값을 되찾으면 비중을 쓴다", (figure(), share()) == mine["나스닥"], page.locator(".asset-sum").inner_text())
+    t.check("홈 값을 되찾으면 비중을 쓴다", (figure(), share()) == shown["나스닥"], page.locator(f"{INVEST} .asset-sum").inner_text())
     context.close()
 
     server, context, page = t.open(broken=True)
-    ledger(page)
-    text = page.locator(".asset-sum").inner_text()
-    t.check("계좌 요약이 없으면 은행과 카드 항목만", "합계 없음" in text and "증권 값을 받지 못해" in text and [head[0] for head, *_ in page.evaluate(PARTS)] == ["은행 잔고", "출금 전 카드 사용액"] and page.locator(".asset-head button").count() == 0, text)
+    text = page.locator(".home .asset-sum").inner_text()
+    t.check("계좌 요약이 없으면 은행과 카드 항목만", "합계 없음" in text and "증권 값을 받지 못해" in text and [head[0] for head, *_ in page.evaluate(PARTS)] == ["은행 잔고", "출금 전 카드 사용액"] and page.locator(".home .asset-head button").count() == 0, text)
     t.shot(page, "no-stock-390")
     context.close()
 
@@ -294,11 +296,13 @@ def calendar(t: Bench) -> None:
     page.locator(".home .month .prev").click()
     capture.settle(page, 900)
     cell("2026-10-05").click()
-    next(e for e in server.home["entries"] if e["date"] == "2026-10-05")["amount"] += 1000
+    before = cell("2026-10-05").inner_text()
+    next(e for e in server.home["entries"] if e["date"] == "2026-10-05" and e["kind"] == "spend")["amount"] += 10000
+    fixtures.home_sums(server.home)
     page.evaluate("document.querySelector('.home-months').dataset.mark = '1'; document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page, 900)
     t.check("새 값을 받아도 보던 달과 달력 묶음을 그대로 둔다", title.inner_text() == "2026년 10월" and page.locator(".home-months").get_attribute("data-mark") == "1"
-            and "10월 5일" in day.inner_text() and any(f"{e['amount']:,}원" in page.locator(".home-trades").inner_text() for e in server.home["entries"] if e["date"] == "2026-10-05"), (title.inner_text(), page.locator(".home-trades").inner_text()))
+            and "10월 5일" in day.inner_text() and cell("2026-10-05").inner_text() != before, (title.inner_text(), cell("2026-10-05").inner_text()))
     server.home["events"].append({"date": "2027-02-01", "time": "", "title": "먼 일정", "place": "", "state": "open"})
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page, 900)
@@ -378,7 +382,7 @@ def ledger(page) -> None:
 def monthly(t: Bench) -> None:
     server, context, page = t.open()
     title = page.locator(".ledger .month h4")
-    t.check("홈에는 항목별 지출과 사용 내역, 은행과 카드 절이 없다", page.locator(".home-charts, .home-entries").count() == 0 and "은행과 카드" not in page.locator(".page.home").inner_text())
+    t.check("홈에는 항목별 지출과 정기 지출 항목 절이 없다", page.locator(".home-charts, .home-entries, .home-regulars").count() == 0)
     page.locator(".home .month .prev").click()
     capture.settle(page, 900)
     page.locator('.home [data-day="2026-10-05"]').click()
@@ -390,7 +394,7 @@ def monthly(t: Bench) -> None:
     server.home_status = None
     page.locator(".ledger [data-retry]").click()
     capture.settle(page)
-    t.check("지난 달에도 거래와 정기 지출 항목만 있다", page.locator(".ledger h2:not(.tabbed):not(.asset-head)").all_inner_texts() == ["거래", "정기 지출 항목"] and page.locator(".ledger .notices").count() == 0, page.locator(".ledger h2").all_inner_texts())
+    t.check("지난 달에도 거래와 정기 지출 항목만 있다", page.locator(".ledger h2:not(.tabbed)").all_inner_texts() == ["거래", "정기 지출 항목"] and page.locator(".ledger .notices").count() == 0, page.locator(".ledger h2").all_inner_texts())
     t.shot(page, "ledger-past-390", True)
     page.locator(".ledger .month .prev").click()
     t.check("거래가 없는 달은 빈 안내", title.inner_text() == "2026년 9월" and page.locator(".ledger .empty").all_inner_texts() == ["지출이 없어요", "거래가 없어요"], page.locator(".ledger .empty").all_inner_texts())
@@ -473,7 +477,9 @@ def alerts(t: Bench) -> None:
     """알림 화면의 두 탭, 알림의 순서와 누른 알림이 여는 화면."""
     server, context, page = t.open(setup=tight)
     top = lambda selector: page.locator(selector).first.bounding_box()["y"]
-    t.check("홈에는 알림이 없다", page.locator(".page.home .signal").count() == 0 and "카드 대금 미납" not in page.locator("main").inner_text())
+    t.check("홈에는 투자 알림이 없다", page.locator(".page.home .signal").count() == 0)
+    order = [top(selector) for selector in (".home .asset-head", ".asset-more", ".home-assets .notices", ".home-recent", ".home .asset-trades")]
+    t.check("은행·카드 알림은 내 자산 아래에 있다", order == sorted(order) and page.locator(".home-assets .trade.gate").count() == 3 and "남은 금액은 120,000원이에요" in page.locator(".home-assets .notices").inner_text(), order)
     fresh = lambda: "new" in page.locator(".alert-bell").get_attribute("class").split()
     t.check("읽지 않은 알림이 있으면 알림 단추에 빨간 점", fresh() and page.locator(".alert-bell").get_attribute("aria-label") == "알림, 읽지 않은 알림 있음")
     t.shot(page, "bell-390")
@@ -506,10 +512,9 @@ def alerts(t: Bench) -> None:
     capture.settle(page, 900)
     pick.filter(has_text="카드 대금 미납").click()
     capture.settle(page)
-    text = page.locator(".ledger .notices").last.inner_text()
-    t.check("미납 알림은 그 달의 자산 상세 내역 화면을 연다", page.locator(".ledger .month h4").inner_text() == "2026년 11월" and "남은 금액은 120,000원이에요" in text, text)
-    order = [top(selector) for selector in (".ledger .asset-head", ".asset-more", ".ledger .notices", ".ledger .month", ".ledger .home-total", ".ledger .tabline", ".home-charts", ".home-entries", ".home-regulars")]
-    t.check("내 투자, 알림, 달 이름, 합계, 그림 탭, 그림, 거래 순서", order == sorted(order), order)
+    t.check("미납 알림은 그 달의 자산 상세 내역 화면을 연다", page.locator(".ledger .month h4").inner_text() == "2026년 11월", page.locator(".ledger .month h4").inner_text())
+    order = [top(selector) for selector in (".ledger .month", ".ledger .home-total", ".ledger .tabline", ".home-charts", ".home-entries", ".home-regulars")]
+    t.check("달 이름, 합계, 그림 탭, 그림, 거래 순서", order == sorted(order), order)
     t.shot(page, "ledger-alerts-390", True)
     page.locator("button.back").click()
     capture.settle(page)
@@ -584,7 +589,7 @@ def modal(t: Bench) -> None:
         finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         page.wait_for_timeout(400)
 
-    page.locator(".home-trades .asset-item[role=button]").first.click()
+    page.locator(".home-recent .asset-item[role=button]").first.click()
     card = page.locator(".home-detail .card")
     box, at = card.bounding_box(), page.evaluate("scrollY")
     t.check("거래 상자의 높이는 화면의 60% 이하", box["height"] <= 480, box)
@@ -661,6 +666,9 @@ def charts(t: Bench) -> None:
     """자산 상세 내역 화면의 그림 카드 세 장."""
     server, context, page = t.open(setup=lambda server: server.home["entries"].extend(
         {"id": f"k{n}", "date": "2026-11-15", "time": "10:00", "kind": "spend", "source": "c1", "name": f"상대 {n}", "category": f"항목 {n}", "item": "", "amount": 9000 + n, "group": ""} for n in range(8)) or fixtures.home_sums(server.home))
+    total = page.locator(".home .asset-sum b:not(.veiled)").inner_text()
+    page.locator(".asset-more").click()
+    held = won(page.locator(".asset-part", has_text="증권 평가액").locator("strong > :last-child").inner_text())
     ledger(page)
     tabs, slide = page.locator(".ledger .tabline > button"), lambda i: page.locator(".home-charts .slide").nth(i)
     t.check("탭 세 개", tabs.all_inner_texts() == ["항목별 지출", "지난달 비교", "총자산 변화"], tabs.all_inner_texts())
@@ -689,12 +697,9 @@ def charts(t: Bench) -> None:
     t.check("누른 날까지의 지출을 견준다", "11월 1일~5일" in text and f"{now:,}원" in text and f"{now - old:,}원 더 씀" in text, text)
     tabs.nth(2).click()
     capture.settle(page, 900)
-    total = page.locator(".asset-sum b:not(.veiled)").inner_text()
     text = slide(2).inner_text()
-    t.check("이번 달 총자산은 첫 절의 총자산과 같다", abs(won(slide(2).locator(".val b").inner_text()) - won(total)) <= 2 and "10월보다" in text, (text, total))
-    page.locator(".asset-more").click()
-    held = won(page.locator(".asset-part", has_text="증권 평가액").locator("strong > :last-child").inner_text())
-    t.check("이번 달 투자자산은 첫 절의 증권 평가액과 같다", f"투자자산 {held:,}원" in text, (text, held))
+    t.check("이번 달 총자산은 홈의 내 자산과 같다", abs(won(slide(2).locator(".val b").inner_text()) - won(total)) <= 2 and "10월보다" in text, (text, total))
+    t.check("이번 달 투자자산은 홈의 증권 평가액과 같다", f"투자자산 {held:,}원" in text, (text, held))
     drawn = slide(2).evaluate("(node) => [...node.querySelectorAll('path')].map((p) => (p.getAttribute('d').match(/[ML]/g) || []).length)")
     t.check("투자자산은 모든 달을, 총자산은 은행 기록이 있는 달만 잇는다", drawn == [4, 2], drawn)
     t.shot(page, "wealth-now-390")
@@ -709,38 +714,30 @@ def charts(t: Bench) -> None:
 
 
 def recent(t: Bench) -> None:
-    """홈의 거래 절과 지출 예정 절."""
+    """홈의 최근 거래 절."""
     server, context, page = t.open()
-    trades, dues = page.locator(".home-trades"), page.locator(".home-dues")
-    amounts = lambda day: sorted(e["amount"] for e in server.home["entries"] if e["date"] == day)
-    shown = lambda: sorted(won(text) for text in trades.locator(".asset-item > :last-child strong").all_inner_texts())
-    heads = page.locator(".page.home > h2").all_inner_texts()
-    t.check("거래, 지출 예정 순서로 절을 나눈다", heads[:2] == ["거래", "지출 예정"], heads)
-    t.check("거래 절은 오늘의 거래로 연다", "11월 19일" in trades.inner_text() and shown() == amounts(fixtures.TODAY), trades.inner_text())
-    t.check("지출 예정은 가까운 날짜부터", [text.split(" · ")[0] for text in dues.locator(".asset-item > :first-child small").all_inner_texts()] == ["11.25", "11.29"] and dues.locator(".asset-item > :last-child small").all_inner_texts() == ["생활비 통장"] * 2 and "오늘부터 2건 · 1,072,100원" in dues.inner_text(), dues.inner_text())
+    lines = page.locator(".home-recent .asset-item")
+    dated = lambda: [text.split(" · ")[:2] for text in page.locator(".home-recent .asset-item > :first-child small").all_inner_texts()]
+    newest = lambda: [[f"{int(e['date'][5:7])}.{e['date'][8:]}", e["time"]] for e in sorted(server.home["entries"], key=lambda e: (e["date"], e["time"]), reverse=True)[:5]]
+    heads = page.locator(".page.home h2").all_inner_texts()
+    t.check("내 자산, 최근 거래, 확인할 거래, 일정 제안 순서로 절을 나눈다", [head.split("\n")[0] for head in heads] == ["내 자산", "최근 거래", "확인할 거래", "일정 제안"], heads)
+    t.check("최근 거래는 새 거래부터 다섯 건이다", dated() == newest() and lines.count() == 5 and page.locator(".home-recent .more").count() == 0, (dated(), newest()))
+    follow = page.locator(".home-recent").evaluate("(node) => node.nextElementSibling.className")
+    t.check("최근 거래 아래에 자산 상세 내역 단추가 있다", follow == "asset-trades", follow)
     t.shot(page, "home-390", True)
-    server.home["upcoming"] += [{**server.home["upcoming"][0], "name": f"예정 {n}", "date": f"2026-12-{n + 1:02}"} for n in range(12)]
-    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    capture.settle(page)
-    button, count = dues.locator(".more"), dues.locator(".asset-item").count
-    t.check("지출 예정은 다섯 건만 먼저 보인다", count() == 5 and button.inner_text() == "9개 더 보기", (count(), button.all_inner_texts()))
-    button.click()
-    t.check("더 보기를 누르면 모두 펼치고 접기 단추를 남긴다", count() == 14 and button.inner_text() == "접기", (count(), button.all_inner_texts()))
-    button.scroll_into_view_if_needed()
-    y = button.bounding_box()["y"]
-    t.shot(page, "dues-open-390")
-    button.click()
-    t.check("접으면 다섯 건으로 돌아가고 단추는 누른 자리에 남는다", count() == 5 and button.inner_text() == "9개 더 보기" and abs(button.bounding_box()["y"] - y) < 2, (count(), y, button.bounding_box()))
-    del server.home["upcoming"][-12:]
-    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    capture.settle(page)
     page.locator('.home [data-day="2026-11-02"]').click()
-    t.check("날짜를 고르면 그날의 거래를 보인다", "11월 2일 (월)" in trades.inner_text() and "수입 3,100,000원" in trades.inner_text() and shown() == amounts("2026-11-02") and "2건" in dues.inner_text(), trades.inner_text())
-    page.locator('.home [data-day="2026-11-29"]').click()
-    t.check("앞날을 고르면 그날부터의 지출 예정", "거래가 없어요" in trades.inner_text() and "11월 29일 (일)부터 1건" in dues.inner_text() and dues.locator(".asset-item").count() == 1, dues.inner_text())
-    page.locator(".home .month .prev").click()
-    capture.settle(page, 900)
-    t.check("달을 넘기면 날짜를 고르라고 안내한다", "날짜를 누르면" in trades.inner_text(), trades.inner_text())
+    t.check("날짜를 골라도 최근 거래는 그대로다", dated() == newest(), dated())
+    lines.nth(0).click()
+    t.check("거래를 누르면 거래 상자를 연다", page.locator(".home-detail h3").inner_text().startswith(lines.nth(0).locator("strong").first.inner_text()), page.locator(".home-detail").all_inner_texts())
+    page.locator(".home-detail .close").click()
+    server.home["entries"].append({"id": "new", "date": fixtures.TODAY, "time": "23:10", "kind": "spend", "source": "c1", "name": "새 상대", "category": "식비", "item": "", "amount": 7700, "group": "g-new"})
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    t.check("새 거래가 오면 맨 위에 쓴다", "새 상대" in lines.nth(0).inner_text() and lines.count() == 5, lines.nth(0).inner_text())
+    context.close()
+
+    server, context, page = t.open(setup=lambda server: server.home.update(entries=[], reviews=[]) or fixtures.home_sums(server.home))
+    t.check("거래가 없으면 빈 안내", page.locator(".home-recent").inner_text() == "거래가 없어요", page.locator(".home-recent").inner_text())
     context.close()
 
 
