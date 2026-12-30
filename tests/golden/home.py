@@ -249,6 +249,8 @@ def checks(t: Bench) -> None:
     capture.settle(page)
     t.check("누르면 했음으로 적는다", ("/act", {"action": "check", "date": fixtures.TODAY, "time": "07:30", "title": "아침 운동", "done": True}) in server.home_asked
             and task.get_attribute("aria-checked") == "true" and "체크리스트 1/2" in day.inner_text(), (server.home_asked[-2:], day.inner_text()))
+    paint = "(node) => [getComputedStyle(node.querySelector('circle')).fill, getComputedStyle(node.querySelector('path')).opacity]"
+    t.check("한 일은 채운 원에 체크를 긋는다", task.evaluate(paint)[0].startswith("rgb") and task.evaluate(paint)[1] == "1", task.evaluate(paint))
     t.shot(page, "checks-390", True)
     task.click()
     capture.settle(page)
@@ -324,6 +326,25 @@ def monthly(t: Bench) -> None:
     context.close()
 
 
+def hiding(t: Bench) -> None:
+    """투자 페이지에서 끈 알림은 홈에도 없다."""
+    server, context, page = t.open()
+    gate = page.locator(".page.home .asks .signal", has_text="나스닥 옵티마이저 게이트")
+    before = gate.count()
+    capture.turn(page, "투자")
+    page.locator("#report > .page:not(.home) .asks .signal", has_text="옵티마이저 게이트").locator(".hide").click()
+    capture.turn(page, "홈")
+    t.check("투자 페이지에서 끈 알림은 홈에도 없다", before == 1 and gate.count() == 0, (before, gate.count()))
+    context.close()
+
+    server, context, page = t.open()
+    page.locator(".home .month .next").click()
+    capture.settle(page, 900)
+    ledger(page)
+    t.check("일정만 있는 달도 월별 내역 화면으로 연다", page.locator(".ledger .month h4").inner_text() == "2026년 12월" and "예정된 지출이 없어요" in page.locator(".home-dues").inner_text(), page.locator(".ledger .month h4").inner_text())
+    context.close()
+
+
 def header(t: Bench) -> None:
     """홈의 머리 상자에는 지수 단추와 시세가 없다."""
     server, context, page = t.open()
@@ -358,6 +379,8 @@ def alerts(t: Bench) -> None:
     gate = card.filter(has_text="나스닥 옵티마이저 게이트")
     gate.locator(".hide").click()
     t.check("투자 알림의 ✕는 그 카드만 걷는다", card.count() == len(titles) - 1 and gate.count() == 0, card.count())
+    mine = page.locator("#report > .page:not(.home) .asks .signal", has_text="옵티마이저 게이트")
+    t.check("홈에서 끈 투자 알림은 투자 페이지에도 없다", mine.count() == 0, mine.count())
     card.filter(has_text="카드 대금 미납").click()
     capture.settle(page)
     text = page.locator(".ledger .notices").inner_text()
@@ -549,7 +572,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, calendar, checks, monthly, spending, proposals, stale, busy, unread, beat, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, hiding, calendar, checks, monthly, spending, proposals, stale, busy, unread, beat, layout360, layout390)}
 
 
 def main() -> int:

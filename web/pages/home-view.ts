@@ -1,6 +1,6 @@
 // @ts-nocheck
 import "./home-view.css";
-import { CARET, CHEVRON, askCards, askStrip, assetDay, assetMoney, assetRow, assetShares, assetText, hideAsk } from "./asset-view";
+import { CARET, CHEVRON, askCards, askStrip, assetDay, assetMoney, assetRow, assetShares, assetText, hideAsk, onHide } from "./asset-view";
 import { INDEX_NAME } from "../shared/chrome";
 import { weekday } from "../shared/format";
 import { keep, kept } from "../shared/keep";
@@ -85,12 +85,12 @@ const sort = (data, { name, category }, send) => {
   document.body.append(sheet);
 };
 const seoulToday = () => seoul(new Date().toISOString()).slice(0, 10);
-// `first`가 든 달부터 `end`가 든 달까지의 달 이름(YYYY-MM) 목록.
-const span = (first, end) => {
-  const months = [];
-  for (let [y, m] = first.slice(0, 7).split("-").map(Number); ; m === 12 ? (y += 1, m = 1) : m += 1) {
+// 값이 있는 가장 이른 달부터 가장 늦은 달까지의 달 이름(YYYY-MM) 목록. 달력과 월별 내역 화면은 이 범위의 달을 한 달씩 넘긴다.
+const range = (data, today) => {
+  const known = [today, ...Object.keys(data.months), ...Object.keys(data.days), ...data.events.map((e) => e.date), ...data.upcoming.map((u) => u.date)].map((day) => day.slice(0, 7)).sort(), months = [];
+  for (let [y, m] = known[0].split("-").map(Number); ; m === 12 ? (y += 1, m = 1) : m += 1) {
     months.push(`${y}-${String(m).padStart(2, "0")}`);
-    if (months.at(-1) >= end.slice(0, 7)) return months;
+    if (months.at(-1) >= known.at(-1)) return months;
   }
 };
 // 달력에서 보던 달과 날짜. 월별 내역 화면에서 돌아온 홈은 보던 달과 날짜로 연다. 문서가 열려 있는 동안만 기억한다.
@@ -119,7 +119,7 @@ export function homePage(page, act) {
     const unpaid = sum(cards, (c) => c.unpaid), bank = sum(accounts, (a) => a.balance), held = stock && holdings(stock);
     const total = held ? `<b>${won(bank + held.value + held.idle + held.cash - (view.minus ? unpaid : 0))}</b>` : `<b class="none">${stock === null ? "합계 없음" : "합계 계산 중"}</b>`;
     const note = held ? "" : `<span class="share">${stock === null ? "증권 값을 받지 못해 은행 잔고만 보여줘요" : "증권 값을 불러오고 있어요"}</span>`;
-    const owed = assetRow("출금 전 카드 사용액", view.minus ? "총자산에서 제외" : "총자산에 포함", won(unpaid));
+    const owed = assetRow("출금 전 카드 사용액", view.minus ? "총자산에서 제외" : "은행 잔고에 포함", won(unpaid));
     return `<h2 class="home-head">총자산<button type="button" class="check${view.minus ? " on" : ""}" aria-pressed="${view.minus}">${CHECK}<span>카드 사용액 빼기</span></button></h2>`
       + `<div class="home-sum">${total}${note}</div>`
       + rows([assetRow("은행 잔고", asOf(accounts.map((a) => a.asOf).filter(Boolean).sort().at(-1)), won(bank)), view.minus ? owed.replace('"asset-item"', '"asset-item off"') : owed,
@@ -213,9 +213,7 @@ export function homePage(page, act) {
     today = seoulToday();
     // 열어 둔 동안 날짜가 바뀌면 오늘을 보던 달력을 새 오늘로 옮긴다.
     if (view.day === before) Object.assign(view, { month: today.slice(0, 7), day: today });
-    // 달력은 값이 있는 가장 이른 달부터 가장 늦은 달까지 한 달씩 옆으로 넘긴다.
-    const known = [today, ...Object.keys(data.months), ...Object.keys(data.days), ...data.events.map((e) => e.date), ...data.upcoming.map((u) => u.date)].map((day) => day.slice(0, 7)).sort();
-    months = span(known[0], known.at(-1));
+    months = range(data, today);
     if (!months.includes(view.month)) Object.assign(view, { month: today.slice(0, 7), day: today });
     // 새 값으로 다시 그려도 알림 묶음은 보던 카드에 머문다.
     const slid = page.querySelector(".asks .track")?.scrollLeft || 0;
@@ -226,7 +224,7 @@ export function homePage(page, act) {
     const below = `<button type="button" class="asset-trades">월별 상세 내역${CHEVRON}</button>`
       + (data.proposals.length ? '<h2>정기 항목 제안</h2><div class="proposals"></div>' : "") + (unsorted(data).length ? '<h2>분류할 거래</h2><div class="unsorted"></div>' : "");
     // 달력은 달의 범위가 바뀔 때만 새로 만들고, 다시 그릴 때는 칸만 바꾼다. 그래서 1분마다 새 값을 받아도 넘기던 달이 끊기지 않는다.
-    const range = `${months[0]} ${months.at(-1)} ${today.slice(0, 7)}`, same = drawn === range && page.contains(box);
+    const shape = `${months[0]} ${months.at(-1)} ${today.slice(0, 7)}`, same = drawn === shape && page.contains(box);
     if (same) {
       const head = page.querySelector("h2.events"), day = page.querySelector(".home-day");
       while (head.previousSibling) head.previousSibling.remove();
@@ -236,7 +234,7 @@ export function homePage(page, act) {
       box.querySelectorAll(".grid").forEach((node, i) => (node.innerHTML = grid(months[i], data)));
       turn(months.indexOf(view.month));
     } else page.innerHTML = above + middle + below;
-    drawn = range;
+    drawn = shape;
     if (slid) page.querySelector(".asks .track")?.scrollTo(slid, 0);
     proposalList();
     unsortedList();
@@ -247,6 +245,7 @@ export function homePage(page, act) {
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
   };
 
+  onHide(() => last && fill(last));
   page.addEventListener("click", (event) => {
     const hit = (selector) => event.target.closest(selector);
     if (hit(".home-head .check")) {
@@ -258,8 +257,7 @@ export function homePage(page, act) {
     const hide = hit(".asks .hide");
     if (hide) {
       feelPress();
-      hideAsk(hide.closest("[data-ask]").dataset.ask);
-      return fill(last);
+      return hideAsk(hide.closest("[data-ask]").dataset.ask);
     }
     const alert = hit(".asks .signal");
     if (alert) {
@@ -318,7 +316,7 @@ export function homePage(page, act) {
 }
 
 // 월별 내역 화면(`page`)을 그리는 함수를 돌려준다. `ledger.ts`가 홈 값(`data`)과 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다. `month`는 처음 보일 달이다.
-// 맨 위 달 이름 줄로 달을 넘기고, 그 아래에 그 달의 지출과 수입 합계, 그 달의 은행·카드 알림, 지출 예정, 항목별 지출, 사용 내역을 둔다. 달의 범위는 첫 거래부터 마지막 지출 예정까지다.
+// 맨 위 달 이름 줄로 달을 넘기고, 그 아래에 그 달의 지출과 수입 합계, 그 달의 은행·카드 알림, 지출 예정, 항목별 지출, 사용 내역을 둔다. 달의 범위는 홈의 달력과 같다.
 // 지출 예정은 아직 나가지 않은 돈이다. 이미 나간 돈은 사용 내역에 있으므로 지난 달에는 지출 예정 절을 두지 않는다.
 export function ledgerPage(page, act, month) {
   // 사용 내역을 거르는 항목(`category`)과 보이는 사용 내역 수(`count`)는 달을 넘기면 처음으로 돌린다.
@@ -327,8 +325,7 @@ export function ledgerPage(page, act, month) {
   const fill = (given) => {
     last = given;
     const { data, failed } = given, y = scrollY, today = seoulToday(), now = today.slice(0, 7);
-    const known = [now, ...Object.keys(data.months), ...data.upcoming.map((u) => u.date.slice(0, 7))].sort();
-    months = span(known[0], known.at(-1));
+    months = range(data, today);
     if (!months.includes(view.month)) view.month = now;
     const at = months.indexOf(view.month), { spend = 0, income = 0, categories = [] } = data.months[view.month] || {};
     const notices = data.notices.filter((n) => (n.date || today).startsWith(view.month)).map((n) => card(NOTICE[n.kind]?.[0] || "orange", NOTICE[n.kind]?.[1] || "알림", join(n.date && assetDay(n.date), n.amount && won(n.amount)), n.text));

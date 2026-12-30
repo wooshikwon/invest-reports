@@ -42,7 +42,7 @@
 .home .task { align-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .home .task svg { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--dim); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .home .task path { opacity: 0; }
-.home .task.on circle { fill: var(--index-ink); stroke: none; }
+.home .task.on circle { fill: var(--index); stroke: none; }
 .home .task.on path { opacity: 1; stroke: var(--bg); stroke-width: 1.6; }
 .home .task.on strong { color: var(--hint); }
 /* 월별 내역 화면의 합계는 달 이름 줄 바로 아래에 쓴다. */
