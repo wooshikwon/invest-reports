@@ -16,6 +16,7 @@
 """
 import argparse
 import datetime as dt
+import json
 import re
 import shutil
 import sys
@@ -294,6 +295,20 @@ def checks(t: Bench) -> None:
     asked = len(server.home_asked)
     page.locator(".home-day .task", has_text="정기 회의").click()
     t.check("체크할 수 없는 일정은 누를 수 없다", len(server.home_asked) == asked)
+    # 두 일을 이어 누르고 첫 답이 늦어도 두 체크가 모두 남는다.
+    held = []
+    context.route(f"{capture.HOME_URL}/act", lambda route: held.append(route) if not held else route.fallback())
+    task.click()
+    page.locator(".home-day .task", has_text="물 마시기").click()
+    page.wait_for_timeout(300)
+    t.check("앞 답을 받기 전에는 뒤 체크를 보내지 않고, 누른 표시는 둘 다 보인다", len(held) == 1 and page.locator(".home-day .task.on").count() == 2, len(held))
+    held[0].fallback()
+    capture.settle(page)
+    t.check("이어 누른 체크가 모두 남는다", "체크리스트 2/2" in day.inner_text() and [c["state"] for c in server.home["checks"] if c["date"] == fixtures.TODAY] == ["done", "done"], day.inner_text())
+    context.unroute(f"{capture.HOME_URL}/act")
+    task.click()
+    page.locator(".home-day .task", has_text="물 마시기").click()
+    capture.settle(page)
     server.home_status = 503
     task.click()
     capture.settle(page)
@@ -623,6 +638,65 @@ def reviews(t: Bench) -> None:
     context.close()
 
 
+def memos(t: Bench) -> None:
+    """메모를 읽는 동안 새로 받기, 늦은 답과 다른 상자, 한 상자에서 이어 보낸 메모, 여닫은 상자의 정리."""
+    # 시계가 흐르는 화면에서 서버가 두 번 더 읽는 중이라고 답한다. 1분 주기 요청은 정시 3초 뒤라 이 시간 안에 오지 않는다.
+    server, context, page = t.open(clock=fixtures.NOW + dt.timedelta(seconds=10))
+    box, left = page.locator(".home-detail"), [2]
+    def reading(route):
+        if route.request.url.endswith("/act") or not left[0] or not server.home["memos"]:
+            return route.fallback()
+        left[0] -= 1
+        return route.fulfill(status=200, body=json.dumps(server.home), headers=capture.JSON_HEAD)
+    context.route(f"{capture.HOME_URL}/**", reading)
+    page.locator("[data-review]", has_text="가맹점 다").click()
+    box.locator("textarea").fill("청소기 먼지 봉투")
+    box.locator(".send").click()
+    page.wait_for_function("document.querySelector('.home-detail .answer').textContent.includes('분류했어요')", timeout=15000)
+    t.check("읽는 동안 여러 번 새로 받아 결과를 보인다", left == [0], left)
+    context.close()
+
+    server, context, page = t.open()
+    box, held = page.locator(".home-detail"), []
+    page.locator("[data-review]", has_text="가맹점 가").click()
+    context.route(f"{capture.HOME_URL}/act", lambda route: held.append(route) if not held else route.fallback())
+    box.locator(".tabs button", has_text="교통").click()
+    page.wait_for_timeout(200)
+    box.locator(".close").click()
+    page.locator("[data-review]", has_text="가맹점 다").click()
+    held[0].fallback()
+    capture.settle(page)
+    box.locator("textarea").fill("청소기 먼지 봉투")
+    box.locator(".send").click()
+    page.wait_for_function("document.querySelector('.home-detail .answer')?.textContent.includes('분류했어요')", timeout=8000)
+    t.check("앞 상자의 늦은 답이 와도 새 상자가 갱신된다", box.count() == 1 and "쇼핑으로 분류했어요" in box.locator(".answer").inner_text(), box.count())
+    box.locator(".close").click()
+    context.close()
+
+    server, context, page = t.open()
+    box = page.locator(".home-detail")
+    page.locator("[data-review]", has_text="가맹점 가").click()
+    for text in ("정기 아니야", "점심값이야"):
+        box.locator("textarea").fill(text)
+        box.locator(".send").click()
+        page.wait_for_function("(text) => { const node = document.querySelector('.home-detail .answer'); return node.textContent.includes(text) && node.textContent.includes('분류했어요'); }", arg=text, timeout=8000)
+    sent = [body["target"] for path, body in server.home_asked if path == "/act"]
+    t.check("제안을 처리한 뒤 보낸 메모의 결과도 보인다", sent == ["p1", "g-가맹점 가"] and "정기 아니야" not in box.locator(".answer").inner_text(), sent)
+    box.locator(".close").click()
+
+    devtools = context.new_cdp_session(page)
+    def nodes():
+        devtools.send("HeapProfiler.collectGarbage")
+        return devtools.send("Memory.getDOMCounters")
+    def cycle(times):
+        # 시험 도구의 `click()`은 누른 요소를 붙잡아 두므로 화면 안에서 누른다.
+        page.evaluate("""async (times) => { for (; times; times -= 1) { document.querySelector("[data-entry]").click(); await new Promise((next) => setTimeout(next, 30)); document.querySelector(".home-detail .close").click(); } }""", times)
+        return nodes()
+    before, after = cycle(5), cycle(30)
+    t.check("상자를 여닫아도 노드가 쌓이지 않는다", after["nodes"] - before["nodes"] < 500, (before, after))
+    context.close()
+
+
 def stale(t: Bench) -> None:
     """서버가 결정할 제안이 없거나(404) 고칠 줄이 바뀌었다고(409) 답하면 그 사실을 알리고 홈 값을 다시 받는다."""
     for status in (404, 409):
@@ -734,7 +808,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, hiding, calendar, checks, monthly, spending, charts, recent, plans, reviews, stale, busy, unread, beat, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, hiding, calendar, checks, monthly, spending, charts, recent, plans, reviews, memos, stale, busy, unread, beat, layout360, layout390)}
 
 
 def main() -> int:

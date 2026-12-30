@@ -60,21 +60,25 @@ const sender = (act) => (body) => act(body).then((heard) => {
   return heard;
 });
 // 거래 상자. 거래 줄이나 확인할 거래를 누르면 그 묶음의 거래, 서버가 낸 제안과 이유, 분류 단추, 메모 칸을 띄운다. 분류는 묶음의 거래에 모두 적용된다.
-// 새 홈 값을 받으면 열린 상자(`opened`)도 다시 그리고, 적고 있던 메모는 그대로 둔다. 서버가 메모를 읽는 동안에는 `WAIT`마다 홈 값을 다시 받아 처리 결과를 보인다.
-const WAIT = 3000, MEMO = 300;
+// 새 홈 값을 받으면 열린 상자(`opened`)도 다시 그리고, 적고 있던 메모는 그대로 둔다.
+const MEMO = 300;
 let opened = null;
-const detail = (given, { id, group, ids }, { act, load }) => {
-  const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-detail" }), send = sender(act);
+const detail = (given, { id, group, ids }, act) => {
+  const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-detail" }), send = sender(act), { signal } = life;
   sheet.innerHTML = '<div class="card"><h3><span></span><button type="button" class="close" aria-label="닫기">✕</button></h3><div class="offer"></div><div class="list"></div><div class="sorts"></div>'
     + `<mark>메모</mark><textarea rows="2" maxlength="${MEMO}" placeholder="무슨 돈인지 적어 주면 읽고 반영해요"></textarea><div class="act one"><button type="button" class="send" disabled>메모 보내기</button></div><div class="answer"></div></div>`;
   const at = (name) => sheet.querySelector(name), area = at("textarea");
-  let data = given, count = SOME, timer = 0, busy = false;
-  const shut = () => { clearTimeout(timer); sheet.remove(); opened = null; };
+  let data = given, count = SOME, busy = false;
+  const shut = () => {
+    sheet.remove();
+    signal.removeEventListener("abort", shut);
+    if (opened === show) opened = null;
+  };
   const lock = (on) => { busy = on; sheet.querySelectorAll(".act button, .tabs button").forEach((button) => (button.disabled = on)); at(".send").disabled = on || !area.value.trim(); };
   const draw = () => {
     const review = data.reviews.find((one) => one.id === id), list = data.entries.filter((e) => ids.includes(e.id)).sort(late), last = list[0];
     if (!last) return shut();
-    const memo = data.memos.find((one) => one.target === id) || data.memos.find((one) => one.target === group), { regular } = review || {};
+    const memo = data.memos.filter((one) => one.target === id || one.target === group).at(-1), { regular } = review || {};
     at("h3 span").textContent = review?.name || last.name;
     const row = (name, old, now) => `<div class="asset-item"><strong>${name}</strong><div><strong>${old}${now}</strong></div></div>`;
     const changed = (key, write) => (regular.before && key in regular.before ? `<s>${regular.before[key] ? write(regular.before[key]) : "없음"}</s> → ` : "");
@@ -86,14 +90,12 @@ const detail = (given, { id, group, ids }, { act, load }) => {
       + (regular ? `<div class="act"><button type="button" data-decision="reject">${regular.before ? "바꾸지 않기" : "정기 아님"}</button>${approve}</div>` : sorted ? `<div class="act one">${approve}</div>` : "") + "</div>";
     at(".list").innerHTML = `<mark>거래 ${list.length}건</mark>` + rows(list.slice(0, count).map((e) => assetRow(`${longDay(e.date)}${e.time && ` ${e.time}`}`, join(list.some((o) => o.name !== last.name) && assetText(e.name), assetText(e.item), assetText(sourceName(data, e.source))), ASIDE[e.kind] ? won(e.amount) : plus(e.amount, e.kind))))
       + more(list, "list", count);
-    const label = ASIDE[last.kind] || last.category, names = data.categories.filter((name) => name !== UNSORTED);
+    const label = ASIDE[last.kind] || last.category, names = data.categories[last.kind] || [...new Set(Object.values(data.categories).flat())];
     at(".sorts").innerHTML = `<mark>분류</mark><div class="tabs">${names.map((name) => `<button type="button"${name === label ? ' class="on"' : ""}>${assetText(name)}</button>`).join("")}</div>`;
     at(".answer").innerHTML = memo ? `<p class="said">${assetText(memo.text)}</p><p>${memo.state === "reading" ? "메모를 읽고 있어요." : assetText(memo.reply)}</p>` : "";
     lock(busy);
-    clearTimeout(timer);
-    if (memo?.state === "reading") timer = setTimeout(load, WAIT);
   };
-  opened = (fresh) => { data = fresh; draw(); };
+  const show = (opened = (fresh) => { data = fresh; draw(); });
   const decide = (body) => { lock(true); return send(body).then((heard) => { lock(false); return heard === true; }); };
   area.addEventListener("input", () => lock(busy));
   sheet.addEventListener("click", (event) => {
@@ -114,11 +116,11 @@ const detail = (given, { id, group, ids }, { act, load }) => {
       return decide({ action: "memo", target: review ? id : group, text: area.value.trim() }).then((done) => { if (done) { area.value = ""; lock(false); at(".card").scrollTop = at(".card").scrollHeight; } });
     }
   });
-  life.signal.addEventListener("abort", shut, { once: true });
+  signal.addEventListener("abort", shut);
   document.body.append(sheet);
   draw();
 };
-const detailOf = (data, e, feed) => detail(data, { id: data.reviews.find((one) => one.entries.includes(e.id))?.id, group: e.group, ids: data.entries.filter((o) => o.group === e.group).map((o) => o.id) }, feed);
+const detailOf = (data, e, act) => detail(data, { id: data.reviews.find((one) => one.entries.includes(e.id))?.id, group: e.group, ids: data.entries.filter((o) => o.group === e.group).map((o) => o.id) }, act);
 const seoulToday = () => seoul(new Date().toISOString()).slice(0, 10);
 // 값이 있는 가장 이른 달부터 가장 늦은 달까지의 달 이름(YYYY-MM) 목록. 달력과 월별 내역 화면은 이 범위의 달을 한 달씩 넘긴다.
 const range = (data, today) => {
@@ -313,13 +315,13 @@ export function homePage(page, feed) {
     const row = hit("[data-entry]");
     if (row) {
       feelPress();
-      return detailOf(last.data, last.data.entries[+row.dataset.entry], feed);
+      return detailOf(last.data, last.data.entries[+row.dataset.entry], feed.act);
     }
     const review = hit("[data-review]");
     if (review) {
       feelPress();
       const { id, group, entries } = last.data.reviews[+review.dataset.review];
-      return detail(last.data, { id, group, ids: entries }, feed);
+      return detail(last.data, { id, group, ids: entries }, feed.act);
     }
     const decide = hit("[data-decision]");
     if (decide) {
@@ -466,7 +468,7 @@ export function ledgerPage(page, feed, month) {
     } else {
       if (!row) return;
       feelPress();
-      return detailOf(last.data, last.data.entries[+row.dataset.entry], feed);
+      return detailOf(last.data, last.data.entries[+row.dataset.entry], feed.act);
     }
     fill(last);
   });
