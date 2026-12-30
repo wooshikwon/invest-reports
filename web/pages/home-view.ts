@@ -28,6 +28,8 @@ const MINUS = "home-minus";
 const ASIDE = { transfer: "본인 이체", settlement: "카드 대금" };
 // 분류하지 못한 지출과 수입의 분류 이름. 이 분류는 이름 옆 배지로 쓴다.
 const UNSORTED = "확인 필요";
+// 서버가 상대 이름을 읽지 못한 알림의 이름. 이름으로 분류할 수 없어 분류할 거래에서 빼고, 줄을 눌러도 분류를 고르지 않는다. 금액도 읽지 못했으면 0원이다.
+const UNREAD = "읽지 못한 알림";
 // 홈 맨 위 알림 카드의 종류마다 신호등 색과 제목. 카드 모양은 거래 내역 화면의 집행 신호등 카드와 같다.
 const NOTICE = { unpaid: ["red", "카드 대금 미납"], short: ["red", "잔고 부족"], stale: ["orange", "오래된 값"] };
 const card = (color, name, side, text, more = "") => `<div class="trade gate"><div class="top ask"><span><i class="lamp ${color}"></i><b>${name}</b></span><span class="day">${side}</span></div>`
@@ -82,13 +84,13 @@ export function homePage(page, act) {
   };
   // 누르면 `entries[at]`의 이름에 붙일 분류를 고르는 줄.
   const pressed = (row, at) => row.replace('"asset-item"', `"asset-item" role="button" tabindex="0" data-entry="${at}"`);
-  // 거래 한 줄. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다. 지출과 수입 줄을 누르면 그 이름의 분류를 고른다.
+  // 거래 한 줄. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다. 지출과 수입 줄을 누르면 그 이름의 분류를 고른다. 읽지 못한 알림은 누를 수 없다.
   const entry = (e, dated) => {
     const aside = ASIDE[e.kind], unsorted = !aside && e.category === UNSORTED, name = assetText(e.name) + (unsorted ? `<span class="badge">${UNSORTED}</span>` : "");
     const at = join(dated && assetDay(e.date), e.time), sub = join(at, aside || (unsorted ? "" : assetText(e.category)), assetText(sourceName(e.source)));
-    const amount = aside ? won(e.amount) : e.kind === "income" ? `<span class="up">+${won(e.amount)}</span>` : `−${won(e.amount)}`;
+    const amount = aside ? won(e.amount) : e.name === UNREAD && !e.amount ? "금액 모름" : e.kind === "income" ? `<span class="up">+${won(e.amount)}</span>` : `−${won(e.amount)}`;
     const row = assetRow(name, sub, amount);
-    return aside ? row.replace('"asset-item"', '"asset-item aside"') : pressed(row, last.data.entries.indexOf(e));
+    return aside ? row.replace('"asset-item"', '"asset-item aside"') : e.name === UNREAD ? row : pressed(row, last.data.entries.indexOf(e));
   };
   const late = (a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`);
   // 고른 날짜의 목록. 일정을 시각 순서로 쓰고, 이어서 거래와 지출 예정을 쓴다. 시각을 모르는 일정은 맨 뒤에 둔다.
@@ -139,7 +141,7 @@ export function homePage(page, act) {
   const unsorted = ({ entries }) => {
     const names = new Map();
     entries.forEach((e, at) => {
-      if (ASIDE[e.kind] || e.category !== UNSORTED) return;
+      if (ASIDE[e.kind] || e.category !== UNSORTED || e.name === UNREAD) return;
       const held = names.get(e.name) || { name: e.name, at, count: 0, amount: 0, date: "" };
       names.set(e.name, { ...held, count: held.count + 1, amount: held.amount + (e.kind === "income" ? e.amount : -e.amount), date: e.date > held.date ? e.date : held.date });
     });

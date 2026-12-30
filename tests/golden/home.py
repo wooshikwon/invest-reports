@@ -340,6 +340,19 @@ def busy(t: Bench) -> None:
     context.close()
 
 
+def unread(t: Bench) -> None:
+    """읽지 못한 알림은 사용 내역에만 있고, 분류할 거래에 나오지 않으며, 눌러도 분류를 고르지 않는다."""
+    name = "읽지 못한 알림"
+    server, context, page = t.open(setup=lambda server: server.home["entries"].extend(
+        {"id": f"u{i}", "date": fixtures.TODAY, "time": f"20:0{i}", "kind": "spend", "source": source, "name": name, "category": "확인 필요", "amount": amount} for i, source, amount in ((1, "", 0), (2, "c1", 4300))))
+    row = page.locator(".home-entries .asset-item", has_text=name)
+    t.check("읽지 못한 알림은 금액을 모른다고 쓰고, 금액을 읽었으면 금액을 쓴다", row.count() == 2 and "−4,300원" in row.nth(0).inner_text() and "금액 모름" in row.nth(1).inner_text(), row.all_inner_texts())
+    t.check("분류할 거래에 읽지 못한 알림이 없다", name not in page.locator(".unsorted").inner_text())
+    row.nth(1).click()
+    t.check("읽지 못한 알림은 누를 수 없다", page.locator(".home .asset-item[role=button]", has_text=name).count() == 0 and page.locator(".home-sort").count() == 0)
+    context.close()
+
+
 def beat(t: Bench) -> None:
     """홈이 보이는 동안 1분마다 정시 3초 뒤에 홈 값을 받고, 다른 페이지로 넘기면 받지 않는다."""
     server, context, page = t.open(clock=fixtures.NOW + dt.timedelta(seconds=30))
@@ -375,7 +388,7 @@ def layout(t: Bench) -> None:
             context.close()
 
 
-TESTS = {test.__name__: test for test in (pages, assets, failures, calendar, spending, proposals, stale, busy, beat, layout)}
+TESTS = {test.__name__: test for test in (pages, assets, failures, calendar, spending, proposals, stale, busy, unread, beat, layout)}
 
 
 def main() -> int:
