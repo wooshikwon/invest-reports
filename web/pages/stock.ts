@@ -40,7 +40,7 @@ import { gallery, viewer } from "../shared/viewer";
 export const mount = (root, { data }) => stockDetail(data);
 export const unmount = () => {};
 // 종목 뉴스 회차의 급등락 사유(`pages/news.ts` `newsMove`)를 그리는 블록. 사유 값의 지수(`values[티커].index`)의 지수색으로 외곽선을 긋고,
-// 첫 줄에 절 안 말머리(`mark`) 모양의 "급등락 분석"과 회차 시각("5시간 전", `ago`), 물음표 단추를, 둘째 줄에 등락과 지수 대비 초과 등락을 등락 색으로 쓰고, 그 아래에 사유 줄을 문장마다 앞에 점을 둔 목록으로 쓴다.
+// 첫 줄에 절 안 말머리(`mark`) 모양의 "급등락 분석"과 회차 시각("5시간 전", `ago`), 물음표 단추를, 둘째 줄에 회차 시작 앞 12시간의 등락을 등락 색으로 쓰고, 그 아래에 사유 줄을 문장마다 앞에 점을 둔 목록으로 쓴다.
 // 돌려준 블록의 `judge(지금 체결가)`는 블록을 가리거나 보인다. 사유가 없거나, 주가 카드가 보이는 지금 체결가로 한 판정(`shared/moves.ts` `moveShown`)이 거짓이면 가린다.
 // Worker가 답하지 않으면 블록을 그리지 않는다.
 function moveBlock(symbol) {
@@ -69,13 +69,8 @@ function moveBlock(symbol) {
       });
       return [list];
     }));
-    const values = box.appendChild(Object.assign(document.createElement("div"), { className: "move-values" }));
-    const figure = (name, v) => {
-      const item = Object.assign(document.createElement("span"), { textContent: `${name} ` });
-      item.append(Object.assign(document.createElement("b"), { className: tone(v), textContent: `${signed(v)}%` }));
-      return item;
-    };
-    values.append(figure("등락", value.change), figure("지수 대비", value.excess));
+    const change = box.appendChild(Object.assign(document.createElement("div"), { className: "move-change", textContent: "지난 12시간 등락 " }));
+    change.append(Object.assign(document.createElement("b"), { className: tone(value.change), textContent: `${signed(value.change)}%` }));
     const lines = box.appendChild(Object.assign(document.createElement("ul"), { className: "move-lines" }));
     lines.append(...found.lines.map((line) => Object.assign(document.createElement("li"), { textContent: line })));
     judge();

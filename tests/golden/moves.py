@@ -27,7 +27,7 @@ BLOCK = """() => { const page = document.querySelector('#report .issue-page.on')
   const order = [...page.children].map((n) => n.matches('.gauge') ? 'card' : n.matches('.move-box') ? 'move' : n.tagName).filter((n) => n !== 'SPAN');
   if (!box || !box.firstChild) return { order, shown: !!box?.offsetParent, empty: true };
   return { order, shown: !!box.offsetParent, top: [...box.querySelector('.move-top').childNodes].map((n) => n.matches?.('button.help') ? '?' : [n.tagName, n.textContent]),
-    values: [...box.querySelectorAll('.move-values > span')].map((n) => [n.textContent, n.querySelector('b').className, getComputedStyle(n.querySelector('b')).color]),
+    values: [...box.querySelectorAll('.move-change')].map((n) => [n.textContent, n.querySelector('b').className, getComputedStyle(n.querySelector('b')).color]),
     lines: [...box.querySelectorAll(':scope > ul.move-lines > li')].map((li) => [li.textContent, getComputedStyle(li, '::before').content, getComputedStyle(li).paddingLeft]),
     outline: getComputedStyle(box).boxShadow }; }"""
 # 종목 상세의 절 제목 차례와 기업 설명 절의 글.
@@ -96,8 +96,8 @@ def main() -> int:
         check("첫 줄은 말머리 급등락 분석, 회차 시각, 물음표 단추다", block and block["top"] == [["MARK", "급등락 분석"], ["SPAN", "5시간 전"], "?"], str(block and block["top"]))
         marks = page.evaluate(MARK)
         check("급등락 분석 말머리는 h4 말머리와 글자 크기·굵기·칠이 같다", marks[0] == marks[1] and marks[0][0] == "13px", str(marks))
-        check("둘째 줄은 등락과 지수 대비 초과 등락을 오름 색으로 쓴다",
-              block and block["values"] == [["등락 +6.00%", "up", "rgb(255, 92, 92)"], ["지수 대비 +4.10%", "up", "rgb(255, 92, 92)"]], str(block and block["values"]))
+        check("둘째 줄은 지난 12시간 등락을 오름 색으로 쓴다",
+              block and block["values"] == [["지난 12시간 등락 +6.00%", "up", "rgb(255, 92, 92)"]], str(block and block["values"]))
         check("그 아래에 사유 줄을 문장마다 점을 둔 목록으로 쓴다",
               block and block["lines"] == [[line, '"•"', "14px"] for line in fixtures.MOVE_LINES["NVDA"]], str(block and block["lines"]))
         sections = page.evaluate(SECTIONS)
@@ -115,7 +115,7 @@ def main() -> int:
         page.locator("#report .move-box button.help").click()
         capture.settle(page, 400)
         helped = page.evaluate("() => [document.querySelector('.help-card h3').firstChild.textContent, [...document.querySelectorAll('.help-card li b')].map((b) => b.textContent)]")
-        check("물음표 단추는 급등락 기준과 블록이 사라지는 때를 설명한다", helped == ["급등락 분석", ["급등락 기준", "등락", "블록이 사라지는 때"]], str(helped))
+        check("물음표 단추는 급등락 기준과 블록이 사라지는 때를 설명한다", helped == ["급등락 분석", ["급등락 기준", "지난 12시간 등락", "블록이 사라지는 때"]], str(helped))
         page.screenshot(path=str(shots / "move-help.png"))
         page.locator(".help-card").click(position={"x": 5, "y": 5})
 
@@ -144,7 +144,7 @@ def main() -> int:
         page = run.open(f"?r={NASDAQ}&stock=META")
         block = page.evaluate(BLOCK)
         check("기준이 peak인 사유는 반대로 움직여도 블록이 보이고 내림 색을 쓴다",
-              block and block["shown"] and [v[1] for v in block["values"]] == ["down", "down"] and block["values"][0][2] == "rgb(91, 155, 255)", str(block))
+              block and block["shown"] and [v[1] for v in block["values"]] == ["down"] and block["values"][0][2] == "rgb(91, 155, 255)", str(block))
         run.close()
 
         # 바이오 종목의 사유는 바이오 지수색이다.

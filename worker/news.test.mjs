@@ -305,7 +305,7 @@ test("관리 요청은 회차의 기사 목록을 돌려주고 기사 한 편을
   assert.equal((await call("GET", "/admin/articles?round=2026-11-20", { headers: secret })).status, 400);
 });
 
-test("급등락 사유는 등록한 최신 회차의 것만 종목마다 돌려주고, 사유가 없는 다음 회차를 등록하면 null이다", async () => {
+test("급등락 사유는 등록한 최신 회차 앞 12시간 안의 가장 늦은 사유를 종목마다 돌려주고, 12시간 뒤 회차를 등록하면 null이다", async () => {
   const first = reason("2026-11-20-06");
   const posted = await moves("2026-11-20-06", [first]);
   assert.equal(posted.status, 200);
@@ -320,20 +320,22 @@ test("급등락 사유는 등록한 최신 회차의 것만 종목마다 돌려�
   assert.deepEqual(await found.json(), expected);
   assert.deepEqual(await get("/moves?ticker=SAMPA"), expected);
   assert.equal(await get("/moves?ticker=SAMPC"), null);
-  assert.equal((await moves("2026-11-20-18", [reason("2026-11-20-18", { tickers: ["SAMPC"], values: { SAMPC: first.values.SAMPA } })])).status, 200);
+  assert.equal((await moves("2026-11-20-12", [reason("2026-11-20-12", { tickers: ["SAMPB"], values: { SAMPB: first.values.SAMPB } })])).status, 200);
+  assert.deepEqual(await get("/moves?ticker=SAMPB"), expected);
+  await enroll("2026-11-20-12");
   assert.deepEqual(await get("/moves?ticker=SAMPA"), expected);
-  assert.equal(await get("/moves?ticker=SAMPC"), null);
+  assert.equal((await get("/moves?ticker=SAMPB")).round, "2026-11-20-12");
+  assert.equal((await moves("2026-11-20-18", [])).status, 200);
   await enroll("2026-11-20-18");
   assert.equal(await get("/moves?ticker=SAMPA"), null);
-  assert.equal((await get("/moves?ticker=SAMPC")).round, "2026-11-20-18");
-  assert.equal((await moves("2026-11-21-06", [])).status, 200);
-  await enroll("2026-11-21-06");
-  assert.equal(await get("/moves?ticker=SAMPC"), null);
+  assert.equal((await get("/moves?ticker=SAMPB")).round, "2026-11-20-12");
+  await enroll("2026-11-21-00");
+  assert.equal(await get("/moves?ticker=SAMPB"), null);
   const kept = env.NEWS_DO.get("news").ctx.storage.sql.exec("SELECT round FROM reasons ORDER BY round").toArray().map((row) => row.round);
-  assert.deepEqual(kept, ["2026-11-20-06", "2026-11-20-18"]);
+  assert.deepEqual(kept, ["2026-11-20-06", "2026-11-20-12"]);
 });
 
-test("지수 단위 급등락 사유는 등록한 최신 회차에서 종목 값의 지수가 그 지수인 종목만 한 번에 돌려준다", async () => {
+test("지수 단위 급등락 사유는 최신 회차 앞 12시간 안에서 종목마다 가장 늦은 값을 그 지수의 종목만 한 번에 돌려준다", async () => {
   assert.deepEqual(await get("/moves?index=nasdaq"), { round: null, time: null, tickers: {} });
   const first = reason("2026-11-20-06", {
     tickers: ["SAMPA", "SAMPB", "SAMPC"],
@@ -346,16 +348,24 @@ test("지수 단위 급등락 사유는 등록한 최신 회차에서 종목 값
   const found = await call("GET", "/moves?index=nasdaq");
   assert.equal(found.headers.get("Cache-Control"), "public, max-age=60");
   assert.equal(found.headers.get("Access-Control-Allow-Origin"), "*");
-  const pick = (id, { change, excess, first: start, direction, basis }) => ({ id, change, excess, first: start, direction, basis });
+  const pick = (id, { change, excess, first: start, direction, basis }) => ({ id, time: `${id.slice(0, 10)}T${id.slice(11, 13)}:00:00+09:00`, change, excess, first: start, direction, basis });
   assert.deepEqual(await found.json(), {
     round: "2026-11-20-06", time: "2026-11-20T06:00:00+09:00",
     tickers: { SAMPA: pick(first.id, first.values.SAMPA), SAMPB: pick(first.id, first.values.SAMPB), SAMPD: pick(other.id, other.values.SAMPD) },
   });
   assert.deepEqual(await get("/moves?index=biotech"), { round: "2026-11-20-06", time: "2026-11-20T06:00:00+09:00", tickers: { SAMPC: pick(first.id, first.values.SAMPC) } });
   assert.equal((await get("/moves?ticker=SAMPC")).values.SAMPC.index, "biotech");
-  await moves("2026-11-20-18", []);
+  const later = reason("2026-11-20-12", { tickers: ["SAMPA"], values: { SAMPA: { ...first.values.SAMPA, change: -12 } } });
+  await moves("2026-11-20-12", [later]);
+  await enroll("2026-11-20-12");
+  assert.deepEqual(await get("/moves?index=nasdaq"), {
+    round: "2026-11-20-12", time: "2026-11-20T12:00:00+09:00",
+    tickers: { SAMPA: pick(later.id, later.values.SAMPA), SAMPB: pick(first.id, first.values.SAMPB), SAMPD: pick(other.id, other.values.SAMPD) },
+  });
   await enroll("2026-11-20-18");
-  assert.deepEqual(await get("/moves?index=nasdaq"), { round: "2026-11-20-18", time: "2026-11-20T18:00:00+09:00", tickers: {} });
+  assert.deepEqual(Object.keys((await get("/moves?index=nasdaq")).tickers), ["SAMPA"]);
+  await enroll("2026-11-21-00");
+  assert.deepEqual(await get("/moves?index=nasdaq"), { round: "2026-11-21-00", time: "2026-11-21T00:00:00+09:00", tickers: {} });
   for (const path of ["/moves?index=", "/moves?index=kospi", "/moves?index=nasdaq&ticker=SAMPA"]) assert.equal((await call("GET", path)).status, 400, path);
 });
 
@@ -377,7 +387,7 @@ test("같은 회차의 사유를 다시 올리면 그 회차의 사유를 모두
 test("형식에 맞지 않는 급등락 사유와 사유 요청은 400이고 아무것도 쓰지 않는다", async () => {
   const round = "2026-11-20-06", good = reason(round), value = good.values.SAMPA;
   const bad = [
-    "{", JSON.stringify(null), JSON.stringify({ round }), JSON.stringify({ round: "2026-11-20-12", reasons: [] }), JSON.stringify({ round, reasons: {} }),
+    "{", JSON.stringify(null), JSON.stringify({ round }), JSON.stringify({ round: "2026-11-20-09", reasons: [] }), JSON.stringify({ round, reasons: {} }),
     ...[
       { id: "a b" }, { tickers: [] }, { tickers: ["SAMPA", "SAMPA"], values: { SAMPA: value } }, { tickers: ["sampa"], values: { sampa: value } },
       { lines: [] }, { lines: ["가다", "나다", "다다", "라다", "마다", "바다"] }, { lines: ["가다", " "] }, { lines: "가다" },
@@ -401,7 +411,7 @@ test("형식에 맞지 않는 기사, 그림, 목록 요청은 400이고 너무 
   const bad = [
     "{", JSON.stringify(null),
     JSON.stringify(sample("a b", "2026-11-20-06")),
-    JSON.stringify(sample("a1", "2026-11-20-12")),
+    JSON.stringify(sample("a1", "2026-11-20-09")),
     JSON.stringify(sample("a1", "2026-02-30-06")),
     JSON.stringify(sample("a1", "2026-11-20-06", { indices: ["kospi"] })),
     JSON.stringify(sample("a1", "2026-11-20-06", { indices: [] })),
@@ -428,7 +438,7 @@ test("형식에 맞지 않는 기사, 그림, 목록 요청은 400이고 너무 
   assert.equal((await put("a1-1.webp", new Uint8Array(2_000_001))).status, 413);
   assert.equal((await call("PUT", "/images/a1-1.webp", { body: new Uint8Array([1]), headers: { ...secret, "Content-Type": "text/html" } })).status, 400);
   assert.equal((await call("DELETE", "/images?month=2026-13", { headers: secret })).status, 400);
-  for (const body of ["{", JSON.stringify({ round: "2026-11-20-12" }), JSON.stringify({})]) {
+  for (const body of ["{", JSON.stringify({ round: "2026-11-20-09" }), JSON.stringify({})]) {
     assert.equal((await call("POST", "/rounds", { body, headers: secret })).status, 400, body);
   }
   for (const path of ["/list", "/list?index=kospi", "/list?index=nasdaq&page=0", "/list?index=nasdaq&page=x", "/list?ticker=SAMPA&limit=51", "/list?ticker=SAMPA", "/list?index=nasdaq&ticker=SAMPA&limit=3"]) {

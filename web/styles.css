@@ -275,7 +275,7 @@ h3 code.tone-both { background: #6f7984; }
 #report > div.about { margin-top: 4px; }
 #report > div.about p { margin: 0; color: var(--hint); }
 /* 종목 상세의 급등락 분석 블록은 첫 상자의 주가 카드 아래에 둔다. 사유 값 지수의 지수색 1px 외곽선을 두른 상자에, 첫 줄은 절 안 말머리(`mark`)와 같은 지수색 작은 글씨의 "급등락 분석"과 흐린 회차 시각,
-   오른쪽 끝의 물음표 단추를, 둘째 줄은 등락과 지수 대비 초과 등락을 오르면 빨강·내리면 파랑으로 쓰고, 그 아래에 사유 줄을 이슈 문단 색의 점 목록으로 쓴다. 긴 줄이 꺾이면 둘째 줄은 점 뒤 글자에 맞춰 들여 쓴다.
+   오른쪽 끝의 물음표 단추를, 둘째 줄은 지난 12시간 등락을 오르면 빨강·내리면 파랑으로 쓰고, 그 아래에 사유 줄을 이슈 문단 색의 점 목록으로 쓴다. 긴 줄이 꺾이면 둘째 줄은 점 뒤 글자에 맞춰 들여 쓴다.
    외곽선은 리포트 날짜 상자처럼 그림자 대신 안쪽 1px 선으로 그려 네 변의 두께가 같다. */
 /* 블록은 사유 값의 지수색을 `--index`·`--index-to`로 받으므로, 말머리 글자색(`--index-ink`)도 블록 안에서 그 두 색으로 다시 만든다. */
 .move-box { --index-ink: linear-gradient(100deg, var(--index-to) -25%, var(--index) 85%); margin: 20px 0 0; padding: 12px calc(16px - var(--inset)) 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--index); }
@@ -284,9 +284,9 @@ h3 code.tone-both { background: #6f7984; }
 .move-box .move-age { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .move-box .move-top .help { margin-left: auto; }
 .move-box .move-top mark { margin: 0; }
-.move-box .move-values { display: flex; gap: 14px; margin-top: 2px; font-size: 13px; color: var(--hint); font-variant-numeric: tabular-nums; }
-.move-box .move-values b.up { color: #ff5c5c; }
-.move-box .move-values b.down { color: #5b9bff; }
+.move-box .move-change { margin-top: 2px; font-size: 13px; color: var(--hint); font-variant-numeric: tabular-nums; }
+.move-box .move-change b.up { color: #ff5c5c; }
+.move-box .move-change b.down { color: #5b9bff; }
 .move-box .move-lines { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.6; color: var(--hint); }
 .move-box .move-lines li { position: relative; margin: 0; padding-left: 14px; }
 .move-box .move-lines li + li { margin-top: 4px; }

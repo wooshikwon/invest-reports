@@ -284,7 +284,7 @@ def move(round_name: str, ticker: str, change: float, excess: float, first: floa
 
 
 def moves() -> dict:
-    """종목마다 최신 회차의 급등락 사유. 사유가 없는 종목은 키가 없다."""
+    """종목마다 가장 늦은 급등락 사유. 사유가 없는 종목은 키가 없다."""
     return {"NVDA": move(NEWS_ROUND, "NVDA", 6.0, 4.1, 140.0, "up", "close", "nasdaq"),
             "META": move(NEWS_ROUND, "META", -1.2, -2.3, 600.0, "down", "peak", "nasdaq"),
             "AMGN": move(NEWS_ROUND, "AMGN", 4.2, 3.6, 420.0, "up", "close", "biotech")}
@@ -292,7 +292,7 @@ def moves() -> dict:
 
 def news_answer(data_root: Path, path: str, params: dict, reasons: dict | None = None) -> tuple[int, bytes, str]:
     """뉴스 Worker 공개 읽기의 (응답 코드, 본문, 형식). 급등락 사유는 `reasons`(없으면 `moves()`)에서 그 종목의 사유를, 없으면 null을 준다.
-    지수 단위 사유는 `reasons`의 가장 늦은 회차를 최신 회차로 보고, 그 회차 사유의 종목 값 가운데 지수가 그 지수인 종목의 값을 준다. 지수 목록은 `worker/news.js`처럼 모든 회차의 지수 기사를 늦은 회차부터, 같은 회차 안에서는
+    지수 단위 사유는 `reasons`의 가장 늦은 회차를 최신 회차로 보고, 종목마다 사유의 값 가운데 지수가 그 지수인 종목의 값을 그 사유의 회차 시작 시각과 함께 준다. 지수 목록은 `worker/news.js`처럼 모든 회차의 지수 기사를 늦은 회차부터, 같은 회차 안에서는
     첫 종목의 변동률이 큰 기사부터, 같으면 ID 순으로, 변동률이 없는 기사는 그 회차의 맨 뒤에 놓고 `page`번째 장의 `NEWS_PAGE`편을 준다. 종목 목록은 그 종목을 단 최신 기사 `limit`편을
     회차 시작 시각이 늦은 기사부터, 같으면 ID 순으로 준다."""
     articles = sorted(news(), key=lambda a: (-a["start"].timestamp(), a["id"]))
@@ -310,8 +310,8 @@ def news_answer(data_root: Path, path: str, params: dict, reasons: dict | None =
     if path == "moves" and "index" in params:
         found = list((moves() if reasons is None else reasons).values())
         latest = max((reason["round"] for reason in found), default=NEWS_ROUND)
-        tickers = {ticker: {key: value[key] for key in ("change", "excess", "first", "direction", "basis")} | {"id": reason["id"]}
-                   for reason in found if reason["round"] == latest for ticker, value in reason["values"].items() if value["index"] == params["index"][0]}
+        tickers = {ticker: {key: value[key] for key in ("change", "excess", "first", "direction", "basis")} | {"id": reason["id"], "time": reason["time"]}
+                   for reason in found for ticker, value in reason["values"].items() if value["index"] == params["index"][0]}
         return reply({"round": latest, "time": f"{latest[:10]}T{latest[11:]}:00:00+09:00", "tickers": tickers})
     if path == "moves":
         return reply((moves() if reasons is None else reasons).get(params["ticker"][0]))

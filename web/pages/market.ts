@@ -68,13 +68,13 @@ export function indexMap(head, map, index, date, watch) {
   // 칸 색은 보합의 무채색 회색에서 출발해 등락률의 크기만큼 빨강이나 파랑의 채도를 올리고, 2.5%부터는 가장 선명한 색으로 칠한다.
   const shade = (change) => `color-mix(in oklab, ${change > 0 ? "#ec3b47" : "#1f78ee"} ${Math.round(100 * Math.min(1, Math.abs(change) / 2.5))}%, #3a3d44)`;
   let tip = null, width = 0;
-  // 급등락 사유 {회차 시작 시각, 종목마다 사유 값}. 받기 전이거나 받지 못하면 null이다.
+  // 급등락 사유 {최신 회차 시작 시각, 종목마다 사유 값}. 사유 값의 `time`은 그 사유의 회차 시작 시각이다. 받기 전이거나 받지 못하면 null이다.
   let moves = null;
   const outline = () => {
     if (!moves) return;
     board.querySelectorAll(":scope > button").forEach((tile) => {
       const value = moves.tickers[tile.stock.symbol];
-      const shown = !!value && moveShown(value, moves.time, quote(tile.stock)[0] ?? run(tile.stock).regular.price);
+      const shown = !!value && moveShown(value, value.time, quote(tile.stock)[0] ?? run(tile.stock).regular.price);
       tile.classList.toggle("move", shown);
       tile.classList.toggle("up", shown && value.direction === "up");
       tile.classList.toggle("down", shown && value.direction !== "up");

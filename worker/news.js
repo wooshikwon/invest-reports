@@ -2,6 +2,7 @@
 //
 // 종목 뉴스 배치는 회차를 마치면 `PUT /images/{이름}`으로 그림을, `POST /articles`로 기사를, `POST /moves`로 급등락 사유를 올리고, 마지막에 `POST /rounds`로 회차를 등록한다.
 // 기사가 0편인 회차도 등록하므로, 등록한 회차 가운데 시작 시각이 가장 늦은 회차가 최신 회차다. 등록하기 전의 회차는 지수 목록에 보이지 않고, 그 회차의 사유도 돌려주지 않는다.
+// 사유는 최신 회차 시작 시각 앞 `MOVE_SPAN` 안에 시작한 회차 가운데 그 종목을 단 가장 늦은 회차의 것을 돌려준다.
 // 기사와 목록 정보, 급등락 사유는 SQLite Durable Object `News`의 객체 하나(`news`)에 둔다. 그림은 `Images`에 두고, 그림을 올린 달(서울 시각)마다 객체 하나(`images-{YYYY-MM}`)를 쓴다.
 // `News`는 그림 이름마다 올린 달을 적어 두고, `GET /images/{이름}`은 그 달의 객체에서 그림을 읽는다.
 //
@@ -12,9 +13,9 @@
 // - `GET /list?ticker={티커}&limit={1~50}`: 그 종목을 단 최신 기사. 회차 시작 시각이 늦은 기사부터 놓는다
 // - `GET /articles/{ID}`: 기사 한 편. 소제목 줄(`subheads`)이 없이 올린 기사는 빈 목록을 돌려준다
 // - `GET /images/{이름}`: 그림
-// - `GET /moves?ticker={티커}`: 최신 회차에 그 종목을 단 급등락 사유 `{id, round, time, tickers, lines, sources, values}`(`time`은 회차 시작 시각). 없으면 null이다
-// - `GET /moves?index={nasdaq|biotech}`: 최신 회차의 이름·시작 시각과, 그 회차 사유의 종목 값 가운데 지수가 `index`인 종목마다 `{id, change, excess, first, direction, basis}`(`tickers`).
-//   등록한 회차가 없으면 회차가 null이고 `tickers`가 빈다
+// - `GET /moves?ticker={티커}`: 그 종목을 단 가장 늦은 급등락 사유 `{id, round, time, tickers, lines, sources, values}`(`time`은 회차 시작 시각). 없으면 null이다
+// - `GET /moves?index={nasdaq|biotech}`: 최신 회차의 이름·시작 시각과, 종목마다 가장 늦은 사유의 값 가운데 지수가 `index`인 종목마다 `{id, time, change, excess, first, direction, basis}`(`tickers`).
+//   종목마다 그 사유의 회차 시작 시각(`time`)을 함께 준다. 등록한 회차가 없으면 회차가 null이고 `tickers`가 빈다
 // 쓰기와 관리 요청은 비밀 헤더 `X-News-Secret`이 비밀 값 `NEWS_SECRET`과 같을 때만 받고, 다르면 401이다.
 // - `POST /articles`: 기사 한 편을 올린다. 같은 ID를 다시 올리면 덮어쓴다
 // - `POST /rounds`: 본문 `{"round": 회차}`의 회차를 등록한다
@@ -28,7 +29,7 @@ import { DurableObject } from "cloudflare:workers";
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-const ROUND = /^(\d{4}-\d{2}-\d{2})-(06|18)$/;
+const ROUND = /^(\d{4}-\d{2}-\d{2})-(00|06|12|18)$/;
 const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,11}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const TYPE = /^image\/[a-z0-9.+-]+$/;
@@ -39,6 +40,8 @@ const BASES = new Set(["close", "peak"]);
 const SUBHEADS = 3;
 // 급등락 사유 한 묶음의 줄 수 상한.
 const LINES = 5;
+// 급등락 사유를 돌려주는 기간. 회차가 급등락을 판정하는 12시간 구간과 같다.
+const MOVE_SPAN = 12 * 3600000;
 // 지수 목록 한 장의 기사 수.
 const PAGE_SIZE = 10;
 // SQLite Durable Object는 값 하나와 행 하나를 2MB까지 받는다. 기사 요청 본문과 그림 본문을 이 크기로 막는다.
@@ -204,24 +207,29 @@ export class News extends DurableObject {
     });
   }
 
-  // 등록한 회차 가운데 시작 시각이 가장 늦은 회차에서 그 종목을 단 사유. 없으면 null이다.
+  // 등록한 회차 가운데 최신 회차 시작 시각 앞 `MOVE_SPAN` 안에 시작한 회차의 사유. 늦은 회차부터, 같은 회차 안에서는 ID 순으로 놓는다.
+  #recent(where = "", ...bindings) {
+    return this.ctx.storage.sql.exec(`SELECT r.id, r.round, r.tickers, r.body FROM reasons r JOIN rounds d ON d.round = r.round
+      WHERE d.start > (SELECT MAX(start) FROM rounds) - ? ${where} ORDER BY d.start DESC, r.id`, MOVE_SPAN, ...bindings).toArray();
+  }
+
+  // 그 종목을 단 가장 늦은 사유. 없으면 null이다.
   move(ticker) {
-    const [row] = this.ctx.storage.sql.exec(`SELECT r.id, r.round, r.tickers, r.body FROM reasons r
-      JOIN reason_tickers t ON t.reason = r.id AND t.round = r.round
-      WHERE t.ticker = ? AND r.round = (SELECT round FROM rounds ORDER BY start DESC LIMIT 1) ORDER BY r.id LIMIT 1`, ticker).toArray();
+    const [row] = this.#recent("AND EXISTS (SELECT 1 FROM reason_tickers t WHERE t.reason = r.id AND t.round = r.round AND t.ticker = ?)", ticker);
     return row ?? null;
   }
 
-  // 등록한 회차 가운데 시작 시각이 가장 늦은 회차와, 그 회차 사유의 종목 값 가운데 지수가 `index`인 종목마다 {사유 ID, 등락, 초과 등락, 구간 첫 체결가, 방향, 기준}.
-  // 한 종목을 단 사유가 둘이면 `move`처럼 ID가 앞선 사유의 값이다. 등록한 회차가 없으면 회차가 null이다.
+  // 등록한 회차 가운데 시작 시각이 가장 늦은 회차와, 종목마다 가장 늦은 사유의 값 가운데 지수가 `index`인 종목마다 {사유 ID, 회차 시작 시각, 등락, 초과 등락, 구간 첫 체결가, 방향, 기준}.
+  // 한 종목을 단 사유가 둘이면 `move`가 고르는 사유의 값이다. 등록한 회차가 없으면 회차가 null이다.
   moves(index) {
     const sql = this.ctx.storage.sql;
     const [round] = sql.exec("SELECT round FROM rounds ORDER BY start DESC LIMIT 1").toArray();
-    const tickers = {};
-    const rows = round ? sql.exec("SELECT id, body FROM reasons WHERE round = ? ORDER BY id", round.round).toArray() : [];
-    for (const row of rows) {
+    const tickers = {}, seen = new Set();
+    for (const row of this.#recent()) {
+      const { time } = started(row.round);
       for (const [ticker, { index: name, change, excess, first, direction, basis }] of Object.entries(JSON.parse(row.body).values)) {
-        if (name === index && !(ticker in tickers)) tickers[ticker] = { id: row.id, change, excess, first, direction, basis };
+        if (name === index && !seen.has(ticker)) tickers[ticker] = { id: row.id, time, change, excess, first, direction, basis };
+        seen.add(ticker);
       }
     }
     return { round: round?.round ?? null, tickers };
