@@ -12,7 +12,7 @@ import { feelPress } from "../shared/telegram";
 import { MODE, wake } from "../shared/voice";
 // 대화 조각. 대화 화면의 글씨는 모두 이 조각에 있고, 공개 화면(`chat.ts`)은 본인을 확인한 뒤에만 이 파일을 `import()`로 불러온다.
 // 두 모드는 같은 대화(`chat-core.ts`)와 같은 A2UI 화면(`chat-screen.ts`)을 쓴다. 화면 아래 줄(`.chat-row`)의 왼쪽 끝에는 뒤로가기 단추를, 가운데와 오른쪽에는 모드마다의 단추(`tools`)를 둔다.
-// 오른쪽으로 밀거나 제목 띠의 목록 단추를 누르면 대화의 목록이 있는 사이드바(`chat-side.ts`)를 연다.
+// 왼쪽으로 밀거나 제목 띠의 목록 단추를 누르면 대화의 목록이 있는 사이드바(`chat-side.ts`)를 연다. 오른쪽으로 밀면 뒤로 간다.
 // 자판이 올라오면 화면을 자판 위에 남은 높이에 맞춘다(`typing`).
 export function chatPage(page, { signal, mode, id, state, deny }) {
   const feed = homeFeed(signal, () => {}, () => {}), row = Object.assign(document.createElement("div"), { className: "chat-row" }), bar = document.getElementById("issue-bar");
@@ -35,7 +35,7 @@ export function chatPage(page, { signal, mode, id, state, deny }) {
     enter(name, false);
   };
   const modes = { voice: voiceMode(core, page, signal, () => turn("text")), text: textMode(core, signal, () => turn("voice")) };
-  const side = sidebar(page, bar, core, signal, () => view, jobsPanel(page, bar, { ask: core.ask, open: core.open, signal }));
+  const side = sidebar(page, bar, core, signal, () => view, back, jobsPanel(page, bar, { ask: core.ask, open: core.open, signal }));
   // 대화가 부르는 화면. 모드의 화면을 그릴 때 목록 단추의 점도 함께 그린다.
   const seen = { get voice() { return view.voice; }, begin: (run) => view.begin(run), sound: (...given) => view.sound(...given), end: (run) => view.end(run), draw: () => { view.draw(); side.draw(); } };
   const room = () => {

@@ -534,6 +534,11 @@ class Talk:
             return 200, {"jobs": self.jobs}
         if body["kind"] == "talks":
             return 200, {"talks": self.talks()}
+        if body["kind"] == "drop":
+            if any(run["talk"] == body["talk"] and run["stage"] == "think" for run in self.runs.values()):
+                return 409, {"error": "아직 답하고 있는 대화예요. 답이 끝난 뒤에 지워 주세요."}
+            self.turns = [turn for turn in self.turns if turn["talk"] != body["talk"]]
+            return 200, {"talks": self.talks()}
         if body["kind"] == "history":
             talk = next(turn["talk"] for turn in self.turns if turn["id"] == body["before"])
             before = [turn for turn in self.turns if turn["id"] < body["before"] and turn["talk"] == talk]

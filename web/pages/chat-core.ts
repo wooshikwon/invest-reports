@@ -130,6 +130,8 @@ export function conversation({ signal, feed, view, deny }) {
   };
   // 대화의 목록. 마지막 말이 새것부터다.
   core.talks = () => once({ kind: "talks" }).then((value) => value.talks);
+  // 대화를 지우고 남은 목록을 받는다.
+  core.drop = (talk) => once({ kind: "drop", talk }).then((value) => value.talks);
   // 앞의 말 30개를 받는다.
   core.past = () => {
     if (!more || asking) return asking;

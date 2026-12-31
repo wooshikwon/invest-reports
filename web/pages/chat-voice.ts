@@ -162,13 +162,13 @@ export function voiceMode(core, page, signal, turn) {
       return dot;
     }));
   };
-  // 손가락을 왼쪽으로 밀면 지난 화면을, 오른쪽으로 밀면 새 화면을 본다. 왼쪽으로 넘길 화면이 없으면 끌리다 제자리로 돌아오고, 오른쪽으로 넘길 화면이 없으면 사이드바(`chat-side.ts`)가 열린다(`spare`).
+  // 손가락을 왼쪽으로 밀면 지난 화면을, 오른쪽으로 밀면 새 화면을 본다. 왼쪽으로 넘길 화면이 없으면 사이드바(`chat-side.ts`)가 열리고, 오른쪽으로 넘길 화면이 없으면 뒤로 간다(`spare`).
   const beside = (dx) => {
     const i = spot(seen);
     if (dx < 0) return core.deck[i + 1];
     return i > 0 ? core.deck[i - 1] : i === 0 && !fresh ? null : undefined;
   };
-  const spare = (dx) => dx > 0 && beside(dx) === undefined;
+  const spare = (dx) => beside(dx) === undefined;
   page.addEventListener("pointerdown", (event) => {
     moved = false;
     drag = on && event.isPrimary && !event.target.closest("input, textarea, .chat-row") && (seen === null || event.target.closest(".chat-screens")) ? { x: event.clientX, y: event.clientY, at: performance.now(), dx: 0 } : null;
@@ -229,7 +229,7 @@ export function voiceMode(core, page, signal, turn) {
   set("open");
   signal.addEventListener("abort", light.rest, { once: true });
   return {
-    voice: true, nodes: [box, ball], tools: [el("span"), keys], draw, spare: () => spare(1),
+    voice: true, nodes: [box, ball], tools: [el("span"), keys], draw, spare,
     // 대화를 열면 마이크 허용을 묻고 바로 끈 뒤, 대화를 여는 요청이 끝나면 다시 켜서 듣는다. 글 모드에서 바꿨으면 바로 듣는다.
     enter: (first) => {
       on = true;
