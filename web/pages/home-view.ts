@@ -46,7 +46,7 @@ const sourceName = ({ accounts, cards }, id) => [...accounts, ...cards].find((so
 const plus = (v, kind) => (kind === "income" ? `<span class="up">+${won(v)}</span>` : `−${won(v)}`);
 // 거래 줄과 알림의 날짜. "MM/DD"로 쓴다. 은행·카드 알림은 처음 나타난 시각(`at`)을 "MM/DD HH:MM"으로 쓴다.
 export const slashDay = (day) => day.slice(5).replace("-", "/");
-const since = ({ at }) => `${slashDay(at.slice(0, 10))} ${at.slice(11, 16)}`;
+export const since = ({ at }) => `${slashDay(at.slice(0, 10))} ${at.slice(11, 16)}`;
 // 거래 한 줄. 이름 아래에 날짜와 시각("MM/DD HH:MM"), 산 물건(`item`)을, 금액 아래에 결제한 계좌나 카드를 쓴다. 분류는 거래 상자에만 쓴다. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다.
 // 분류를 바꿀 수 있는 거래(`group`이 있는 거래)와 본인 이체, 카드 대금을 누르면 거래 상자를 연다. 날짜를 따로 쓴 목록에서는 날짜를 뺀다(`dated`).
 const entry = (data, e, dated = true) => {

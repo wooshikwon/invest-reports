@@ -148,3 +148,18 @@ export function alertBell() {
     descend({ alerts: "1" });
   });
 }
+// 본인 화면은 알림 단추 왼쪽에 연결 단추를 단다. 누르면 연결된 서버 화면(`?links=1`, `pages/links.ts`)을 연다. 본인 계정인지는 홈 페이지와 함께 정하므로, 홈을 넣고 뺄 때 `on`으로 단추도 달고 뗀다(`pages/home.ts`).
+export function linkButton(on) {
+  const bell = masthead.querySelector(".alert-bell"), own = on && !!bell;
+  masthead.querySelector(".link-button")?.remove();
+  masthead.classList.toggle("linked", own);
+  if (!own) return;
+  const button = Object.assign(document.createElement("button"), { type: "button", className: "link-button",
+    innerHTML: '<svg viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="4.6" cy="10" r="2.4"/><circle cx="15.4" cy="4.9" r="2.4"/><circle cx="15.4" cy="15.1" r="2.4"/><path d="M7 10h1.4a4.9 4.9 0 0 0 3.8-1.8l1.6-2M8.4 10a4.9 4.9 0 0 1 3.8 1.8l1.6 2"/></g></svg>' });
+  button.setAttribute("aria-label", "연결된 서버");
+  bell.before(button);
+  button.addEventListener("click", () => {
+    feelPress();
+    descend({ links: "1" });
+  });
+}

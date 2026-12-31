@@ -7,6 +7,7 @@
 - 홈의 내 자산은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다. 금액 단위와 가리기는 홈과 투자 페이지가 함께 바뀐다. 은행·카드 알림은 내 자산 아래에 있다.
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
 - 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림, 일정 제안을 한 목록에 쓴다. 누르면 자산 상세 내역 화면, 그 지수의 거래 내역 화면, 그 날짜를 고른 홈을 연다. 투자 페이지에는 알림을 두지 않는다. 누른 알림은 흐려지고, 읽지 않은 알림이 있는 동안 알림 단추에 빨간 점이 있다. 본인이 아니면 알림 설정만 있다.
+- 본인 화면의 머리 상자는 알림 단추 왼쪽에 연결 단추를 두고, 이름과 시세, 지수 단추와 겹치지 않는다. 누르면 연결된 서버 화면을 연다. 화면은 정상인 항목의 수와 확인할 연결을 쓰고, 묶음을 누르면 항목을 펼친다. 받은 값은 기기에 남지 않는다. 받지 못하면 이유와 다시 시도 단추를 쓰고, 본인이 아니면 단추도 값도 없다.
 - 거래 상자는 화면의 60%를 넘지 않고, 띄운 동안 뒤의 페이지는 움직이지 않는다.
 - 자산 상세 내역 단추는 보던 달의 자산 상세 내역 화면을 열고, 뒤로 가면 보던 달의 홈으로 돌아온다. 자산 상세 내역 화면은 고른 기간의 그림 카드 세 장과 거래를 보인다. 마지막 절의 정기 지출 항목은 어느 달에서나 같다.
 - 지수 밖 종목은 나스닥 화면의 상세 보유 종목에만 있고, 지수 금액에 들어가지 않는다.
@@ -34,7 +35,7 @@ import runtime
 
 PAGES = ["홈", "라이프", "투자", "지수", "시장"]
 # 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대는 보지 않는다.
-LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .life):not(.off), .ledger");
+LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .life):not(.off), .ledger, .links-page");
   if (document.documentElement.scrollWidth > wide) bad.push("문서 폭 " + document.documentElement.scrollWidth);
   for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("nav.jump *")]) {
     const box = node.getBoundingClientRect(); if (!box.width || node.closest("svg")) continue;
@@ -709,6 +710,102 @@ def alerts(t: Bench) -> None:
     context.close()
 
 
+# 머리 상자에서 보이는 이름이나 시세, 지수 단추, 연결 단추, 알림 단추의 [이름, 왼쪽 끝, 오른쪽 끝, 세로 가운데]. 연결 단추와 알림 단추는 그림의 자리로 잰다.
+BAR = """() => ["#page-name", "#ticker", ".index-pick", ".link-button svg", ".alert-bell svg"].map((name) => [name, document.querySelector(name)]).filter(([, node]) => node?.getClientRects().length && getComputedStyle(node).opacity !== "0")
+  .map(([name, node]) => { const box = node.getBoundingClientRect(); return [name, box.left, box.right, box.top + box.height / 2]; })"""
+
+
+def links(t: Bench) -> None:
+    """머리 상자의 연결 단추와 연결된 서버 화면."""
+    apart = lambda bar: all(a[2] <= b[1] for a, b in zip(bar, bar[1:])) and max(one[3] for one in bar) - min(one[3] for one in bar) <= 1
+    ends = [".link-button svg", ".alert-bell svg"]
+    for width in (360, 390):
+        server, context, page = t.open(width=width)
+        for name in PAGES:
+            if name != "홈":
+                capture.turn(page, name)
+            bar = page.evaluate(BAR)
+            want = ["#page-name", *([] if name in PAGES[:2] else [".index-pick"]), *ends]
+            t.check(f"{width}px {name} 페이지의 머리 상자는 연결 단추 오른쪽에 알림 단추를 두고 겹치지 않는다", [one[0] for one in bar] == want and apart(bar), bar)
+        page.evaluate("scrollTo(0, 500)")
+        page.wait_for_timeout(400)
+        bar = page.evaluate(BAR)
+        t.check(f"{width}px에서 붙은 머리 상자의 시세가 단추와 겹치지 않고 다 보인다", [one[0] for one in bar] == ["#ticker", ".index-pick", *ends] and apart(bar) and page.evaluate("(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector('#ticker'))"), bar)
+        page.evaluate("scrollTo(0, 0)")
+        page.wait_for_timeout(400)
+        t.shot(page, f"links-bar-{width}")
+        look = "(node) => { const box = node.getBoundingClientRect(), at = getComputedStyle(node); return [box.width, box.height, at.color, node.querySelector('[stroke-width]').getAttribute('stroke-width')]; }"
+        seen = [page.locator(name).evaluate(look) for name in ends]
+        t.check("두 단추의 그림은 크기, 색, 선 굵기가 같다", seen[0] == seen[1], seen)
+        page.evaluate("window.__same = 1")
+        page.locator(".link-button").click()
+        capture.settle(page)
+        t.check("연결 단추는 문서를 다시 열지 않고 연결된 서버 화면을 연다", page.evaluate("window.__same") == 1 and page.locator("#issue-bar").inner_text() == "연결된 서버" and "links=1" in page.url, page.url)
+        text = page.locator(".links-page").inner_text()
+        t.check("정상인 항목의 수와 확인한 시각을 쓴다", page.locator(".links-sum").inner_text() == "22개 가운데 19개가 정상이에요" and page.locator(".links-note").inner_text() == "11/19 23:45에 확인했어요. 꺼 둔 1개는 빼고 셌어요.", text[:120])
+        found = page.locator(".link").evaluate_all("(list) => list.map((node) => [node.querySelector('strong').textContent, node.querySelector('.state').textContent, node.querySelector('.lamp').className.trim(), node.querySelector('.asset-item > :last-child small')?.textContent ?? '', !!node.querySelector('p')])")
+        t.check("확인할 연결은 급한 순서로 이유와 함께 쓴다", found == [["기업 공시", "오류", "lamp red", "11/18 05:40", True], ["카드 결제 알림", "늦음", "lamp orange", "11/15 12:20", True], ["알림 봇", "기다리는 중", "lamp", "", True]], found)
+        groups = page.locator(".links-page .cycle")
+        states = groups.locator(".state").all_inner_texts()
+        t.check("묶음 여섯은 접혀 있고 확인할 항목의 수를 쓴다", states == ["정상", "1개 확인", "정상", "1개 확인", "정상", "1개 확인"] and page.locator(".cycle[aria-expanded=true]").count() == 0, states)
+        t.shot(page, f"links-{width}", True)
+        groups.nth(1).click()
+        page.wait_for_timeout(100)
+        opened = page.locator(".cycle + .rows .link").evaluate_all("(list) => list.map((node) => [node.querySelector('strong').textContent, node.querySelector('small').innerText, node.querySelector('.state').textContent])")
+        t.check("누른 묶음만 항목을 펼친다", [one[0] for one in opened] == ["은행 입출금 알림", "카드 결제 알림", "카카오톡 메시지", "주문 메일"] and [one[2] for one in opened] == ["정상", "늦음", "꺼 둠", "정상"] and "Gmail" in opened[3][1], opened)
+        server.links["groups"][1]["items"][1] |= {"state": "ok", "last": "2026-11-19T23:44:00+09:00", "note": ""}
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        capture.settle(page)
+        t.check("새로 받은 상태로 바꾸고 펼친 묶음은 그대로 둔다", page.locator(".links-sum").inner_text() == "22개 가운데 20개가 정상이에요" and page.locator(".cycle[aria-expanded=true]").count() == 1 and groups.nth(1).locator(".state").inner_text() == "정상", page.locator(".links-sum").inner_text())
+        for i in (0, 2, 3, 4, 5):
+            groups.nth(i).click()
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{width}px 연결된 서버 화면에 넘침·접힘·잘림이 없다", not bad and page.locator(".cycle + .rows .link").count() == 23, bad)
+        text = page.locator(".links-page").inner_text()
+        t.check("문장은 해요체이고 가운데점으로 잇지 않는다", "·" not in text and not re.findall(r"[가-힣]+다(?=[.\n]|$)", text), text[:200])
+        t.shot(page, f"links-open-{width}", True)
+        t.check("기기에 연결 상태가 남지 않는다", not any(word in stored(page) for word in ("OwnTracks", "yfinance", "카드 결제 알림")))
+        page.locator("button.back").click()
+        capture.settle(page)
+        t.check("뒤로 가면 떠난 페이지로 돌아오고 연결 단추가 하나 있다", page.locator("nav.jump button.on").inner_text().strip() == "시장" and page.locator(".link-button").count() == 1, page.url)
+        context.close()
+
+    server, context, page = t.open(setup=lambda server: [item.update(state="ok", note="") for group in server.links["groups"] for item in group["items"]])
+    page.locator(".link-button").click()
+    capture.settle(page)
+    t.check("모두 정상이면 확인할 연결이 없다", page.locator(".links-sum").inner_text() == "23개가 모두 정상이에요" and "확인할 연결" not in page.locator(".links-page").inner_text(), page.locator(".links-page").inner_text()[:120])
+    for status, why in ((500, "홈 서버에 연결하지 못했어요."), (504, "홈 서버의 답이 늦어요.")):
+        server.home_status = status
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        capture.settle(page)
+        text = page.locator(".links-page").inner_text()
+        t.check(f"그린 뒤 {status}이면 그린 값 위에 이유를 쓴다", "연결 끊김" in text and why in text and "23개가 모두 정상이에요" in text, text[:120])
+    t.shot(page, "links-lost-390")
+    page.reload(wait_until="networkidle")
+    capture.settle(page)
+    text = page.locator(".links-page").inner_text()
+    t.check("한 번도 받지 못하면 이유와 다시 시도 단추만 쓴다", "홈 서버의 답이 늦어요." in text and "정상" not in text and page.locator("[data-retry]").count() == 1, text)
+    t.shot(page, "links-failed-390")
+    server.home_status = None
+    page.locator("[data-retry]").click()
+    capture.settle(page)
+    t.check("다시 시도해 받으면 연결 상태를 그린다", page.locator(".links-sum").count() == 1)
+    server.home_status = 403
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    t.check("본인이 아니라고 답하면 그린 값을 지운다", page.locator(".links-page .link, .links-page .cycle").count() == 0 and "본인 계정에서만 볼 수 있어요." in page.locator(".links-page").inner_text())
+    context.close()
+
+    server, context, page = t.open(uid=2, width=360)
+    bar = page.evaluate(BAR)
+    t.check("본인이 아닌 화면에는 연결 단추가 없고 알림 단추는 있다", [one[0] for one in bar] == ["#page-name", ".index-pick", ".alert-bell svg"], bar)
+    page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&links=1", wait_until="networkidle")
+    capture.settle(page)
+    t.check("본인이 아니면 주소로 열어도 연결 상태와 조각을 받지 않는다", "본인 계정에서만 볼 수 있어요." in page.locator(".links-page").inner_text() and not any("-view" in request.url for request in page.requests), page.locator(".links-page").inner_text())
+    t.shot(page, "links-other-360")
+    context.close()
+
+
 def modal(t: Bench) -> None:
     """거래 상자는 화면의 60%를 넘지 않고, 상자를 밀면 상자 안만 움직인다."""
     server, context, page = t.open(setup=lambda server: setattr(server, "home", fixtures.home_busy()))
@@ -1359,7 +1456,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
 
 
 def main() -> int:
