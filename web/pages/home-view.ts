@@ -175,7 +175,8 @@ const photo = (id) => {
 };
 // 사진 칸(`data-photo`가 있는 요소)에 사진을 받아 넣는다. 받지 못한 칸(`lost`)은 누르면 다시 받는다.
 export const develop = (box) => photo(box.dataset.photo).then((src) => { box.classList.remove("lost"); box.querySelector("img").src = src; }, () => box.classList.add("lost"));
-const pictures = (list) => (list.length ? `<div class="photos">${list.map(({ id }) => `<button type="button" class="photo" data-photo="${id}" aria-label="사진 크게 보기"><img alt=""></button>`).join("")}</div>` : "");
+// 아이폰에서 받은 사진은 아래에 찍은 시각과 장소를 쓴다.
+const pictures = (list) => (list.length ? `<div class="photos">${list.map(({ id, time, place }) => `<div><button type="button" class="photo" data-photo="${id}" aria-label="사진 크게 보기"><img alt=""></button>${time ? `<small>${assetText([time, place].filter(Boolean).join(" "))}</small>` : ""}</div>`).join("")}</div>` : "");
 // 글과 사진을 적는 상자. 메모 상자(`noteSheet`)와 식사 상자(`meal-view.ts`)가 함께 쓴다. 적어 둔 기록(`record`)을 고치거나, 없으면 새로 적는다. `action`은 요청의 이름, `word`는 물음에 쓰는 기록의 이름이다.
 // `body`는 적는 칸이고, `open(sheet, ready)`가 칸을 채운 뒤 칸을 읽는 함수를 돌려준다. `read(kept)`는 서버에 있는 기록이면 고치는 값을, 아니면 더하는 값을 내고, `able(count)`는 사진이 `count`장일 때 저장할 수 있는지를, `flaw()`는 보낼 수 없는 값의 안내를 낸다. 칸이 바뀌면 `ready`를 부른다.
 // 저장하면 글, 뺀 사진, 더한 사진의 차례로 보낸다. 바꾸지 않은 글은 보내지 않지만, 확인받지 않은 기록(`settled`가 거짓)은 그대로도 보낸다. 일부만 보냈으면 상자를 열어 두고, 다시 저장하면 남은 것만 보낸다. 저장하지 않은 내용이 있으면 닫기 전에 묻는다.

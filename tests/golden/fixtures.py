@@ -193,7 +193,7 @@ def home() -> dict:
         "goals": goals(),
         "weather": weather(),
         "notes": [{"id": "n1", "day": "2026-11-17", "time": "", "text": "우산을 두고 나왔다.\n돌아오는 길에 비가 그쳤다.", "photos": []},
-                  {"id": "n2", "day": TODAY, "time": "12:40", "text": "새로 생긴 가게에서 점심. 국물이 진하고 자리가 넓어서 다음에 또 와야지.", "photos": [{"id": "p1", "width": 1200, "height": 900}, {"id": "p2", "width": 900, "height": 1200}, {"id": "p3", "width": 1600, "height": 1000}]}],
+                  {"id": "n2", "day": TODAY, "time": "12:40", "text": "새로 생긴 가게에서 점심. 국물이 진하고 자리가 넓어서 다음에 또 와야지.", "photos": [{"id": "p1", "width": 1200, "height": 900}, {"id": "p2", "width": 900, "height": 1200, "time": "12:38", "place": "시험시 가나구 하나동"}, {"id": "p3", "width": 1600, "height": 1000, "time": "12:52", "place": ""}]}],
         "briefing": {"day": TODAY, "lead": "저녁에 모임이 있고, 서류를 챙겨야 하는 날이에요.", "parts": [
             {"id": "plans", "name": "일정과 할 일", "lines": ["10:30에 회의실에서 정기 회의가 있어요.", "19:00에 저녁 모임이 있어요."]},
             {"id": "money", "name": "나갈 돈", "lines": ["오늘 나갈 돈은 정기 상대 둘 35,000원이에요."]},
