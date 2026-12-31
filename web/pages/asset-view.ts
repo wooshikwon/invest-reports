@@ -26,12 +26,13 @@ export const CHEVRON = '<svg width="18" height="18" viewBox="0 0 16 16" aria-hid
 // 켜고 끄는 단추와 할 일 줄의 체크 표시.
 export const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6"/><path d="M5.2 8.2l1.9 1.9 3.7-3.9"/></svg>';
 export const assetDay = (date) => `${+date.slice(5, 7)}.${+date.slice(8, 10)}`;
-// 투자 페이지, 거래 내역 화면, 홈의 고른 상태. 금액 단위(`unit`), 총자산에서 카드 사용액을 빼는지(`minus`), 평가 금액을 가렸는지(`hide`), 판단 선을 보이는지(`judge`), 수익률 카드를 금액가중으로 그리는지(`money`),
+// 투자 페이지, 거래 내역 화면, 홈의 고른 상태. 금액 단위(`unit`), 총자산에서 카드 사용액을 빼는지(`minus`), 평가 금액을 가린 자리(`hide`), 판단 선을 보이는지(`judge`), 수익률 카드를 금액가중으로 그리는지(`money`),
 // 수익률 카드의 기준일(`since`, 첫날이면 `null`), 거래 내역의 출처 필터(`filter`)와 조회 기간(`period`, 최근 3개월이면 `null`)을 기기의 `asset-view`에 남긴다(`keep.ts`). 세 화면은 같은 금액 단위를 쓴다.
 // 상태를 바꾼 화면은 바꾼 값(`change`)만 넘기고, 남기는 쪽이 기기에 적힌 값을 다시 읽어 그 값만 바꿔 적는다.
+const hidden = () => { const hide = kept("asset-view")?.hide; return Array.isArray(hide) ? hide : []; };
 export const assetView = () => {
   const saved = kept("asset-view") || {};
-  return { unit: saved.unit === "USD" ? "USD" : "KRW", minus: saved.minus === true, hide: saved.hide === true, judge: saved.judge !== false, money: saved.money === true,
+  return { unit: saved.unit === "USD" ? "USD" : "KRW", minus: saved.minus === true, hide: hidden(), judge: saved.judge !== false, money: saved.money === true,
            since: /^\d{4}-\d{2}-\d{2}$/.test(saved.since) ? saved.since : null,
            filter: TRADE_SOURCE[saved.filter] ? saved.filter : "all", period: saved.period?.start && saved.period?.end ? saved.period : null };
 };
@@ -43,11 +44,16 @@ export const assetWhole = (home, stock) => {
   const krw = (v, currency) => (currency === "USD" ? v * stock.rate : v), add = (list, value) => list.reduce((sum, one) => sum + value(one), 0);
   return add(home.accounts, (a) => a.balance) + add(stock.items, (it) => krw(it.value, it.currency)) + add(Object.entries(stock.accounts), ([currency, held]) => krw(held.cash, currency));
 };
-// 평가 금액을 가렸는지(`on`). 투자 페이지와 홈이 함께 쓴다. 평가 금액을 누르면 가리고 다시 누르면 보인다. 바꾼 상태를 기기에 남겨, 미니 앱을 다시 열어도 가렸으면 가린 채로 시작한다.
-export const veil = { on: kept("asset-view")?.hide === true };
-// 내 투자 절과 내 자산 절의 큰 값. 가렸을 때 쓸 글씨와 값의 글씨(`figures`)를 함께 두고, `hush`가 문서에 있는 큰 값을 모두 가리거나 보인다.
-export const assetSum = (figures) => `<div class="asset-sum${veil.on ? " veil" : ""}" role="button" tabindex="0"><b class="veiled">평가 금액 보기</b>${figures}</div>`;
-export const hush = () => { feelPress(); veil.on = !veil.on; keep("asset-view", { ...assetView(), hide: veil.on }); document.querySelectorAll(".asset-sum:has(> .veiled)").forEach((box) => box.classList.toggle("veil", veil.on)); };
+// 평가 금액을 가린 자리. 자리는 홈(`home`)과 투자 페이지의 지수(`nasdaq`, `biotech`)이고, 자리마다 따로 가린다. 평가 금액을 누르면 그 자리만 가리고 다시 누르면 보인다. 바꾼 상태를 기기에 남겨, 미니 앱을 다시 열어도 가린 자리는 가린 채로 시작한다.
+const veiled = new Set(hidden());
+// 내 투자 절과 내 자산 절의 큰 값. 가렸을 때 쓸 글씨와 값의 글씨(`figures`)를 함께 두고, `hush`가 누른 큰 값(`box`)을 가리거나 보인다.
+export const assetSum = (place, figures) => `<div class="asset-sum${veiled.has(place) ? " veil" : ""}" data-place="${place}" role="button" tabindex="0"><b class="veiled">평가 금액 보기</b>${figures}</div>`;
+export const hush = (box) => {
+  const { place } = box.dataset;
+  feelPress();
+  if (box.classList.toggle("veil")) veiled.add(place); else veiled.delete(place);
+  keep("asset-view", { ...assetView(), hide: [...veiled] });
+};
 // 금액 단위 단추. 칸마다 `data-unit`에 통화를 적고, 고른 칸을 밝게 칠한다.
 export const assetUnits = (unit) => '<div class="seg">' + [["USD", "$"], ["KRW", "원"]].map(([currency, label]) =>
   `<button type="button" data-unit="${currency}"${currency === unit ? ' class="on"' : ""}>${label}</button>`).join("") + "</div>";
@@ -343,7 +349,7 @@ export function assetPage(page) {
     const home = homeHeld(), whole = home ? assetWhole(home, data) : 0, value = mine.reduce((sum, it) => sum + it.value, 0);
     const share = home ? `총자산 대비 ${+(whole > 0 ? value / into(whole, "KRW") * 100 : 0).toFixed(1)}%` : lost ? "은행 값을 받지 못해 비중을 셈하지 못했다" : "은행 값을 불러오는 중이다";
     const item = (it, sub) => assetRow(assetText(it.name), sub, assetMoney(it.value, unit), change(it.profit, it.rate));
-    page.innerHTML = `<h2 class="asset-head">내 투자${assetUnits(unit)}</h2>${assetSum(`<b>${assetMoney(value, unit)}</b><span class="share">${share}</span>`)}<h2>상세 보유 종목</h2>`
+    page.innerHTML = `<h2 class="asset-head">내 투자${assetUnits(unit)}</h2>${assetSum(index, `<b>${assetMoney(value, unit)}</b><span class="share">${share}</span>`)}<h2>상세 보유 종목</h2>`
       + (mine.length ? mine.map((it) => item(it, assetShares(it.quantity))).join("") : `<p class="status">${INDEX_NAME[index]} 종목을 들고 있지 않다.</p>`)
       + apart.map((it) => item(it, `${assetShares(it.quantity)} · 배율 계산 제외`)).join("")
       + `<button type="button" class="asset-trades">거래 내역${CHEVRON}</button>`;
@@ -403,7 +409,8 @@ export function assetPage(page) {
     const unit = event.target.closest("[data-unit]");
     if (unit && unit.dataset.unit !== view.unit) { feelSlide(); view.unit = unit.dataset.unit; remember(); fill(...last); }
     if (event.target.closest(".asset-trades")) { feelPress(); visit(key, { trades: key.split("-")[1] }); }
-    if (event.target.closest(".asset-sum")) hush();
+    const total = event.target.closest(".asset-sum");
+    if (total) hush(total);
   });
   // 홈에서 금액 단위를 바꾸면 같은 단위로 다시 쓴다.
   document.addEventListener(ASSET_LOOK, () => {

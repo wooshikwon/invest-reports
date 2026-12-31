@@ -333,7 +333,7 @@ export function homePage(page, feed) {
       return daily();
     }
     const total = hit(".asset-sum"), pick = hit("[data-unit]");
-    if (total) return hush();
+    if (total) return hush(total);
     if (pick || hit(".asset-head .check")) {
       if (pick?.dataset.unit === view.unit) return;
       feelSlide();
@@ -517,7 +517,7 @@ const holding = (data, stock, view) => {
     tools = `<span class="tools"><button type="button" class="check${view.minus ? " on" : ""}" aria-pressed="${view.minus}">${CHECK}<span>카드 사용액 빼기</span></button>${assetUnits(unit)}</span>`;
     held = part("증권 평가액", shares) + part("증권 현금", cash);
   }
-  return `<h2 class="asset-head">내 자산${tools}</h2>${assetSum(figure)}`
+  return `<h2 class="asset-head">내 자산${tools}</h2>${assetSum("home", figure)}`
     + `<button type="button" class="asset-more" aria-expanded="${view.open}">${view.open ? "접기" : "자세히 보기"}${CARET}</button><div class="asset-parts"${view.open ? "" : " hidden"}>${part("은행 잔고", bank)}${part("출금 전 카드 사용액", owed, stock && view.minus)}${held}</div>`;
 };
 
