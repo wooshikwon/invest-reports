@@ -1,6 +1,6 @@
 /* 목표 페이지는 진행 중인 목표마다 카드 하나를 두고, 끝난 목표는 접어 둔다. 카드는 위에서부터 지표의 종류, 이름과 그 오른쪽 글씨, 값, 그림, 설명을 쓴다. 그림의 색과 막대는 홈의 목표 절과 함께 쓴다(`goal-figures.css`).
    카드를 누르면 아래에 할 일이나 지난 기록 하나를 펼치고, 맨 아래에 그만둠과 마침, 지우기 단추를 둔다. */
-.goals > :is(.notices, .empty:first-child) { margin-top: 14px; }
+.goals > .empty:first-child { margin-top: 14px; }
 .goal { margin-bottom: 12px; padding: 16px calc(16px - var(--inset) / 4); border-radius: 16px; background: rgba(255, 255, 255, .05); line-height: 1.45; font-variant-numeric: tabular-nums; }
 .goal-face { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .goal p { margin: 0; }

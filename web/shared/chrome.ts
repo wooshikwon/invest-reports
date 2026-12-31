@@ -163,3 +163,9 @@ export function linkButton(on) {
     descend({ links: "1" });
   });
 }
+// 홈 서버와 끊기면(`cut`) 연결 단추에 빨간 점을 단다.
+export function linkMark(cut) {
+  const button = masthead.querySelector(".link-button");
+  button?.classList.toggle("new", cut);
+  button?.setAttribute("aria-label", cut ? "연결된 서버, 홈 서버와 끊김" : "연결된 서버");
+}

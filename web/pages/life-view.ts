@@ -1,7 +1,7 @@
 // @ts-nocheck
 import "./life-view.css";
 import { assetRow, assetText } from "./asset-view";
-import { STEP, WAITING, card, hours, lost, more, moved, rows, seoulToday, slashDay } from "./home-view";
+import { STEP, WAITING, card, hours, more, moved, rows, seoulToday, slashDay } from "./home-view";
 import { MEAL_HEAD, mealPart } from "./meal-view";
 import { PEOPLE_HEAD, peoplePart } from "./people-view";
 import { DIMS, shape } from "../shared/svg";
@@ -107,7 +107,7 @@ const bodyParts = ({ parts, dates }, seen) => {
     + `${few.length ? note(`기록이 모자란 지표: ${few.map((one) => assetText(one.name)).join(", ")}`) : ""}`;
 };
 
-// 라이프 페이지(`page`)를 그리는 함수를 돌려준다. `life.ts`가 홈 값(`data`)과 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다. `feed.act(body)`는 식사와 사람의 기록, 물음의 답을 서버에 보낸다. 홈 값에 `life.people`이 없으면 사람 절을 두지 않는다.
+// 라이프 페이지(`page`)를 그리는 함수를 돌려준다. `life.ts`가 홈 값(`data`)으로 이 함수를 부른다. `feed.act(body)`는 식사와 사람의 기록, 물음의 답을 서버에 보낸다. 홈 값에 `life.people`이 없으면 사람 절을 두지 않는다.
 export function lifePage(page, feed) {
   // 보이는 운동 기록 수(`count`)는 기기에 남기지 않는다.
   const FEW = 5;
@@ -129,15 +129,14 @@ export function lifePage(page, feed) {
     count += STEP;
     records();
   });
-  return ({ data, failed }) => {
+  return ({ data }) => {
     const { heard, goal, sleep, move } = data.life, tail = `${MEAL_HEAD}<div class="meals"></div>${data.life.people ? `${PEOPLE_HEAD}<div class="people"></div>` : ""}`, today = seoulToday(), y = scrollY;
-    const notices = failed ? `<div class="notices">${lost(failed, data.time)}</div>` : "";
     list = move.list;
     body = data.life.body;
-    if (!heard) page.innerHTML = `${notices}<p class="status">${WAITING}</p>${tail}`;
+    if (!heard) page.innerHTML = `<p class="status">${WAITING}</p>${tail}`;
     else {
       const night = sleep.nights.find((n) => n.date === today && n.minutes != null), week = move.weeks.at(-1), kinds = move.kinds.filter((kind) => move.weeks.some((one) => one.minutes[kind]));
-      page.innerHTML = `${notices}<h2>몸 상태</h2>${body.at ? `<p class="life-text">${assetText(body.text)}</p>${note(`${slashDay(body.at.slice(0, 10))}에 쓴 글이에요.`)}` : ""}${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}`
+      page.innerHTML = `<h2>몸 상태</h2>${body.at ? `<p class="life-text">${assetText(body.text)}</p>${note(`${slashDay(body.at.slice(0, 10))}에 쓴 글이에요.`)}` : ""}${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}`
         + `<div class="life-parts"></div>${body.todo.length ? `<mark>해볼 일</mark><ul>${body.todo.map((todo) => `<li>${assetText(todo)}</li>`).join("")}</ul>` : ""}`
         + `<h2>수면</h2><div class="life-sum">${night ? `<b>${hours(night.minutes)}</b><span>${night.start} ~ ${night.end}</span>` : '<b class="none">기록 없음</b>'}</div>${night ? note(nightWords(night, sleep.usual)) : ""}`
         + `<mark>2주 동안 잠든 시각과 깬 시각</mark><div class="life-figure beds"></div>${note(steadyWords(sleep))}`

@@ -27,12 +27,12 @@ export function goals(show) {
       return;
     }
     if (!last.goals) return;
-    const now = JSON.stringify([last.goals, failed && last.time, failed]);
+    const now = JSON.stringify(last.goals);
     if (now === seen) return;
     seen = now;
     (paint ||= import("./goals-view").then((chunk) => signal.aborted || chunk.goalPage(page, feed))).then((view) => {
       if (signal.aborted || !homeHeld()?.goals) return;
-      view.fill({ data: homeHeld(), failed });
+      view.fill({ data: homeHeld() });
       ({ pick } = view);
       if (asked) pick(asked);
       asked = null;

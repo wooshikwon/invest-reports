@@ -1,9 +1,7 @@
 /* 홈은 위에서부터 오늘 브리핑, 달력, 목표(`goal-figures.css`), 라이프, 거래, 내 자산, 확인할 거래를 둔다. 달력 아래에는 고른 날짜의 체크리스트와 일정, 메모, 일정 제안 카드를, 라이프 절에는 어젯밤 수면, 이번 주 운동, 이번 주 술, 가까운 생일이나 약속 칸을, 거래 절에는 고른 날짜의 거래와 거래 예정을, 내 자산 절에는 총자산과 그 항목, 은행·카드 알림, 자산 상세 내역 화면을 여는 긴 단추를 둔다.
    자산 상세 내역 화면(`.ledger`)은 맨 위에 고른 기간의 이름과 달력 단추를 두고, 그 아래에 기간의 합계, 탭으로 넘기는 그림 카드 세 장, 거래, 정기 지출 항목 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과,
    긴 단추는 거래 내역 단추와, 알림과 제안은 거래 내역 화면의 신호등 카드·주문 요청 블록과, 달 이름 줄과 요일 줄은 조회 기간 달력과, 그림 카드와 탭 줄은 투자 페이지의 그림 카드 묶음과 같은 모양이다(`asset-view.css`). */
-.home .notices:empty { display: none; }
-.page.home > .notices { margin-top: 14px; }
-.home-assets .notices, .ledger > .notices { margin-top: 18px; }
+.home-assets .notices { margin-top: 18px; }
 /* 오늘 브리핑은 남색 바탕에 보라와 청록이 번지는 카드다. 요약을 크게 쓰고, 갈래는 왼쪽에 이름을, 오른쪽에 줄을 쌓는다. */
 .home-brief:not(:empty) { margin: 14px 0 40px; }
 .brief { padding: 18px 18px 20px; border-radius: 22px; background: radial-gradient(120% 100% at 100% 0, rgba(132, 92, 246, .55), transparent 62%), radial-gradient(120% 110% at 0 100%, rgba(20, 140, 160, .42), transparent 60%), linear-gradient(160deg, #262a5e, #1a1d3a);
@@ -20,7 +18,7 @@
 /* 내 자산 절은 값을 받을 때마다 따로 다시 쓰므로 묶음(`.home-assets`)에 담고, 거래 절과의 사이 띠는 묶음 위에 둔다. */
 .home-assets::before { content: ""; display: block; height: 12px; margin: 40px calc(50% - 50vw) 36px; background: var(--band); }
 .home-assets > h2 { margin-top: 0; }
-.home-brief:empty + .month { margin-top: 22px; }
+.home-brief:empty + .home-key { margin-top: 22px; }
 .home .trade .top.ask .day { font-variant-numeric: tabular-nums; }
 .home .asset-item > :first-child { min-width: 0; }
 .home .asset-item[role="button"] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -39,9 +37,9 @@
 .home .grid .marks { display: flex; justify-content: center; align-items: center; gap: 2px; height: 8px; margin: 4px 0 2px; }
 .home :is(.marks, .home-legend) i { width: 6px; height: 6px; background: var(--hint); -webkit-mask: var(--star) center / contain no-repeat; mask: var(--star) center / contain no-repeat; }
 .home :is(.marks, .home-legend) i.plan { background: var(--index-ink); }
-/* 요일 줄 위에는 왼쪽에 오늘이 아닌 날짜를 볼 때의 오늘 보기 단추를, 오른쪽에 별 표시의 뜻을 둔다. */
+/* 요일 줄 위에는 왼쪽에 별 표시의 뜻을, 오른쪽에 오늘이 아닌 날짜를 볼 때의 오늘 보기 단추를 둔다. */
 .home-key { display: flex; justify-content: space-between; align-items: center; height: 28px; margin: 16px 0 14px; }
-.home-key p { margin: 0 0 0 auto; color: var(--dim); font-size: 12px; }
+.home-key p { margin: 0; color: var(--dim); font-size: 12px; }
 .home-legend { display: flex; gap: 10px; }
 .home-legend span { display: flex; align-items: center; gap: 5px; }
 /* 고른 날짜의 체크리스트와 일정, 거래와 거래 예정은 말머리 아래에 쓴다. 정기 지출 항목은 매월, 매년 단추를 소제목(`h3`)과 같은 글씨로, 그 아래 합계를 거래 줄의 둘째 줄과 같은 글씨로 두고, 누르면 그 아래에 펼친다. */
@@ -53,7 +51,8 @@
 :is(.home-regulars, .links-page) .cycle svg { color: var(--hint); }
 :is(.home-regulars, .links-page) .cycle[aria-expanded="true"] svg { transform: rotate(180deg); }
 /* 메모는 글 아래에 사진을 쌓고, 제목 오른쪽 끝에 쓰고 고치는 연필 단추를 둔다. 일정의 더하기 단추도 같은 자리에 같은 크기로 둔다. 사진은 정사각형으로 잘라 세 칸씩 두고, 누르면 전체를 보인다. */
-.home-notes { margin-top: 24px; }
+:is(.home-notes, .home-meals:not(:empty)) { margin-top: 24px; }
+.home-meals .photos { margin: 0 0 12px; }
 .home-day .head { display: flex; align-items: center; justify-content: space-between; }
 .home-day .list .head { margin-top: 14px; }
 .home-day .list > .rows + .head { margin-top: 24px; }
@@ -61,7 +60,7 @@
 .home-day .write { margin: -8px -8px -8px 0; padding: 10px 8px; border: 0; background: none; color: var(--hint); cursor: pointer; }
 .home-day .write svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .home-notes p { margin: 8px 0 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-.home-notes .photos { margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+:is(.home-notes, .home-meals) .photos { margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .photo { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .06); color: var(--hint); font: inherit; }
 .photo img { width: 100%; height: 100%; margin: 0; border-radius: 0; background: none; object-fit: cover; }
 .photo img:not([src]) { visibility: hidden; }
@@ -191,6 +190,5 @@
 .alert-tabs .pick:first-child { padding-top: 20px; }
 .alert-tabs .pick h3 .lamp { display: inline-block; margin-right: 8px; box-shadow: none; vertical-align: 2px; }
 .alert-tabs .pick.read .text { opacity: .45; }
-.alert-tabs .notices { margin: 14px 0; }
 .alert-tabs .issue-asof { margin-top: 14px; }
 .alert-tabs .empty { margin-top: 20px; }

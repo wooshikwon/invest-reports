@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { ASSET_FLAG, account, assetFlagged, assetSaved } from "../shared/account";
-import { homeFeed } from "../shared/homefeed";
+import { homeFeed, homeHeld } from "../shared/homefeed";
 import { stale } from "../shared/session";
 import { beat } from "../shared/live";
 import { rolled } from "../shared/roll";
@@ -22,7 +22,7 @@ export function assets(show) {
   // 계좌 요약을 받기 전과 받지 못했을 때는 안내 한 줄만 쓴다. 한 번 그린 페이지는 받지 못한 회차에도 그대로 둔다.
   // 계좌 요약을 그리는 글씨와 그림은 투자 조각(`asset-view.ts`)에 있고, Worker가 계좌 요약을 건넨 뒤에야 조각을 불러온다.
   const { signal } = life;
-  // 홈 값을 받지 못했는지(`lost`)는 비중 자리에 쓴다.
+  // 홈 값을 한 번도 받지 못했는지(`lost`)는 비중 자리에 쓴다.
   let drawn = null, seen = null, paint = null, bank = null, lost = false;
   const fill = (data, roll = false) => {
     if (!data || data.error) {
@@ -39,7 +39,7 @@ export function assets(show) {
     lost = !value;
     bank = now;
     if (drawn && !same) fill(drawn, true);
-  }, () => { lost = true; if (drawn) fill(drawn); });
+  }, () => { lost = !homeHeld(); if (drawn) fill(drawn); });
   fill(assetSaved());
   if (assetFlagged()) put(true);
   // 받은 계좌 요약이 앞에 그린 값과 같으면 다시 그리지 않고, 다르면 바뀐 큰 글씨 숫자를 굴려 다시 그린다. 값이 같아도 휴장이면 기준 시각의 지금 시각을 바꾸려고 다시 그린다.

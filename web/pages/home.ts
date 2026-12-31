@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { HOME_DENIED, account, assetFlagged, assetSaved, refused } from "../shared/account";
-import { linkButton } from "../shared/chrome";
-import { homeFeed, homeHeld } from "../shared/homefeed";
+import { linkButton, linkMark } from "../shared/chrome";
+import { homeCut, homeFeed, homeHeld } from "../shared/homefeed";
 import { READ } from "../shared/keep";
 import { beat } from "../shared/live";
 import { rolled } from "../shared/roll";
@@ -19,10 +19,11 @@ export function homes(show) {
     shown = on;
     show(page, on);
     linkButton(on);
+    linkMark(!!homeCut());
     arm();
   };
   // 홈을 그리는 글씨와 그림은 홈 조각(`home-view.ts`)에 있고, Worker가 홈 값을 건넨 뒤에야 조각을 불러온다. 홈 값을 받기 전과 한 번도 받지 못했을 때는 안내와 다시 시도 단추만 쓴다.
-  // 그린 뒤에 받지 못하면 그린 값은 두고, 받지 못한 이유(`failed`)와 값의 시각을 달력 위에 쓴다.
+  // 그린 뒤에 받지 못하면 그린 값을 그대로 둔다. 다시 받지 못하고 끊기면 연결 단추에 빨간 점을 달고, 이유는 연결된 서버 화면에 쓴다.
   // 계좌 요약(`stock`)은 받기 전이면 `undefined`, 받지 못했으면 `null`이다. 한 번 받은 요약은 받지 못한 회차에도 그대로 둔다.
   let failed = "", seen = null, paint = null, stock = assetSaved() ?? undefined;
   const draw = (roll = false) => {
@@ -32,12 +33,12 @@ export function homes(show) {
       return;
     }
     // 홈 값의 `time`은 받을 때마다 바뀌므로, 보이는 값이 같은지 가릴 때는 뺀다.
-    const now = JSON.stringify([{ ...last, time: failed && last.time }, stock === undefined ? "" : stock, failed]);
+    const now = JSON.stringify([{ ...last, time: "" }, stock === undefined ? "" : stock]);
     if (now === seen) return;
     seen = now;
     (paint ||= import("./home-view").then((chunk) => signal.aborted || chunk.homePage(page, feed))).then((view) => {
       if (signal.aborted || !homeHeld()) return;
-      const fill = () => view({ data: homeHeld(), stock, failed });
+      const fill = () => view({ data: homeHeld(), stock });
       if (roll) rolled(fill); else fill();
     });
   };
@@ -48,12 +49,14 @@ export function homes(show) {
     }
     failed = "";
     put(true);
+    linkMark(false);
     draw(true);
     ring();
   }, (why, error) => {
     failed = why;
     // Worker는 본인을 확인한 뒤에만 403이 아닌 상태를 답하므로, 상태가 있으면 본인 기기다.
     if (/^\d+$/.test(error.message)) put(true);
+    linkMark(!!homeCut());
     draw();
   });
   // 알림 단추의 빨간 점은 홈 값과 계좌 요약을 받을 때마다, 알림을 읽을 때마다 다시 그린다.

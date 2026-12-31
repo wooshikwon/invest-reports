@@ -2,7 +2,7 @@
 import "./goals-view.css";
 import { CARET, CHECK, assetRow, assetText } from "./asset-view";
 import { amount, bar, cells, dayText, dday, isTime, lineChart, pace, planned, shortDay } from "./goal-figures";
-import { STEP, confirming, lost, more, rows, sender, seoulToday } from "./home-view";
+import { STEP, confirming, more, rows, sender, seoulToday } from "./home-view";
 import { toast } from "../shared/motion";
 import { life } from "../shared/route";
 import { feelPress } from "../shared/telegram";
@@ -140,7 +140,7 @@ const valueSheet = (one, day, act) => {
   room();
 };
 
-// 목표 페이지(`page`)를 그리는 함수(`fill`)와 목표 하나를 펼치는 함수(`pick`)를 돌려준다. `goals.ts`가 홈 값(`data`)과 홈 값을 받지 못한 이유(`failed`)로 `fill`을 부른다. `feed.act(body)`는 요청을 서버에 보낸다.
+// 목표 페이지(`page`)를 그리는 함수(`fill`)와 목표 하나를 펼치는 함수(`pick`)를 돌려준다. `goals.ts`가 홈 값(`data`)으로 `fill`을 부른다. `feed.act(body)`는 요청을 서버에 보낸다.
 export function goalPage(page, feed) {
   // 펼친 목표(`id`)와 거기서 고른 지표(`measure`)와 목록(`pane`), 보이는 줄 수(`count`), 끝난 목표를 펼쳤는지(`past`)는 기기에 남기지 않는다. 목표는 한 번에 하나만 펼친다.
   const FEW = 5, send = sender(feed.act), view = { id: 0, measure: 0, pane: "", count: FEW, past: false };
@@ -166,8 +166,8 @@ export function goalPage(page, feed) {
       + (open || opened ? `<p class="goal-value">${VALUE[one.kind](one, goal)}</p>${FIGURE[one.kind](one, goal, today)}${foot.map((text) => `<p class="goal-foot">${assetText(text)}</p>`).join("")}` : "") + `</div>${opened ? body(goal, one) : ""}</section>`;
   };
   const draw = () => {
-    const { data, failed } = last, today = seoulToday(), y = scrollY, open = data.goals.filter(isOpen), past = data.goals.filter((goal) => !isOpen(goal)), list = (some) => some.map((goal) => card(goal, today)).join("");
-    page.innerHTML = `${failed ? `<div class="notices">${lost(failed, data.time)}</div>` : ""}${data.goals.length ? "<h2>진행 중</h2>" : ""}${list(open) || `<div class="empty">${past.length ? "" : "아직 목표가 없어요<br>"}이루고 싶은 일을 대화에서 말하면 여기에 만들어요</div>`}`
+    const { data } = last, today = seoulToday(), y = scrollY, open = data.goals.filter(isOpen), past = data.goals.filter((goal) => !isOpen(goal)), list = (some) => some.map((goal) => card(goal, today)).join("");
+    page.innerHTML = `${data.goals.length ? "<h2>진행 중</h2>" : ""}${list(open) || `<div class="empty">${past.length ? "" : "아직 목표가 없어요<br>"}이루고 싶은 일을 대화에서 말하면 여기에 만들어요</div>`}`
       + (past.length ? `<h2><button type="button" class="goal-past" aria-expanded="${view.past}">끝난 목표 ${past.length}${CARET}</button></h2>${view.past ? list(past) : ""}` : "");
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
   };

@@ -123,14 +123,14 @@ h2.asset-head { display: flex; justify-content: space-between; align-items: cent
 .period-card h3 + .month { margin-top: 10px; }
 :is(.period-card, .home) :is(.week, .grid) { display: grid; grid-template-columns: repeat(7, 1fr); }
 :is(.period-card, .home) .week i { padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: 12px; font-style: normal; font-weight: 600; color: var(--dim); text-align: center; }
-:is(.period-card, .home) .month { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-:is(.period-card, .home) .month h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-:is(.period-card, .home) .month button { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px;
+.period-card .month { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.period-card .month h4 { margin: 0; font-size: 15px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.period-card .month button { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 9px;
                              background: none; color: var(--text); cursor: pointer; }
-:is(.period-card, .home) .month svg { width: 16px; height: 16px; }
-:is(.period-card, .home) .month .prev svg { transform: rotate(90deg); }
-:is(.period-card, .home) .month .next svg { transform: rotate(-90deg); }
-:is(.period-card, .home) .month button:disabled { color: rgba(255, 255, 255, .2); cursor: default; }
+.period-card .month svg { width: 16px; height: 16px; }
+.period-card .month .prev svg { transform: rotate(90deg); }
+.period-card .month .next svg { transform: rotate(-90deg); }
+.period-card .month button:disabled { color: rgba(255, 255, 255, .2); cursor: default; }
 .period-card .months { display: flex; align-items: flex-start; transition: height .2s; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
 .period-card .months::-webkit-scrollbar { display: none; }
 .period-card .months section { flex: 0 0 100%; min-width: 0; padding-top: 6px; overflow: hidden; scroll-snap-align: start; scroll-snap-stop: always; }
