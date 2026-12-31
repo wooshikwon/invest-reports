@@ -1549,8 +1549,12 @@ def chat(t: Bench) -> None:
     t.check("음성 모드로 열면 마이크 허용을 묻고, 답하지 않은 물음을 말한다", sent(server, "open")[0]["voice"] is True and page.locator(".chat-words .reply").inner_text() == "어제 저녁은 어디에서 드셨어요?", server.chat.asked[:2])
     t.check("소리를 내는 동안 마이크는 꺼져 있다", set(page.evaluate(MICS)) == {"ended"}, page.evaluate(MICS))
     phase(page, "hear")
-    t.check("물음을 다 말한 뒤에 듣는다", page.evaluate("__played") == [.5] and page.evaluate(MICS)[-1] == "live", page.evaluate("[__played, __mics.map((one) => one.readyState)]"))
+    page.wait_for_selector('.chat-orb[data-mic="ready"]')
+    t.check("물음을 다 말한 뒤에 마이크를 켜고 말할 수 있다고 알린다", page.evaluate("__played") == [.5] and page.evaluate(MICS)[-1] == "live" and page.locator(".chat-now.on").inner_text() == "지금 말씀하세요", page.evaluate("[__played, __mics.map((one) => one.readyState)]"))
+    page.evaluate("(() => { const now = document.querySelector('.chat-now'); window.__said = []; new MutationObserver(() => __said.push([now.textContent, __mics.at(-1).readyState])).observe(now, { childList: true }); })()")
     t.shot(page, "chat-hear")
+    page.wait_for_selector('.chat-orb[data-mic="talk"]')
+    t.shot(page, "chat-talk")
     server.chat.hold = True
     phase(page, "think")
     page.wait_for_selector(".chat-words .doing")
@@ -1560,8 +1564,11 @@ def chat(t: Bench) -> None:
     t.shot(page, "chat-think")
     server.chat.hold = False
     phase(page, "speak")
+    page.wait_for_timeout(200)
     t.shot(page, "chat-speak")
     phase(page, "rest")
+    says = [row for i, row in enumerate(page.evaluate("__said")) if not i or row != page.evaluate("__said")[i - 1]]
+    t.check("듣고, 받아 적고, 작업하고, 말하는 상태를 차례로 쓰고, 마이크는 듣는 동안에만 켜져 있다", says == [["듣고 있어요", "live"], ["받아 적고 있어요", "ended"], ["작업하고 있어요", "ended"], ["말하고 있어요", "ended"], ["눌러서 말하기", "ended"]], says)
     t.check("되묻지 않는 답 뒤에는 쉰다", page.evaluate("__played") == [.5, .5] and page.evaluate(MICS)[-1] == "ended", page.evaluate("__played"))
     page.wait_for_timeout(300)
     last = [body for body in sent(server, "state") if body["id"] == heard["id"]][-1]
@@ -1676,7 +1683,7 @@ def chat_cards(t: Bench) -> None:
     t.check("받지 못한 그림은 접고, 그림에는 주소를 알리지 않는다", [one for one in images if one[1]] == [["no-referrer", 1]] and all(one[0] == "no-referrer" for one in images), images)
     t.check("화면이 하나면 점이 없다", not page.locator(".chat-dots").is_visible())
     star = page.locator(".chat-orb").bounding_box()
-    t.check("화면이 있으면 빛 덩어리는 아래 줄에 있다", star["y"] > 700 and star["width"] >= 44, star)
+    t.check("화면이 있으면 원은 아래 줄에 있다", star["y"] > 700 and star["width"] >= 44, star)
     page.locator(".a2ui button", has_text="상품 보기").first.click()
     page.wait_for_timeout(200)
     t.check("링크 단추는 텔레그램의 브라우저로 연다", page.evaluate("__opened") == ["https://shop.example.com/a"], page.evaluate("__opened"))
@@ -1712,11 +1719,11 @@ def chat_cards(t: Bench) -> None:
     page.wait_for_timeout(500)
     page.locator(".chat-button").click()
     phase(page, "hear")
-    t.check("다시 열면 빛 덩어리가 가운데 있고 지난 화면으로 넘길 수 있다", slide(page) == "" and page.locator(".chat-dots button.orb.on").count() == 1 and page.locator(".chat-dots button").count() == 5, page.locator(".chat-dots").inner_html())
+    t.check("다시 열면 원이 가운데 있고 지난 화면으로 넘길 수 있다", slide(page) == "" and page.locator(".chat-dots button.orb.on").count() == 1 and page.locator(".chat-dots button").count() == 5, page.locator(".chat-dots").inner_html())
     swipe(page, -240)
-    t.check("빛 덩어리에서 왼쪽으로 밀면 마지막 화면이 보인다", slide(page) == "예약 확인", slide(page))
+    t.check("원에서 왼쪽으로 밀면 마지막 화면이 보인다", slide(page) == "예약 확인", slide(page))
     swipe(page, 240)
-    t.check("오른쪽으로 밀면 빛 덩어리로 돌아온다", slide(page) == "" and page.locator(".chat-orb").bounding_box()["y"] < 400, slide(page))
+    t.check("오른쪽으로 밀면 원으로 돌아온다", slide(page) == "" and page.locator(".chat-orb").bounding_box()["y"] < 400, slide(page))
     context.close()
 
 

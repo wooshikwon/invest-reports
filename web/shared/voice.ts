@@ -62,9 +62,9 @@ export const openMic = () => {
 const TYPES = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"];
 // 말이 끝나고 `HUSH`만큼 조용하면 녹음을 끝낸다. `WAIT` 동안 아무 말이 없으면 녹음을 버린다. 서버는 2분까지 받는다. 단위는 밀리초다.
 const HUSH = 1300, WAIT = 7000, SPOKEN = 180, LONGEST = 115000;
-// 녹음을 시작한다. `ended`는 녹음(`Blob`)이나, 말이 없었거나 버렸으면(`drop`) `null`을 준다. `send`는 바로 끝내고 보낸다.
+// 녹음을 시작한다. 말소리를 처음 알아채면 `heard`를 부른다. `ended`는 녹음(`Blob`)이나, 말이 없었거나 버렸으면(`drop`) `null`을 준다. `send`는 바로 끝내고 보낸다.
 // 주위 소리의 크기(`floor`)를 따라가며 그보다 뚜렷이 큰 소리를 말로 본다.
-export const listen = async () => {
+export const listen = async (heard) => {
   const mic = await openMic();
   await running();
   if (stream !== mic) throw new DOMException("", "AbortError");
@@ -96,6 +96,7 @@ export const listen = async () => {
     before = now;
     floor += (size - floor) * Math.min(1, span * (size < floor ? .012 : loud ? .00004 : .0006));
     if (loud) {
+      if (spoken < SPOKEN && spoken + span >= SPOKEN) heard();
       spoken += span;
       last = now;
     } else if (spoken < SPOKEN && now - last > 400) spoken = 0;

@@ -14,14 +14,27 @@
 .chat-page button:disabled { cursor: default; }
 .chat-again { padding: 8px 14px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
 
-/* 음성 모드. 화면이 없으면(`wide`) 빛 덩어리(`chat-orb.ts`)를 가운데 크게 두고, 화면을 보는 동안에는 아래 줄 가운데로 내린다. 캔버스는 번지는 빛까지 담으므로 단추보다 크다. */
+/* 음성 모드. 화면이 없으면(`wide`) 원(`chat-orb.ts`)을 가운데 크게 두고, 화면을 보는 동안에는 아래 줄 가운데로 내린다. */
 .chat-voice { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat-orb { position: absolute; left: 50%; top: calc(100% - var(--foot) - 48px); width: 48px; height: 48px; margin-left: -24px; padding: 0; border: 0; border-radius: 50%; background: none; }
 .wide .chat-orb { top: 22%; width: 200px; height: 200px; margin-left: -100px; }
 .chat-page .chat-orb { transition: top var(--glide), width var(--glide), height var(--glide), margin var(--glide); }
-.chat-orb canvas { position: absolute; left: -35%; top: -35%; width: 170%; height: 170%; pointer-events: none; }
-.chat-orb.plain { background: radial-gradient(circle at 32% 26%, #fff, var(--index) 34%, var(--index-to) 72%, color-mix(in srgb, var(--index) 40%, var(--bg))); }
-.chat-orb.plain[data-phase="rest"] { opacity: .5; }
+.chat-page .chat-orb svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: none; }
+.chat-orb :is(circle, g, path) { transition: transform .45s cubic-bezier(.3, 0, .2, 1), opacity .3s ease; }
+.chat-orb .core { fill: url(#orb-fill); }
+.chat-orb .band { fill: var(--index); opacity: 0; }
+.chat-orb:not([data-mic=""]) .band { opacity: .24; transform: scale(calc(1 + var(--loud, .2) * .26)); transition: opacity .3s ease; }
+.chat-orb:not([data-mic=""]) .band.far { opacity: .12; transform: scale(calc(1 + var(--loud, .2) * .56)); }
+.chat-orb .turn { fill: none; stroke: url(#orb-fill); stroke-width: 6; stroke-dasharray: 30 70; opacity: 0; }
+.chat-orb[data-phase="think"] .turn { opacity: 1; animation: orb-turn 1.1s linear infinite; }
+.chat-orb[data-phase="think"] .core { transform: scale(.76); opacity: .7; }
+.chat-orb .bars { fill: none; stroke: var(--bg); stroke-width: 10; opacity: 0; }
+.chat-orb[data-phase="speak"] .bars { opacity: .82; }
+.chat-orb .mic { fill: none; stroke: var(--text); stroke-width: 5; opacity: 0; }
+.chat-orb:is([data-phase="rest"], [data-phase="open"]) .core { transform: scale(.86); opacity: .28; }
+.chat-orb[data-phase="rest"] .mic { opacity: 1; }
+.chat-orb:not([data-mic=""]) .mic { stroke: var(--bg); opacity: .82; }
+@keyframes orb-turn { to { transform: rotate(360deg); } }
 .chat-screens { position: relative; flex: 1; min-height: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
 .wide .chat-screens { display: none; }
 .chat-slide { position: absolute; inset: 0; padding: 18px var(--gutter) 24px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
@@ -37,9 +50,15 @@
 .chat-dots button.on::before { background: var(--accent); }
 .chat-dots button.orb.on::before { background: linear-gradient(135deg, var(--index), var(--index-to)); opacity: 1; }
 .wide .chat-dots { order: 2; margin-bottom: 14px; }
+/* 지금 상태의 글. 마이크가 켜져 말할 수 있으면(`on`) 지수색으로 쓴다. 화면을 보는 동안에는 아래 줄의 원 바로 위에 둔다. */
+.chat-now { order: 1; flex: none; min-height: 20px; margin: 0; padding: 0 var(--gutter) 10px; color: var(--hint); font-size: 13.5px; font-weight: 600; line-height: 20px; text-align: center; }
+.chat-now.on { color: var(--index); }
+.chat-now[hidden] { display: none; }
+.wide .chat-now { order: 0; margin-top: calc(22vh + 236px - var(--top-inset)); padding-bottom: 0; font-size: 15px; }
+.wide .chat-now[hidden] { display: block; visibility: hidden; }
 .chat-words { flex: none; max-height: 34%; padding: 4px var(--gutter) 12px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 .chat-words:empty { display: none; }
-.wide .chat-words { flex: 1; min-height: 0; max-height: none; margin-top: calc(22vh + 236px - var(--top-inset)); text-align: center; text-wrap: balance; }
+.wide .chat-words { flex: 1; min-height: 0; max-height: none; margin-top: 14px; text-align: center; text-wrap: balance; }
 .wide .chat-words:empty { display: block; }
 .chat-words p { margin: 0 0 6px; white-space: pre-line; }
 .chat-words .heard { color: var(--dim); font-size: 13.5px; line-height: 1.5; }
@@ -150,6 +169,7 @@
 /* 화면 안의 글을 밀어도 화면이 넘어가게, 그림의 손길은 화면이 받는다. */
 .a2ui .sheet { display: block; width: 100%; border: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .chat-page .chat-orb, .chat-screens.move .chat-slide { transition: none; }
+  .chat-page .chat-orb, .chat-orb :is(circle, g, path), .chat-screens.move .chat-slide { transition: none; }
+  .chat-orb[data-phase="think"] .turn { animation: none; }
   .chat-list .wait i { animation: none; }
 }
