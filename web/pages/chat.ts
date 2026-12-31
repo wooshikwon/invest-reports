@@ -13,19 +13,25 @@ export function mount(root, { signal }) {
   const page = Object.assign(document.createElement("div"), { className: "chat-page" });
   root.replaceChildren(page);
   const mode = chatMode(), id = crypto.randomUUID(), status = (text, more = "") => { page.innerHTML = `<p class="status">${text}</p>${more}`; };
-  const draw = (state = null) => import("./chat-view").then((chunk) => signal.aborted || chunk.chatPage(page, { signal, mode, id, state, deny }));
+  const failed = (text) => status(text, '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>');
+  // 조각을 받지 못했으면 문서를 다시 연다. 새 판을 게시한 뒤에는 앞 문서가 아는 조각의 파일이 없다.
+  let retry = () => load();
+  const draw = (state = null) => import("./chat-view").then((chunk) => signal.aborted || chunk.chatPage(page, { signal, mode, id, state, deny }), () => {
+    if (signal.aborted) return;
+    retry = () => location.reload();
+    failed("대화 화면을 불러오지 못했어요.");
+  });
   const deny = () => status("본인 계정에서만 볼 수 있어요.");
-  if (homeHeld()) return void draw();
   const load = () => {
     status("대화를 불러오고 있어요.");
     homeAsk("/chat", { kind: "open", id, rev: 0, voice: mode === "voice" }).then((state) => { if (!signal.aborted) state ? draw(state) : deny(); },
-      (error) => signal.aborted || status(why(error), '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>'));
+      (error) => signal.aborted || failed(why(error)));
   };
   page.addEventListener("click", (event) => {
     if (!event.target.closest("[data-retry]")) return;
     feelPress();
-    load();
+    retry();
   });
-  load();
+  if (homeHeld()) draw(); else load();
 }
 export const unmount = quiet;
