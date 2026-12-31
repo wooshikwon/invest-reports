@@ -15,7 +15,7 @@ import { marketed, relist } from "../shared/data";
 import { keep, kept } from "../shared/keep";
 import { subscribe } from "../shared/live";
 import { atEdge, home, motion, settle, settleStart } from "../shared/motion";
-import { TURNED, key, life, opened, query, report, reshow, returned } from "../shared/route";
+import { TURNED, key, life, news, opened, query, report, reshow, returned } from "../shared/route";
 import { fold, notes, toneTags, trail } from "../shared/sections";
 import { feelPress, feelSlide } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
@@ -124,9 +124,9 @@ function reportPage(body, listing, cards, history, given) {
   const land = !focus && landKey === key;
   if (land) sessionStorage.removeItem("land");
   if (!focus) {
-    // 텔레그램 메시지의 단추(`opened`)로 처음 연 화면은 시장 페이지의 지수 탭을 연다.
+    // 텔레그램 메시지의 단추(`opened`)로 처음 연 화면은 시장 페이지의 지수 탭을, 종목 뉴스 알림으로 열었으면(`news`) 뉴스 탭을 연다.
     const called = !!opened && !query.get("r") && !window.history.state?.page;
-    if (called) keep("market-view", "지수");
+    if (called) keep("market-view", news ? "뉴스" : "지수");
     events(date, listing);
     marketTabs(index, outlook, glance);
     const head = [...outlook.querySelectorAll("h2")].find((h) => h.dataset.title === "이벤트 캘린더");

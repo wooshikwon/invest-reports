@@ -396,6 +396,12 @@ def main() -> int:
             check(f"텔레그램 단추로 열면 시장 페이지의 지수 탭이다(uid {uid})", state == ["시장", "지수"], str(state))
             run.close()
 
+        # 종목 뉴스 알림의 단추(`news-{지수}`)는 그 지수의 뉴스 탭을 연다.
+        page = run.open("?tgWebAppStartParam=news-biotech")
+        state = [page.evaluate("document.getElementById('page-name').textContent"), page.evaluate(BAR)["tab"], page.locator(".news-box .pick h3").first.inner_text() in BIOTECH_TITLES]
+        check("종목 뉴스 알림의 단추로 열면 그 지수의 뉴스 탭이다", state == ["시장", "뉴스", True], str(state))
+        run.close()
+
         # 본인이 아닌 화면은 본인 값을 묻는 요청에 403을 받고, 브라우저가 그 답을 오류로 적는다.
         server.errors[:] = [error for error in server.errors if "status of 403" not in error]
 
