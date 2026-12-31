@@ -1,8 +1,8 @@
-"""미니 앱의 홈 페이지와 라이프 페이지를 시험한다. 화면 응답은 `capture.py`의 가짜 서버를 그대로 쓰고, 홈 값은 `fixtures.home()`이 지어낸 값이다.
+"""미니 앱의 홈, 목표, 라이프 페이지를 시험한다. 화면 응답은 `capture.py`의 가짜 서버를 그대로 쓰고, 홈 값은 `fixtures.home()`이 지어낸 값이다.
 
     python3 tests/golden/home.py --ref /path/to/built --shots ~/data/invest-reports/golden/home
 
-- 본인 화면에는 홈·라이프·투자·시장이 이 순서로 있고 홈이 먼저 열린다. 본인이 아닌 화면은 바로가기 줄 없이 시장 페이지만 열고, 홈 조각과 라이프 조각을 받지 않으며, 기기와 화면에 홈 값이 남지 않는다.
+- 본인 화면에는 홈·목표·라이프·투자·시장이 이 순서로 있고 홈이 먼저 열린다. 본인이 아닌 화면은 바로가기 줄 없이 시장 페이지만 열고, 홈 조각과 목표 조각, 라이프 조각을 받지 않으며, 기기와 화면에 홈 값이 남지 않는다.
 - 투자 페이지의 내 투자는 고른 지수의 평가금 합계와 총자산 대비 비중을 쓴다. 홈 값을 받지 못하면 비중 대신 그 사실을 쓴다.
 - 홈의 내 자산은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다. 금액 단위와 가리기는 홈과 투자 페이지가 함께 바뀐다. 은행·카드 알림은 내 자산 아래에 있다.
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
@@ -16,11 +16,16 @@
 - 홈의 달력은 주를 넘긴다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓰고, 그 아래에 일정 제안을 알림 카드로 둔다. 거래 절은 누른 날짜의 거래와 거래 예정만 보인다.
 - 오늘 브리핑은 달력 위의 카드다. 지우면 바로 사라지고, 서버가 적지 못하면 다시 보인다. 브리핑이 없으면 자리도 없다.
 - 고른 날짜의 할 일 아래에 날짜마다 하나인 메모를 둔다. 글과 사진을 보이고, 제목 오른쪽의 연필 단추로 쓰고 고친다. 사진은 칸이 화면에 보일 때 한 번만 받고 기기에 남기지 않으며, 누르면 크게 본다. 메모 상자는 사진을 방향에 맞게 긴 변 1600px 이하로 줄여 위치 정보 없이 한 장씩 보낸다. 일부만 보냈으면 남은 사진만 다시 보내고, 홈을 다시 그려도 쓰던 글이 남고, 자판이 올라와도 글 칸과 단추가 보인다.
+- 홈 값에 `schedules`가 있으면 일정 제목 오른쪽의 더하기 단추와 일정의 글씨가 일정 상자를 연다. 하루, 기간, 마감, 되풀이 일정을 더하고, 바꾼 칸만 보내 고치고, 한 번 물은 뒤 지운다. 이미 시작한 규칙을 고치면 답으로 받은 새 번호를 쓴다. 적지 못하면 상자와 적던 값이 남고 이유를 쓴다. `schedules`가 없으면 더하기 단추도 고치기도 없다.
 - 고른 날짜의 제목과 할 일 사이에 날씨 블록을 둔다. 오늘은 현재 날씨를, 앞날은 예보를 쓰고, 지난 날짜와 날씨 값이 없을 때는 두지 않는다. 배경은 해 뜨고 지는 시각으로 나눈 시간대 다섯과 날씨 종류 일곱을 따른다. 흰 글씨와 배경의 대비는 4.5:1을 넘는다. 새 값을 받아도 배경의 움직임은 끊기지 않고, 다른 페이지를 보거나 미니 앱을 떠나면 멈춘다.
 - 자산 상세 내역 화면의 달력 단추는 거래 내역 화면과 같은 달력 상자를 연다. 하루나 기간, 한 달 전체를 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
 - 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
 - 제안의 승인과 거절, 분류 고르기, 메모는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
-- 홈의 라이프 절은 어젯밤 수면과 이번 주 운동을 쓰고, 칸을 누르면 라이프 페이지를 연다. 라이프 페이지는 몸 상태의 글과 갈래, 수면과 운동의 값, 그림, 기록을 보이고, 기록이 없는 밤과 날은 비운다. 몸 상태의 갈래는 접혀 있고, 누르면 지표를 펼친다. 두 페이지는 홈 값을 한 번만 받는다.
+- 홈의 라이프 절은 어젯밤 수면, 이번 주 운동, 이번 주 술을 쓰고, 칸을 누르면 라이프 페이지를 연다. 라이프 페이지는 몸 상태의 글과 갈래, 수면과 운동의 값, 그림, 기록을 보이고, 기록이 없는 밤과 날은 비운다. 몸 상태의 갈래는 접혀 있고, 누르면 지표를 펼친다. 두 페이지는 홈 값을 한 번만 받는다.
+- 라이프 페이지의 식사와 술 절은 이번 주 술 마신 날수와 요일, 답을 기다리는 물음, 최근 식사 다섯 개를 보인다. 답은 `answer`로, 식사 상자에서 적고 고치고 지운 값은 `meal`로 보낸다. 상자는 메모 상자처럼 일부만 보냈으면 남은 것만 다시 보내고, 저장하지 않고 닫을 때 묻는다. 식사와 사람, 사진은 기기에 남지 않는다.
+- 라이프 페이지의 사람 절은 챙기는 사람 다섯 명의 이름, 마지막으로 만난 날, 가장 가까운 약속이나 생일을 보인다. 정한 간격보다 오래 만나지 못한 사람에는 배지를 단다. 사람 상자는 카카오톡 친구와 만난 적 있는 사람을 이름으로 찾아 고르거나 적은 이름을 그대로 쓰고, 채운 칸이나 바꾼 칸만 보낸다. 홈의 라이프 절에는 가장 가까운 생일이나 약속 한 칸을 둔다. `people`이 없는 홈 값에는 두 곳 모두 없다. 사람과 친구는 기기에 남지 않는다.
+- 걸리는 시간을 아는 일정 아래에는 나갈 시각을 쓰고, 누르면 카카오맵을 연다. 일정이 시작하면 사라진다.
+- 목표 페이지는 지표 네 가지의 그림과 숫자를 카드로 보이고, 누르면 할 일이나 지난 기록을 펼친다. 할 일의 체크는 `schedule`로, 적은 값과 마침, 그만둠, 지우기는 `goal`로 보내고, 서버가 처리하지 못하면 누르기 전으로 돌린다. 홈의 목표 절은 진행 중인 목표를 세 개까지 쓰고, 누르면 그 목표를 펼친다. 홈 값에 `goals`가 없으면 목표 단추와 절이 없고, 빈 배열이면 단추만 있다.
 - 폭 360px와 390px에서 가로로 넘치는 요소, 접힌 단추 글씨, 잘린 금액이 없다.
 """
 import argparse
@@ -44,9 +49,11 @@ import capture
 import fixtures
 import runtime
 
-PAGES = ["홈", "라이프", "투자", "시장"]
+PAGES = ["홈", "목표", "라이프", "투자", "시장"]
+# 홈 값에 `goals`가 있는지 아직 모르는 기기의 탭.
+WITHOUT_GOALS = [name for name in PAGES if name != "목표"]
 # 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대, 상자 안에서 잘라 쓰는 날씨 배경은 보지 않는다.
-LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .life):not(.off), .ledger, .links-page, .chat-page");
+LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .goals, .life):not(.off), .ledger, .links-page, .chat-page");
   if (document.documentElement.scrollWidth > wide) bad.push("문서 폭 " + document.documentElement.scrollWidth);
   for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("nav.jump *")]) {
     const box = node.getBoundingClientRect(); if (!box.width || node.closest("svg")) continue;
@@ -77,6 +84,31 @@ def tight(server):
     value["notes"][1]["photos"] = [{"id": f"p{n}", "width": 1200, "height": 900} for n in range(7)]
     value["briefing"]["lead"] = "오전에 회의가 있고 저녁에는 모임이 있어 바쁜 날이에요. 서류를 미리 챙기고 겉옷도 가져가는 편이 좋아요."
     value["briefing"]["parts"] = [{"id": id, "name": name, "lines": ["이름이 길어서 한 줄에 다 들어가지 않는 일정이 19:00에 모임 장소에서 있어요."] * 3} for id, name in (("plans", "일정과 할 일"), ("money", "나갈 돈"), ("know", "알아둘 것"), ("weather", "날씨"), ("advice", "제안"))]
+    long = {"place": "이름이 아주 길어서 한 줄에 다 들어가지 않는 가게", "food": "이름이 긴 음식, 그 밖의 여러 음식, 후식까지 이어 적은 음식", "people": ["이름이 긴 사람 하나", "이름이 긴 사람 둘", "이름이 긴 사람 셋", "이름이 긴 사람 넷"]}
+    meals = value["life"]["meals"]
+    meals["list"][0] |= long
+    meals["list"][0]["ask"] = {"id": "x1", "text": "18:00에 이름이 아주 길어서 한 줄에 다 들어가지 않는 가게에서 여러 사람과 저녁을 먹었어요? 술도 마셨어요?", "choices": ["여러 사람과 만나서 술도 많이 마셨어요", "만났고 술은 안 마셨어요", "혼자 먹었어요", "먹지 않았어요"]}
+    meals["list"][1]["ask"] = {"id": "x2", "text": "12:10에 배달로 점심을 먹었어요?", "choices": ["네, 먹었어요", "먹지 않았어요"]}
+    meals["list"][3]["ask"] = {"id": "x3", "text": "12:30에 점심을 먹었어요?", "choices": ["네, 먹었어요", "먹지 않았어요"]}
+    meals["list"][2] |= {**long, "drinks": [{"kind": f"이름이 아주 아주 긴 술의 종류 {n}", "amount": "작은 잔으로 여러 잔"} for n in range(5)], "photos": [{"id": f"m{n}", "width": 1200, "height": 900} for n in range(7)]}
+    fixtures.home_people(value)
+    people = value["life"]["people"]
+    people["list"][0] |= {"name": "이름이아주길어서한줄에다들어가지않는사람" * 2, "nicks": ["긴 별명 하나", "긴 별명 둘", "긴 별명 셋"], "relation": "이름이 긴 모임에서 만난 사람들", "every": 1234, "next": {"date": "2026-11-20", "time": "18:00", "title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 일정의 이름(이름이 긴 사람)"}}
+    people["list"][1] |= {"name": "정한 간격을 넘긴 이름이 아주 긴 사람", "birthday": "12-19"}
+    people["others"][0]["name"] = people["friends"][0]["name"] = "이름이 아주 길어서 한 줄에 다 들어가지 않는 사람"
+    people["friends"] += [{"id": f"g{n:011d}", "name": f"시험 친구 {n}", "birthday": f"{n % 12 + 1:02d}-{n % 28 + 1:02d}"} for n in range(130)]
+    fixtures.people_sums(people)
+    goals = value["goals"]
+    for goal in goals:
+        goal["name"] = f"이름이 아주 길어서 한 줄에 다 들어가지 않는 목표 {goal['id']}"
+    goals[0]["tasks"] += [{"id": 200 + n, "title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 목표의 할 일", "date": "2026-12-20", "time": "15:00", "rule": "", "state": "open"} for n in range(36)]
+    goals[1]["measures"][0]["times"] = 7
+    goals[1]["tasks"][0] |= {"title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 되풀이하는 할 일", "rule": "매월 마지막 월요일"}
+    goals[2]["measures"][0] |= {"unit": "원", "target": 300000000, "down": False, "values": [{"date": "2026-08-09", "value": 123456789}, {"date": "2026-11-15", "value": 234567890.5}]}
+    goals[2]["measures"] += [{**goals[2]["measures"][1], "id": 40 + n, "label": f"이름이 아주 긴 지표 {n}"} for n in range(3)]
+    goals[3]["measures"][0] |= {"unit": "원", "target": 1000000000, "values": [{"date": "2026-08-10", "value": 412345678}]}
+    goals.insert(0, goals.pop(3))
+    fixtures.goal_sums(goals)
     fixtures.home_sums(value)
 
 
@@ -148,28 +180,29 @@ def pages(t: Bench) -> None:
     capture.turn(page, "투자")
     t.check("투자 페이지의 큰 제목", "투자" in page.locator("header").first.inner_text() and "자산" not in names(page), page.locator("header").first.inner_text())
     memory = stored(page)
-    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600", "새로 생긴 가게", "겉옷")), memory[:200])
+    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600", "새로 생긴 가게", "겉옷", "솔밭식당", "김하나", "파전", "섬 여행", "낱말", "숙소 예약")), memory[:200])
     context.close()
 
     server, context, page = t.open(flag=False)
-    t.check("투자를 연 적 없는 본인 기기도 네 탭", names(page) == PAGES, names(page))
+    t.check("투자를 연 적 없는 본인 기기도 다섯 탭", names(page) == PAGES, names(page))
     context.close()
 
     for width in (360, 390):
         server, context, page = t.open(uid=2, width=width)
         t.check(f"본인이 아닌 화면 {width}px은 바로가기 줄 없이 시장 페이지다", names(page) == [] and page.locator("#page-name").inner_text() == "시장", names(page))
-        t.check("본인이 아닌 화면은 홈 조각과 라이프 조각을 받지 않는다", not any("home-view" in request.url or "life-view" in request.url or "asset-view" in request.url for request in page.requests))
-        t.check("본인이 아닌 화면에 홈이 없다", page.locator(".page.home, .page.life, .asset-sum").count() == 0 and not any(word in page.content() for word in ("총자산", "라이프", "수면", "심박수")))
-        t.check("본인이 아닌 기기에 거절 표시만 남는다", "생활비" not in stored(page) and page.evaluate("sessionStorage.getItem('home-denied')") == "1", stored(page)[:200])
+        t.check("본인이 아닌 화면은 홈 조각과 목표 조각, 라이프 조각을 받지 않는다", not any("home-view" in request.url or "goal" in request.url or "life-view" in request.url or "asset-view" in request.url for request in page.requests))
+        found = [word for word in ("총자산", "섬 여행", "낱말 외우기", "라이프", "수면", "심박수", "식사와 술", "솔밭식당", "김하나") if word in page.content()]
+        t.check("본인이 아닌 화면에 홈이 없다", page.locator(".page.home, .page.goals, .page.life, .asset-sum, .home-goals").count() == 0 and not found, found)
+        t.check("본인이 아닌 기기에 거절 표시만 남는다", not any(word in stored(page) for word in ("생활비", "솔밭식당", "섬 여행", "goals")) and page.evaluate("sessionStorage.getItem('home-denied')") == "1", stored(page)[:200])
         t.shot(page, f"nonowner-{width}")
         context.close()
 
-    # 투자 표시가 있는 기기의 홈 요청이 403이면 홈과 라이프를 빼고 받아 둔 값을 지운다.
+    # 투자 표시가 있는 기기의 홈 요청이 403이면 홈과 목표, 라이프를 빼고 받아 둔 값을 지운다.
     server, context, page = t.open()
     server.home_status = 403
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("뒤늦은 403은 홈과 라이프만 뺀다", names(page) == PAGES[2:] and not any(word in page.content() for word in ("생활비 통장", "심박수")), names(page))
+    t.check("뒤늦은 403은 홈과 목표, 라이프만 뺀다", names(page) == PAGES[3:] and not any(word in page.content() for word in ("섬 여행", "낱말 외우기", "생활비 통장", "심박수", "솔밭식당", "김하나")), names(page))
     context.close()
 
 
@@ -283,51 +316,71 @@ def assets(t: Bench) -> None:
 def failures(t: Bench) -> None:
     for status in (500, 503, 504):
         server, context, page = t.open(setup=lambda server: setattr(server, "home_status", status))
-        t.check(f"{status}이면 이유와 다시 시도 단추", names(page) == PAGES and page.locator(".home [data-retry]").is_visible()
+        t.check(f"{status}이면 이유와 다시 시도 단추", names(page) == WITHOUT_GOALS and page.locator(".home [data-retry]").is_visible()
                 and ("늦어요" if status == 504 else "연결하지 못했어요") in page.locator(".home .status").inner_text(), page.locator(".page.home").inner_text())
         if status == 503:
             t.shot(page, "down-390")
         server.home_status = None
         page.locator(".home [data-retry]").click()
         capture.settle(page)
-        t.check(f"{status} 뒤 다시 시도하면 홈을 그린다", page.locator(".home-weeks").count() == 1 and page.locator("[data-retry]").count() == 0)
+        t.check(f"{status} 뒤 다시 시도하면 홈을 그린다", names(page) == PAGES and page.locator(".home-weeks").count() == 1 and page.locator("[data-retry]").count() == 0)
         capture.turn(page, "라이프")
         t.check(f"{status} 뒤 받은 값으로 라이프도 그린다", page.locator(".life .beds svg").count() == 1)
         context.close()
     server, context, page = t.open(flag=False, setup=lambda server: setattr(server, "home_status", 503))
-    t.check("투자를 연 적 없는 본인 기기도 503이면 홈을 보인다", names(page) == PAGES and page.locator(".home [data-retry]").count() == 1, names(page))
+    t.check("투자를 연 적 없는 본인 기기도 503이면 홈을 보인다", names(page) == WITHOUT_GOALS and page.locator(".home [data-retry]").count() == 1, names(page))
     context.close()
     server, context, page = t.open()
+    page.clock.install(time=fixtures.NOW)
+    button, dot = page.locator(".link-button"), lambda: "new" in (page.locator(".link-button").get_attribute("class") or "").split()
+    def again(seconds):
+        page.clock.run_for(seconds * 1000)
+        page.wait_for_timeout(100)
     server.home_status = 503
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    capture.settle(page)
-    text = page.locator(".page.home > .notices").inner_text()
-    t.check("그린 뒤 503이면 맨 위에 끊긴 사실과 값의 시각", "연결 끊김" in text and "11.19 23:45에 받은 값이에요" in text and page.locator(".home-weeks").count() == 1, text)
+    page.wait_for_timeout(300)
+    asked = len(server.home_asked)
+    for seconds in (3, 7, 15):
+        again(seconds)
+    t.check("끊긴 동안 스스로 다시 받고, 다시 받는 동안에는 알리지 않는다", len(server.home_asked) >= asked + 3 and not dot(), (asked, len(server.home_asked)))
+    server.home_status = None
+    again(30)
+    server.home_status = 503
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(300)
+    for seconds in (3, 7, 15):
+        again(seconds)
+    t.check("한 번 되찾으면 처음부터 다시 센다", not dot())
+    for seconds in (30, 60, 60):
+        again(seconds)
+    text = page.locator(".page.home").inner_text()
+    t.check("다시 받지 못하면 연결 단추에 빨간 점을 달고 홈에는 알림 상자가 없다", dot() and "끊김" in button.get_attribute("aria-label") and page.locator(".home-weeks").count() == 1 and not any(word in text for word in ("끊김", "연결하지 못했어요", "다시 시도")), text[:200])
     t.shot(page, "cut-390")
     server.home_status = None
-    page.locator(".page.home [data-retry]").click()
-    capture.settle(page)
-    t.check("다시 받으면 끊김 카드를 뺀다", page.locator(".page.home > .notices > *").count() == 0)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(300)
+    t.check("다시 받으면 빨간 점을 뺀다", not dot() and button.get_attribute("aria-label") == "연결된 서버")
     context.close()
 
 
 def calendar(t: Bench) -> None:
     """홈의 주간 달력."""
     server, context, page = t.open()
-    title, day = page.locator(".home .month h4"), page.locator(".home-day")
+    day = page.locator(".home-day")
     cell = lambda date: page.locator(f'.home [data-day="{date}"]')
     def turn(way, times=1):
         for _ in range(times):
-            page.locator(f".home .month .{way}").click()
+            week(page, way)
             capture.settle(page, 700)
     shown = lambda: page.evaluate("(() => { const at = document.querySelector('.home-weeks').getBoundingClientRect(); return [...document.querySelectorAll('.home [data-day]')].filter((n) => { const b = n.getBoundingClientRect(); return b.left >= at.left - 1 && b.right <= at.right + 1; }).map((n) => n.dataset.day); })()")
-    t.check("오늘이 든 한 주만 보이고 오늘을 고른다", title.inner_text() == "11월 15일 ~ 21일" and shown() == [f"2026-11-{n}" for n in range(15, 22)] and "11월 19일" in day.inner_text(), (title.inner_text(), shown()))
+    week_of = lambda: " ~ ".join(shown()[i][5:] for i in (0, -1))
+    t.check("오늘이 든 한 주만 보이고 오늘을 고른다", week_of() == "11-15 ~ 11-21" and shown() == [f"2026-11-{n}" for n in range(15, 22)] and "11월 19일" in day.inner_text(), (week_of(), shown()))
     times = page.evaluate("[...document.querySelectorAll('.home-day .rows')][1].innerText.match(/\\d\\d:\\d\\d|시각 미정/g)")
     t.check("일정은 시각 순서이고 시각 없는 일정이 맨 뒤", times == ["10:30", "19:00", "시각 미정"], times)
     t.check("날짜 칸에는 날짜와 표시만 있다", cell("2026-11-24").locator(".plan").count() == 1 and cell("2026-11-25").locator(".due").count() == 1
             and page.locator(".home-weeks small, .page.home .home-total").count() == 0 and cell("2026-11-02").inner_text().strip() == "2" and "지출" not in cell("2026-11-02").get_attribute("aria-label"), cell("2026-11-02").inner_text())
     order = page.evaluate("[...document.querySelectorAll('.page.home > *')].slice(0, 7).map((n) => n.classList[0])")
-    t.check("오늘 브리핑, 달력의 차례다. 표시의 뜻은 요일 줄 위에 있다", order == ["notices", "home-brief", "month", "home-key", "week", "carousel", "home-day"] and "일정" in page.locator(".home-key").inner_text() and "거래 예정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
+    t.check("오늘 브리핑, 달력의 차례다. 주의 기간을 쓰는 줄은 없다", order[:5] == ["home-brief", "home-key", "week", "carousel", "home-day"] and page.locator(".home .month").count() == 0 and "일정" in page.locator(".home-key").inner_text() and "거래 예정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
     red = page.evaluate("[...document.querySelectorAll('.home [data-day] b')].filter((b) => getComputedStyle(b).color === 'rgb(255, 92, 92)').map((b) => b.parentNode.dataset.day)")
     dates = page.evaluate("[...document.querySelectorAll('.home [data-day]')].map((node) => node.dataset.day)")
     t.check("일요일과 공휴일의 날짜만 빨간색", red == [date for date in dates if dt.date.fromisoformat(date).weekday() == 6 or date in server.home["holidays"]] and "2026-10-05" in red
@@ -336,14 +389,17 @@ def calendar(t: Bench) -> None:
     cell("2026-11-17").click()
     t.check("고른 날짜의 할 일 칸에는 거래가 없다", "1,550원" not in day.inner_text() and "11월 17일" in day.inner_text() and "체크리스트" in day.inner_text(), day.inner_text())
     turn("prev")
-    t.check("주를 넘기면 같은 요일을 고른다", title.inner_text() == "11월 8일 ~ 14일" and "11월 10일 (화)" in day.inner_text() and page.locator(".home-key .today").is_visible(), (title.inner_text(), day.inner_text()))
+    t.check("주를 넘기면 같은 요일을 고른다", week_of() == "11-08 ~ 11-14" and "11월 10일 (화)" in day.inner_text() and page.locator(".home-key .today").is_visible(), (week_of(), day.inner_text()))
+    ends = page.evaluate("[document.querySelector('.home-legend').getBoundingClientRect().left, document.querySelector('.home-key .today').getBoundingClientRect().right, document.querySelector('.home .week').getBoundingClientRect().left, document.querySelector('.home .week').getBoundingClientRect().right]")
+    t.check("표시의 뜻은 왼쪽 끝에, 오늘 보기는 오른쪽 끝에 있다", abs(ends[0] - ends[2]) <= 1 and abs(ends[1] - ends[3]) <= 1, ends)
+    t.shot(page, "week-past-390")
     turn("next")
     t.check("이번 주로 돌아오면 오늘을 고른다", "11월 19일" in day.inner_text() and not page.locator(".home-key .today").is_visible(), day.inner_text())
     turn("next", 2)
-    t.check("달이 바뀌는 주는 두 달을 모두 쓰고, 마지막 주에서 멈춘다", title.inner_text() == "11월 29일 ~ 12월 5일" and page.locator(".home .month .next").is_disabled() and "건강 검진" in day.inner_text(), title.inner_text())
+    t.check("일정이 있는 마지막 주에서 멈춘다", week_of() == "11-29 ~ 12-05" and "건강 검진" in day.inner_text(), week_of())
     page.locator(".home-key .today").click()
     capture.settle(page, 900)
-    t.check("다른 주에서 오늘 보기", title.inner_text() == "11월 15일 ~ 21일" and "11월 19일" in day.inner_text(), title.inner_text())
+    t.check("다른 주에서 오늘 보기", week_of() == "11-15 ~ 11-21" and "11월 19일" in day.inner_text(), week_of())
     cell("2026-11-16").click()
     page.locator(".home-key .today").click()
     t.check("같은 주에서 오늘 보기", "11월 19일" in day.inner_text() and not page.locator(".home-key .today").is_visible(), day.inner_text())
@@ -353,12 +409,12 @@ def calendar(t: Bench) -> None:
     fixtures.home_sums(server.home)
     page.evaluate("document.querySelector('.home-weeks').dataset.mark = '1'; document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page, 900)
-    t.check("새 값을 받아도 보던 주와 달력 묶음을 그대로 둔다", title.inner_text() == "11월 1일 ~ 7일" and page.locator(".home-weeks").get_attribute("data-mark") == "1"
-            and "11월 5일" in day.inner_text() and "−49,000원" in page.locator(".home-trades").inner_text(), (title.inner_text(), page.locator(".home-trades").inner_text()))
+    t.check("새 값을 받아도 보던 주와 달력 묶음을 그대로 둔다", week_of() == "11-01 ~ 11-07" and page.locator(".home-weeks").get_attribute("data-mark") == "1"
+            and "11월 5일" in day.inner_text() and "−49,000원" in page.locator(".home-trades").inner_text(), (week_of(), page.locator(".home-trades").inner_text()))
     server.home["events"].append({"date": "2027-02-01", "time": "", "title": "먼 일정", "place": "", "state": "open"})
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page, 900)
-    t.check("주의 범위가 늘어도 보던 주에 머문다", title.inner_text() == "11월 1일 ~ 7일" and "11월 5일" in day.inner_text() and page.locator(".home-weeks .slide").count() == 24, (title.inner_text(), page.locator(".home-weeks .slide").count()))
+    t.check("주의 범위가 늘어도 보던 주에 머문다", week_of() == "11-01 ~ 11-07" and "11월 5일" in day.inner_text() and page.locator(".home-weeks .slide").count() == 24, (week_of(), page.locator(".home-weeks .slide").count()))
     context.close()
 
 
@@ -395,7 +451,7 @@ def weather(t: Bench) -> None:
     def renew():
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         capture.settle(page, 300)
-    t.check("날짜 제목, 날씨, 할 일, 메모 순서", page.evaluate("[...document.querySelector('.home-day').children].map((n) => n.className || n.tagName)") == ["H3", "weather night clear", "list", "home-notes"], look())
+    t.check("날짜 제목, 날씨, 할 일, 메모, 식사 순서", page.evaluate("[...document.querySelector('.home-day').children].map((n) => n.className || n.tagName)") == ["H3", "weather night clear", "list", "home-notes", "home-meals"], look())
     t.check("오늘은 장소, 기온, 습도, 최고와 최저", text() == "가람시 나래구 다온동 0° 습도 47% 최고 8° 최저 −4°", text())
     memory = stored(page)
     t.check("기기에 장소와 날씨가 남지 않는다", "다온동" not in memory and "weather" not in memory, memory[:200])
@@ -419,7 +475,7 @@ def weather(t: Bench) -> None:
     t.check("지난 날짜에는 날씨가 없다", not box.is_visible() and "11월 18일" in page.locator(".home-day").inner_text())
     cell("2026-11-19").click()
     t.check("오늘로 돌아오면 다시 보인다", box.is_visible() and look() == "weather night storm", look())
-    page.locator(".home .month .next").click()
+    week(page, "next")
     capture.settle(page, 700)
     t.check("예보가 없는 앞날에는 날씨가 없다", "11월 26일" in page.locator(".home-day").inner_text() and not box.is_visible(), page.locator(".home-day").inner_text())
     page.locator(".home-key .today").click()
@@ -520,7 +576,7 @@ def periods(t: Bench) -> None:
         got = (page.locator(".ledger .home-total").inner_text(), sum(kinds(page).values()), lines)
         return got == (f"지출 {total['spend']:,}원 수입 {total['income']:,}원", total["spend"], sorted(f"{e['date'][5:7]}/{e['date'][8:]} {e['time']}".strip() for e in own)), (got, total, len(own))
     order = page.evaluate("[...document.querySelector('.ledger').children].slice(0, 4).map((n) => n.className.split(' ')[0] || n.tagName)")
-    t.check("맨 위에 기간 이름과 달력 단추가 있고 펼친 달력은 없다", order[:3] == ["notices", "H3", "home-total"] and page.locator(".ledger h3 .period svg").count() == 1 and page.locator(".ledger .grid, .ledger .month").count() == 0, order)
+    t.check("맨 위에 기간 이름과 달력 단추가 있고 펼친 달력은 없다", order[:2] == ["H3", "home-total"] and page.locator(".ledger h3 .period svg").count() == 1 and page.locator(".ledger .grid, .ledger .month").count() == 0, order)
     t.check("처음에는 그 달 전체다", name.inner_text() == "11월 전체", name.inner_text())
     t.check("달 전체의 합계, 막대, 거래", *fits("2026-11-01", "2026-11-30"))
 
@@ -651,7 +707,7 @@ def briefing(t: Bench) -> None:
     box, close = page.locator(".home-brief"), page.locator(".home-brief .close")
     text = box.inner_text()
     t.check("오늘 브리핑은 요약과 갈래를 보인다", all(word in text for word in ("오늘 브리핑", "서류를 챙겨야", "일정과 할 일", "19:00에 저녁 모임", "겉옷")), text)
-    t.check("달력 위에 있고 화면의 반을 넘지 않는다", box.bounding_box()["y"] < page.locator(".home .month").bounding_box()["y"] and box.bounding_box()["height"] < 400, box.bounding_box())
+    t.check("달력 위에 있고 화면의 반을 넘지 않는다", box.bounding_box()["y"] < page.locator(".home .home-key").bounding_box()["y"] and box.bounding_box()["height"] < 400, box.bounding_box())
     t.shot(page, "briefing-390")
     held = []
     context.route(f"{capture.HOME_URL}/act", lambda route: held.append(route))
@@ -669,6 +725,272 @@ def briefing(t: Bench) -> None:
     capture.settle(page)
     t.check("새로 열어도 보이지 않는다", "오늘 브리핑" not in page.locator(".page.home").inner_text())
     context.close()
+
+
+# 일정 상자에서 화면이나 상자를 벗어난 요소와 두 줄로 접힌 글씨. 적는 칸 묶음은 위아래로 밀어 보므로 가로만 본다.
+SHEET = """() => { const bad = [], card = document.querySelector(".schedule-sheet .card"), box = card.getBoundingClientRect(), facts = card.querySelector(".facts");
+  if (box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > visualViewport.height + 0.5) bad.push("상자가 화면 밖");
+  if (facts.scrollWidth > facts.clientWidth) bad.push("칸 묶음 폭 " + facts.scrollWidth);
+  for (const node of card.querySelectorAll("*")) {
+    const at = node.getBoundingClientRect(); if (!at.width || node.closest("svg")) continue;
+    if (at.left < box.left - 0.5 || at.right > box.right + 0.5) bad.push(node.className + " 밖으로 " + Math.round(at.right));
+    if (!node.matches("b, span, small, button, p, h3") || !node.textContent.trim() || !node.matches("h3") && node.children.length) continue;
+    const range = document.createRange(); range.selectNodeContents(node.matches("h3") ? node.firstChild : node);
+    if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) bad.push("접힘 " + node.textContent);
+  }
+  return [...new Set(bad)]; }"""
+
+
+def planned(server) -> None:
+    """일정을 고칠 수 있는 서버의 홈 값."""
+    fixtures.home_plan(server.home)
+
+
+def schedule(t: Bench) -> None:
+    """고른 날짜에 일정을 더하고 고치고 지운다."""
+    server, context, page = t.open(setup=planned)
+    day, sheet, ask, add = page.locator(".home-day .list"), page.locator(".schedule-sheet"), page.locator(".home-confirm"), page.locator("[data-add]")
+    save, state = sheet.locator(".send"), sheet.locator("[role=status]")
+    row = lambda name: page.locator(".home-day .task", has_text=name)
+    cell = lambda date: page.locator(f'.home [data-day="{date}"]')
+    acts = lambda: [body for path, body in server.home_asked if path == "/act" and body.get("do") != "photo"]
+    sent = lambda: {name: value for name, value in acts()[-1].items() if name != "action"}
+    kind = lambda name: sheet.locator(".tabs button", has_text=name).click()
+    lines = lambda: page.evaluate("[...document.querySelectorAll('.schedule-sheet .line')].filter((n) => n.offsetHeight).map((n) => [...n.querySelectorAll('span, b, small')].filter((one) => one.offsetHeight && one.textContent).map((one) => one.textContent).join(' '))")
+    def done():
+        save.click()
+        sheet.wait_for(state="detached")
+        capture.settle(page)
+    def fits(name):
+        bad = page.evaluate(SHEET)
+        t.check(f"{name} 상자에 넘침과 접힘이 없다", not bad, bad)
+        t.shot(page, f"schedule-{name}-390")
+
+    page.wait_for_selector(".home-day .task")
+    layout = page.evaluate("[...document.querySelectorAll('.home-day .task')].map((n) => [n.querySelector('strong').textContent, [...n.children].map((c) => c.className || c.tagName).join()])")
+    t.check("고칠 수 있는 일은 글씨와 체크 표시를 나누고, 투자 업무는 누를 수 없다", layout == [["아침 운동", "edit,tick"], ["물 마시기", "edit,tick"], ["[investment] 정기 회의", "DIV"], ["그림 수업", "edit,tick"], ["저녁 모임", "edit,tick"], ["서류 준비", "edit,tick"]], layout)
+    page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+    t.shot(page, "schedule-day-390")
+    sides = page.evaluate("['.home-day .list .write', '.home-notes .write', '.home-day .tick'].map((name) => { const at = document.querySelector(name + ' svg').getBoundingClientRect(), box = document.querySelector(name).getBoundingClientRect(); return [Math.round(at.right), at.width, box.width, box.height]; })")
+    t.check("더하기 단추는 연필 단추와 같은 자리에 같은 크기로 있고, 체크 표시는 40px 넘게 눌린다", sides[0] == sides[1] and sides[2][0] == sides[0][0] and min(sides[2][2:]) >= 40, sides)
+    row("서류 준비").locator(".tick").click()
+    capture.settle(page)
+    t.check("체크 표시를 누르면 체크만 한다", sheet.count() == 0 and acts() == [{"action": "check", "date": fixtures.TODAY, "time": "", "title": "서류 준비", "done": True}] and row("서류 준비").locator(".tick").get_attribute("aria-checked") == "true"
+            and "일정 1/3" in day.inner_text(), (acts(), day.inner_text()))
+
+    cell("2026-11-20").click()
+    t.check("일정이 없는 날에는 제목과 더하기 단추만 있다", day.inner_text().strip() == "일정" and add.count() == 1, day.inner_text())
+    t.shot(page, "schedule-none-390")
+    add.click()
+    t.check("처음에는 고른 날의 하루 일정이고, 제목을 적어야 저장한다", lines() == ["날짜 11월 20일 (금)", "시각 없음", "장소", "할 일 못 하면 다음 날로 넘어가요"] and save.is_disabled() and sheet.locator(".remove").count() == 0, lines())
+    sheet.locator("[name=title]").fill("  치과 진료 ")
+    fits("add")
+    asked = len(server.home_asked)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    t.check("홈을 다시 그려도 적던 제목이 남는다", len(server.home_asked) > asked and sheet.locator("[name=title]").input_value() == "  치과 진료 ")
+    page.mouse.click(5, 5)
+    t.check("저장하지 않고 닫으면 묻는다", "저장하지 않고 닫을까요?" in ask.inner_text())
+    ask.locator(".no").click()
+    sheet.locator("[name=time]").fill("15:00")
+    sheet.locator("[name=place]").fill("시험치과")
+    done()
+    t.check("하루 일정은 채운 칸만 보낸다", sent() == {"do": "add", "title": "치과 진료", "first": "2026-11-20", "time": "15:00", "place": "시험치과"} and "치과 진료" in day.inner_text() and page.locator(".toast").count() == 0, sent())
+
+    add.click()
+    sheet.locator("[name=title]").fill("발표 준비")
+    sheet.locator(".task").click()
+    kind("기간")
+    t.check("기간은 시작과 끝을 고른다", lines()[:2] == ["시작 11월 20일 (금)", "끝 11월 20일 (금)"], lines())
+    sheet.locator("[name=last]").fill("2026-11-18")
+    t.check("끝이 시작보다 빠르면 이유를 쓰고 저장하지 않는다", state.inner_text() == "끝나는 날이 시작하는 날보다 빨라요." and save.is_disabled(), state.inner_text())
+    sheet.locator("[name=last]").fill("2027-01-04")
+    t.check("다른 해의 날짜에는 해를 쓴다", lines()[1] == "끝 2027년 1월 4일 (월)" and not state.is_visible() and save.is_enabled(), lines())
+    sheet.locator("[name=last]").fill("")
+    t.check("비울 수 없는 날짜를 지우면 고르기 전 날짜로 돌아간다", lines()[1] == "끝 2027년 1월 4일 (월)", lines())
+    fits("span")
+    done()
+    t.check("기간 일정이 보내는 값", sent() == {"do": "add", "title": "발표 준비", "first": "2026-11-20", "last": "2027-01-04", "todo": True}, sent())
+
+    add.click()
+    sheet.locator("[name=title]").fill("신청서 내기")
+    kind("마감")
+    t.check("마감은 할 일이라 묻지 않는다", lines() == ["마감 11월 20일 (금)", "시각 없음", "장소"], lines())
+    sheet.locator("[name=last]").fill("2026-12-01")
+    done()
+    t.check("마감은 마지막 날과 할 일로 보내고, 보던 날짜에 없는 일정은 저장한 사실을 알린다", sent() == {"do": "add", "title": "신청서 내기", "last": "2026-12-01", "todo": True} and page.locator(".toast").inner_text() == "저장했어요", sent())
+
+    add.click()
+    sheet.locator("[name=title]").fill("새 수업")
+    kind("되풀이")
+    t.check("되풀이는 고른 날의 요일에서 시작한다", lines() == ["되풀이 매주 금요일", "시작 11월 20일 (금)", "끝 없음", "시각 없음", "장소", "할 일"], lines())
+    seen = []
+    for pace, picks in (("매일", {}), ("매월", {"date": "31일"}), ("매월 마지막", {"weekday": "일요일"}), ("매년", {"month": "3월", "date": "13일"})):
+        sheet.locator("[name=pace]").select_option(pace)
+        for name, value in picks.items():
+            sheet.locator(f"[name={name}]").select_option(value)
+        seen.append(lines()[0])
+        fits({"매일": "daily", "매월": "monthly", "매월 마지막": "last", "매년": "yearly"}[pace])
+    t.check("주기마다 고를 칸만 보인다", seen == ["되풀이 매일", "되풀이 매월 31일", "되풀이 매월 마지막 일요일", "되풀이 매년 3월 13일"], seen)
+    sheet.locator("[name=month]").select_option("2월")
+    sheet.locator("[name=date]").select_option("30일")
+    t.check("없는 날짜는 이유를 쓰고 저장하지 않는다", state.inner_text() == "2월에는 30일이 없어요." and save.is_disabled(), state.inner_text())
+    sent_rules = []
+    for pace, picks in (("매일", {}), ("매주", {"weekday": "화요일"}), ("매월", {"date": "31일"}), ("매월 마지막", {"weekday": "금요일"}), ("매년", {"month": "3월", "date": "13일"})):
+        if not sheet.count():
+            add.click()
+            sheet.locator("[name=title]").fill(f"{pace} 하는 일")
+            kind("되풀이")
+        sheet.locator("[name=pace]").select_option(pace)
+        for name, value in picks.items():
+            sheet.locator(f"[name={name}]").select_option(value)
+        if pace == "매주":
+            sheet.locator("[name=last]").fill("2027-06-15")
+            fits("rule")
+        done()
+        sent_rules.append((sent()["first"], sent().get("last"), sent()["cycle"], sent().get("value")))
+    t.check("되풀이 일정이 보내는 값", sent_rules == [("2026-11-20", None, "매일", None), ("2026-11-20", "2027-06-15", "매주", "화요일"), ("2026-11-20", None, "매월", "31일"), ("2026-11-20", None, "매월", "마지막 금요일"), ("2026-11-20", None, "매년", "03/13")], sent_rules)
+
+    row("치과 진료").locator(".edit").click()
+    t.check("고치는 상자는 적힌 값으로 열리고 되풀이를 고를 수 없다", sheet.locator("[name=title]").input_value() == "치과 진료" and lines()[:2] == ["날짜 11월 20일 (금)", "시각 15:00"] and sheet.locator(".tabs button").all_inner_texts() == ["하루", "기간", "마감"] and sheet.locator(".rule").count() == 0, lines())
+    fits("edit")
+    count = len(acts())
+    done()
+    t.check("바꾼 것이 없으면 보내지 않고 닫는다", len(acts()) == count)
+    row("치과 진료").locator(".edit").click()
+    sheet.locator("[data-wipe=time]").click()
+    sheet.locator("[name=first]").fill("2026-11-21")
+    done()
+    t.check("바꾼 칸만 보내고, 비운 시각은 빈 글자로 보낸다", sent() == {"do": "edit", "id": 10, "first": "2026-11-21", "time": ""} and row("치과 진료").count() == 0, sent())
+    cell("2026-11-21").click()
+    t.check("고친 날짜에 있다", "치과 진료\n시각 미정" in day.inner_text(), day.inner_text())
+
+    row("치과 진료").locator(".edit").click()
+    sheet.locator(".remove").click()
+    count = len(acts())
+    t.check("지우기 전에 한 번 묻는다", "이 일정을 지울까요?" in ask.inner_text() and "지난 기록" not in ask.inner_text())
+    ask.locator(".no").click()
+    t.check("취소하면 보내지 않는다", len(acts()) == count and sheet.count() == 1)
+    sheet.locator(".remove").click()
+    ask.locator(".yes").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("지운다", sent() == {"do": "remove", "id": 10} and row("치과 진료").count() == 0, (sent(), day.inner_text()))
+
+    # 이미 시작한 규칙을 고치면 번호가 바뀐다. 다음 요청은 새 번호로 보낸다.
+    page.locator(".home-key .today").click()
+    row("그림 수업").locator(".edit").click()
+    t.check("시작한 규칙은 시작하는 날과 종류를 보이지 않고 오늘부터 바뀐다고 쓴다", lines()[:2] == ["되풀이 매주 목요일", "끝 2027년 2월 25일 (목)"] and sheet.locator(".tabs").count() == 0 and sheet.locator(".rule").inner_text() == "오늘부터 바뀌고 지난날은 그대로예요.", lines())
+    fits("rule-edit")
+    sheet.locator("[name=last]").fill("2026-11-10")
+    t.check("시작한 규칙은 지난날에 끝낼 수 없다", state.inner_text() == "끝나는 날은 오늘이나 그 뒤여야 해요." and save.is_disabled(), state.inner_text())
+    sheet.locator("[data-wipe=last]").click()
+    sheet.locator("[name=title]").fill("그림 모임")
+    done()
+    first = sent()
+    row("그림 모임").locator(".edit").click()
+    sheet.locator("[name=time]").fill("19:30")
+    done()
+    t.check("규칙을 고친 뒤에는 새 번호로 보낸다", first == {"do": "edit", "id": 6, "title": "그림 모임", "last": ""} and sent()["id"] not in (6, None) and sent() == {"do": "edit", "id": sent()["id"], "time": "19:30"} and "그림 모임" in day.inner_text(), (first, sent()))
+    cell("2026-11-19").click()
+    week(page, "prev")
+    capture.settle(page, 700)
+    t.check("지난날은 앞 규칙의 이름 그대로이고 고칠 수 없다", "11월 12일" in page.locator(".home-day h3").inner_text() and row("그림 수업").count() == 1 and row("그림 수업").locator(".edit").count() == 0, day.inner_text())
+    page.locator(".home-key .today").click()
+    capture.settle(page, 700)
+    row("물 마시기").locator(".edit").click()
+    t.check("매일 하는 체크리스트도 고친다", lines()[0] == "되풀이 매일" and lines()[-1] == "할 일 체크리스트에 보여요" and sheet.locator(".task").get_attribute("aria-checked") == "true", lines())
+    sheet.locator(".remove").click()
+    t.check("시작한 규칙을 지울 때는 지난 기록이 남는다고 쓴다", "오늘부터 보이지 않고 지난 기록은 남아요." in ask.inner_text(), ask.inner_text())
+    t.shot(page, "schedule-remove-390")
+    ask.locator(".yes").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("지운 체크리스트 항목은 오늘 없다", row("물 마시기").count() == 0, day.inner_text())
+    t.check("일정은 기기에 남지 않는다", "그림 모임" not in stored(page))
+
+    for date, name, want in (("2026-11-23", "발표 자료 내기", ["마감 11월 23일 (월)", "시각 없음", "장소"]), ("2026-11-28", "짧은 여행", ["시작 11월 28일 (토)", "끝 11월 30일 (월)", "시각 없음", "장소", "할 일"]),
+                             ("2026-11-26", "새 모임", ["되풀이 매년 11월 26일", "시작 11월 26일 (목)", "끝 없음", "시각 20:00", "장소", "할 일"])):
+        while not cell(date).is_visible() or not page.evaluate("(date) => { const at = document.querySelector(`.home [data-day='${date}']`).getBoundingClientRect(); return at.left >= 0 && at.right <= innerWidth; }", date):
+            week(page, "next")
+            capture.settle(page, 700)
+        cell(date).click()
+        row(name).locator(".edit").click()
+        t.check(f"처음 값: {name}", lines() == want and sheet.locator("[name=title]").input_value() == name and sheet.locator(".rule").count() == 0, lines())
+        page.mouse.click(5, 5)
+        t.check(f"바꾸지 않았으면 묻지 않고 닫는다: {name}", sheet.count() == 0 and ask.count() == 0)
+    context.close()
+
+    # 적지 못한 요청.
+    server, context, page = t.open(setup=planned)
+    page.wait_for_selector(".home-day .task")
+    before = page.locator(".home-day .list").inner_html()
+    sheet, ask, state, save = page.locator(".schedule-sheet"), page.locator(".home-confirm"), page.locator(".schedule-sheet [role=status]"), page.locator(".schedule-sheet .send")
+    held = []
+    context.route(f"{capture.HOME_URL}/act", lambda route: route.fallback() if route.request.post_data_json.get("do") == "photo" else held.append(route))
+    page.locator(".home-day .task", has_text="저녁 모임").locator(".edit").click()
+    sheet.locator("[name=title]").fill("바꾼 모임")
+    for number, (status, why) in enumerate(((503, "저장하지 못했어요. 다시 눌러 주세요."), (400, "이 제목이나 날짜로는 저장할 수 없어요."))):
+        save.click()
+        page.wait_for_timeout(200)
+        t.check(f"{status}: 기다리는 동안 단추를 잠근다", save.is_disabled() and sheet.locator(".remove").is_disabled() and state.inner_text() == "저장하고 있어요." and len(held) == number + 1, state.inner_text())
+        held[number].fulfill(status=status, body="{}", headers=capture.JSON_HEAD)
+        capture.settle(page)
+        t.check(f"{status}: 화면은 누르기 전 그대로이고, 상자에 적던 값과 이유가 남는다", page.locator(".home-day .list").inner_html() == before and state.inner_text() == why and sheet.locator("[name=title]").input_value() == "바꾼 모임" and save.is_enabled(), state.inner_text())
+    t.shot(page, "schedule-failed-390")
+    asked = len(server.home_asked)
+    server.home["schedules"] = [one for one in server.home["schedules"] if one["title"] != "저녁 모임"]
+    fixtures.home_dates(server.home)
+    save.click()
+    page.wait_for_timeout(200)
+    held[2].fulfill(status=404, body="{}", headers=capture.JSON_HEAD)
+    capture.settle(page, 300)
+    t.check("404: 상자를 닫고 이유를 알리고 홈 값을 다시 받는다", sheet.count() == 0 and page.locator(".toast").inner_text() == "이미 지웠거나 끝난 일정이에요." and len(server.home_asked) > asked and "저녁 모임" not in page.locator(".home-day .list").inner_text())
+    page.locator(".home-day .task", has_text="서류 준비").locator(".edit").click()
+    sheet.locator(".remove").click()
+    ask.locator(".yes").click()
+    page.wait_for_timeout(200)
+    held[3].fulfill(status=504, body="", headers=capture.JSON_HEAD)
+    capture.settle(page)
+    t.check("지우지 못하면 일정이 남는다", state.inner_text() == "지우지 못했어요. 다시 눌러 주세요." and page.locator(".home-day .task", has_text="서류 준비").count() == 1, state.inner_text())
+    context.close()
+
+    # 일정을 고칠 수 없는 서버의 홈 값.
+    server, context, page = t.open()
+    list_ = page.locator(".home-day .list")
+    page.wait_for_selector(".home-day .task")
+    t.check("`schedules`가 없으면 더하기 단추와 고치기가 없다", page.locator("[data-add], .edit, .tick").count() == 0 and list_.locator(":scope > .head").count() == 0 and list_.locator(".task[role=checkbox]").count() == 4)
+    page.locator('.home [data-day="2026-11-20"]').click()
+    t.check("`schedules`가 없고 할 일도 없는 날의 안내", list_.inner_html() == '<div class="empty">할 일이 없어요</div>', list_.inner_html())
+    context.close()
+
+    # 좁은 화면과 긴 값, 자판이 올라온 화면.
+    for width in (360, 390):
+        def setup(server):
+            tight(server)
+            planned(server)
+            server.home["schedules"][3] |= {"title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 일정의 이름", "place": "이름이 아주 길어서 한 줄에 다 들어가지 않는 모임 장소"}
+            server.home["schedules"][5] |= {"title": "띄어쓰지않고길게이어쓴제목" * 4, "last": "2027-12-23"}
+            fixtures.home_dates(server.home)
+        server, context, page = t.open(width=width, setup=setup)
+        sheet = page.locator(".schedule-sheet")
+        page.wait_for_selector(".home-day .task")
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{width}px 홈에 넘침·접힘·잘림이 없다", not bad, bad)
+        page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+        t.shot(page, f"schedule-tight-{width}")
+        page.locator(".home-day .edit", has_text="띄어쓰지않고").click()
+        for pace in ("매주", "매월 마지막", "매년"):
+            sheet.locator("[name=pace]").select_option(pace)
+            bad = page.evaluate(SHEET)
+            t.check(f"{width}px {pace} 상자에 넘침과 접힘이 없다", not bad, bad)
+        t.shot(page, f"schedule-tight-rule-{width}")
+        sheet.locator("[name=place]").focus()
+        page.evaluate("Object.defineProperty(visualViewport, 'height', { value: 330, configurable: true }); visualViewport.dispatchEvent(new Event('resize'))")
+        ends = page.evaluate("['h3', '[name=place]', '.act'].map((name) => { const at = document.querySelector('.schedule-sheet ' + name).getBoundingClientRect(); return [at.top, at.bottom]; })")
+        t.check(f"{width}px에서 자판이 올라와도 제목, 적던 칸, 단추가 보인다", all(top >= 0 and bottom <= 330 for top, bottom in ends) and all(a[1] <= b[0] for a, b in zip(ends, ends[1:])), ends)
+        t.shot(page, f"schedule-keyboard-{width}")
+        context.close()
 
 
 def picture(size: tuple, turned: bool = False) -> dict:
@@ -803,6 +1125,11 @@ def notes(t: Bench) -> None:
     context.close()
 
 
+def week(page, way: str) -> None:
+    """홈의 주간 달력을 앞 주(`prev`)나 다음 주(`next`)로 민다."""
+    page.locator(".home-weeks .track").evaluate("(node, step) => node.scrollBy({ left: node.clientWidth * step })", 1 if way == "next" else -1)
+
+
 def ledger(page) -> None:
     """홈의 자산 상세 내역 단추로 자산 상세 내역 화면을 연다."""
     page.locator(".home .asset-trades").dispatch_event("click")
@@ -814,18 +1141,18 @@ def monthly(t: Bench) -> None:
     title = page.locator(".ledger h3")
     t.check("홈에는 항목별 지출과 정기 지출 항목 절이 없다", page.locator(".home-charts, .home-entries, .home-regulars").count() == 0)
     for _ in range(3):
-        page.locator(".home .month .prev").click()
+        week(page, "prev")
         capture.settle(page, 700)
     page.locator('.home [data-day="2026-10-27"]').click()
     asked = len(server.home_asked)
     server.home_status = 503
     ledger(page)
     t.check("보던 달의 자산 상세 내역 화면을 받아 둔 값으로 연다", title.inner_text() == "10월 전체" and page.locator("#issue-bar").inner_text() == "자산 상세 내역" and page.locator("nav.jump").count() == 0
-            and "연결 끊김" in page.locator(".ledger .notices").inner_text() and len(server.home_asked) > asked, title.all_inner_texts())
+            and "끊김" not in page.locator(".ledger").inner_text() and len(server.home_asked) > asked, title.all_inner_texts())
     server.home_status = None
-    page.locator(".ledger [data-retry]").click()
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("지난 달에도 거래와 정기 지출 항목만 있다", page.locator(".ledger h2:not(.tabbed)").all_inner_texts() == ["거래", "정기 지출 항목"] and page.locator(".ledger .notices > *").count() == 0, page.locator(".ledger h2").all_inner_texts())
+    t.check("지난 달에도 거래와 정기 지출 항목만 있다", page.locator(".ledger h2:not(.tabbed)").all_inner_texts() == ["거래", "정기 지출 항목"], page.locator(".ledger h2").all_inner_texts())
     t.shot(page, "ledger-past-390", True)
     sheet(page, "2026-09")
     t.check("거래가 없는 달은 빈 안내", title.inner_text() == "9월 전체" and page.locator(".ledger .empty").all_inner_texts() == ["지출이 없어요", "거래가 없어요"], page.locator(".ledger .empty").all_inner_texts())
@@ -834,7 +1161,7 @@ def monthly(t: Bench) -> None:
     t.check("달력은 첫 거래가 있는 달에서 멈춘다", title.inner_text() == "8월 전체" and page.locator(".period-card .prev").is_disabled(), title.inner_text())
     page.locator(".period-card .close").click()
     memory = stored(page)
-    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600", "새로 생긴 가게", "겉옷")), memory[:200])
+    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600", "새로 생긴 가게", "겉옷", "솔밭식당", "김하나", "파전", "섬 여행", "낱말", "숙소 예약")), memory[:200])
     page.reload(wait_until="networkidle")
     capture.settle(page)
     t.check("새로 고쳐도 보던 달을 연다", title.inner_text() == "8월 전체", title.all_inner_texts())
@@ -858,15 +1185,15 @@ def monthly(t: Bench) -> None:
     context.close()
 
     server, context, page = t.open()
-    page.locator(".home .month .prev").click()
+    week(page, "prev")
     capture.settle(page, 900)
     page.locator('.home [data-day="2026-11-09"]').click()
     page.evaluate("scrollTo(0, 300)")
     ledger(page)
     page.locator("button.back").click()
     capture.settle(page, 1200)
-    t.check("뒤로 가면 보던 주와 날짜, 화면 위치의 홈", page.locator(".page.home .month h4").inner_text() == "11월 8일 ~ 14일" and "11월 9일" in page.locator(".home-day").inner_text()
-            and page.evaluate("scrollY") == 300 and names(page) == PAGES and page.evaluate("!document.documentElement.classList.contains('issue')"), (page.locator(".month h4").all_inner_texts(), page.evaluate("scrollY")))
+    t.check("뒤로 가면 보던 주와 날짜, 화면 위치의 홈", "11월 9일" in page.locator(".home-day").inner_text()
+            and page.evaluate("scrollY") == 300 and names(page) == PAGES and page.evaluate("!document.documentElement.classList.contains('issue')"), page.evaluate("scrollY"))
     context.close()
 
     server, context, page = t.open(uid=2)
@@ -892,7 +1219,7 @@ def hiding(t: Bench) -> None:
 
     server, context, page = t.open()
     for _ in range(2):
-        page.locator(".home .month .next").click()
+        week(page, "next")
         capture.settle(page, 700)
     ledger(page)
     t.check("오지 않은 달을 보다가 열면 이번 달을 연다", page.locator(".ledger h3").inner_text() == "11월 전체", page.locator(".ledger h3").inner_text())
@@ -921,7 +1248,7 @@ def alerts(t: Bench) -> None:
     server, context, page = t.open(setup=tight)
     top = lambda selector: page.locator(selector).first.bounding_box()["y"]
     t.check("홈에는 투자 알림이 없다", "게이트" not in page.locator(".page.home").inner_text())
-    order = [top(selector) for selector in (".home .month", ".home-day", ".home .plans", ".home-trades", ".home .asset-head", ".asset-more", ".home-assets .notices", ".home .asset-trades")]
+    order = [top(selector) for selector in (".home .home-key", ".home-day", ".home .plans", ".home-trades", ".home .asset-head", ".asset-more", ".home-assets .notices", ".home .asset-trades")]
     t.check("은행·카드 알림은 내 자산 아래에 있다", order == sorted(order) and page.locator(".home-assets .trade.gate").count() == 3 and "남은 금액은 120,000원이에요" in page.locator(".home-assets .notices").inner_text(), order)
     times = ["11/17 00:03", "11/20 09:13", "11/20 00:03"]
     t.check("은행·카드 알림 카드의 오른쪽에는 알림이 나타난 날짜와 시각만 쓴다", page.locator(".home-assets .notices .day").all_inner_texts() == times, page.locator(".home-assets .notices .day").all_inner_texts())
@@ -1040,7 +1367,7 @@ def links(t: Bench) -> None:
             if name != "홈":
                 capture.turn(page, name)
             bar = page.evaluate(BAR)
-            want = ["#page-name", *([] if name in PAGES[:2] else [".index-pick"]), *ends]
+            want = ["#page-name", *([] if name in PAGES[:3] else [".index-pick"]), *ends]
             t.check(f"{width}px {name} 페이지의 머리 상자는 별, 연결, 알림 단추를 차례로 두고 겹치지 않는다", [one[0] for one in bar] == want and apart(bar), bar)
         page.evaluate("scrollTo(0, 500)")
         page.wait_for_timeout(400)
@@ -1057,7 +1384,7 @@ def links(t: Bench) -> None:
         capture.settle(page)
         t.check("연결 단추는 문서를 다시 열지 않고 연결된 서버 화면을 연다", page.evaluate("window.__same") == 1 and page.locator("#issue-bar").inner_text() == "연결된 서버" and "links=1" in page.url, page.url)
         text = page.locator(".links-page").inner_text()
-        t.check("정상인 항목의 수와 확인한 시각을 쓴다", page.locator(".links-sum").inner_text() == "22개 가운데 19개가 정상이에요" and page.locator(".links-note").inner_text() == "11/19 23:45에 확인했어요. 꺼 둔 1개는 빼고 셌어요.", text[:120])
+        t.check("정상인 항목의 수와 확인한 시각을 쓴다", page.locator(".links-sum").inner_text() == "23개 가운데 20개가 정상이에요" and page.locator(".links-note").inner_text() == "11/19 23:45에 확인했어요. 꺼 둔 1개는 빼고 셌어요.", text[:120])
         found = page.locator(".link").evaluate_all("(list) => list.map((node) => [node.querySelector('strong').textContent, node.querySelector('.state').textContent, node.querySelector('.lamp').className.trim(), node.querySelector('.asset-item > :last-child small')?.textContent ?? '', !!node.querySelector('p')])")
         t.check("확인할 연결은 급한 순서로 이유와 함께 쓴다", found == [["기업 공시", "오류", "lamp red", "11/18 05:40", True], ["카드 결제 알림", "늦음", "lamp orange", "11/15 12:20", True], ["알림 봇", "기다리는 중", "lamp", "", True]], found)
         groups = page.locator(".links-page .cycle")
@@ -1071,11 +1398,11 @@ def links(t: Bench) -> None:
         server.links["groups"][1]["items"][1] |= {"state": "ok", "last": "2026-11-19T23:44:00+09:00", "note": ""}
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         capture.settle(page)
-        t.check("새로 받은 상태로 바꾸고 펼친 묶음은 그대로 둔다", page.locator(".links-sum").inner_text() == "22개 가운데 20개가 정상이에요" and page.locator(".cycle[aria-expanded=true]").count() == 1 and groups.nth(1).locator(".state").inner_text() == "정상", page.locator(".links-sum").inner_text())
+        t.check("새로 받은 상태로 바꾸고 펼친 묶음은 그대로 둔다", page.locator(".links-sum").inner_text() == "23개 가운데 21개가 정상이에요" and page.locator(".cycle[aria-expanded=true]").count() == 1 and groups.nth(1).locator(".state").inner_text() == "정상", page.locator(".links-sum").inner_text())
         for i in (0, 2, 3, 4, 5):
             groups.nth(i).click()
         bad = page.evaluate(LAYOUT)
-        t.check(f"{width}px 연결된 서버 화면에 넘침·접힘·잘림이 없다", not bad and page.locator(".cycle + .rows .link").count() == 23, bad)
+        t.check(f"{width}px 연결된 서버 화면에 넘침·접힘·잘림이 없다", not bad and page.locator(".cycle + .rows .link").count() == 24, bad)
         text = page.locator(".links-page").inner_text()
         t.check("문장은 해요체이고 가운데점으로 잇지 않는다", "·" not in text and not re.findall(r"[가-힣]+다(?=[.\n]|$)", text), text[:200])
         inset = page.evaluate("(() => { const left = (name) => document.querySelector(name).getBoundingClientRect().left; return left('.cycle + .rows strong') - left('.links-page .cycle'); })()")
@@ -1090,13 +1417,21 @@ def links(t: Bench) -> None:
     server, context, page = t.open(setup=lambda server: [item.update(state="ok", note="") for group in server.links["groups"] for item in group["items"]])
     page.locator(".link-button").click()
     capture.settle(page)
-    t.check("모두 정상이면 확인할 연결이 없다", page.locator(".links-sum").inner_text() == "23개가 모두 정상이에요" and "확인할 연결" not in page.locator(".links-page").inner_text(), page.locator(".links-page").inner_text()[:120])
+    t.check("모두 정상이면 확인할 연결이 없다", page.locator(".links-sum").inner_text() == "24개가 모두 정상이에요" and "확인할 연결" not in page.locator(".links-page").inner_text(), page.locator(".links-page").inner_text()[:120])
+    page.clock.install(time=fixtures.NOW)
     for status, why in ((500, "홈 서버에 연결하지 못했어요."), (504, "홈 서버의 답이 늦어요.")):
+        server.home_status = None
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_timeout(300)
         server.home_status = status
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-        capture.settle(page)
-        text = page.locator(".links-page").inner_text()
-        t.check(f"그린 뒤 {status}이면 그린 값 위에 이유를 쓴다", "연결 끊김" in text and why in text and "23개가 모두 정상이에요" in text, text[:120])
+        page.wait_for_timeout(300)
+        t.check(f"한 번 {status}이면 다시 받는 동안 알리지 않는다", page.locator(".links-sum").inner_text() == "24개가 모두 정상이에요", page.locator(".links-sum").inner_text())
+        for seconds in (5, 15):
+            page.clock.run_for(seconds * 1000)
+            page.wait_for_timeout(200)
+        text, found = page.locator(".links-page").inner_text(), page.locator(".links-page > .rows .link").first.inner_text()
+        t.check(f"이어서 {status}이면 확인할 연결에 홈 서버와 이유를 쓴다", "24개 가운데 23개가 정상이에요" in text and all(word in found for word in ("홈 서버", "오류", why, "다시 연결하고 있어요.")), text[:200])
     t.shot(page, "links-lost-390")
     page.reload(wait_until="networkidle")
     capture.settle(page)
@@ -1655,13 +1990,13 @@ def trades(t: Bench) -> None:
     part = lambda name: page.evaluate("(name) => { const node = [...document.querySelectorAll('.home-trades mark')].find((n) => n.textContent === name).nextElementSibling; return node.matches('.empty') ? node.textContent : [...node.children].map((n) => [n.querySelector('strong').firstChild.textContent, n.lastElementChild.querySelector('strong').textContent]); }", name)
     pick = lambda day: page.locator(f'.home [data-day="{day}"]').click()
     def turn(way):
-        page.locator(f".home .month .{way}").click()
+        week(page, way)
         capture.settle(page, 700)
     def wanted(day):
         own = sorted((e for e in server.home["entries"] if e["date"] == day), key=lambda e: e["time"], reverse=True)
         return [[e["name"], f"{e['amount']:,}원" if e["kind"] in ("transfer", "settlement") else f"{'+' if e['kind'] == 'income' else '−'}{e['amount']:,}원"] for e in own] or "거래가 없어요"
     heads = page.locator(".page.home h2").all_inner_texts()
-    t.check("라이프, 거래, 내 자산, 확인할 거래 순서로 절을 나눈다", [head.split("\n")[0] for head in heads] == ["라이프", "거래", "내 자산", "확인할 거래"], heads)
+    t.check("목표, 라이프, 거래, 내 자산, 확인할 거래 순서로 절을 나눈다", [head.split("\n")[0] for head in heads] == ["목표", "라이프", "거래", "내 자산", "확인할 거래"], heads)
     t.check("거래 절은 최근 거래와 거래 예정으로 나눈다", box.locator("mark").all_inner_texts() == ["최근 거래", "거래 예정"], box.inner_text())
     t.check("처음에는 오늘의 거래만 보인다", part("최근 거래") == wanted(fixtures.TODAY) and part("거래 예정") == "예정된 거래가 없어요" and "11월 19일 (목)" in box.inner_text(), box.inner_text())
     follow = page.locator(".home-assets").evaluate("(node) => [node.previousElementSibling.className, node.nextElementSibling.className]")
@@ -1699,7 +2034,7 @@ def plans(t: Bench) -> None:
     lines = [[line for line in text.split("\n") if line][:3] for text in cards.all_inner_texts()]
     t.check("일정 제안은 알림 카드에 날짜, 시각, 이름, 장소, 앱을 보인다", page.locator(".plans .trade.gate .lamp").count() == 2
             and lines == [["일정 제안", "11월 21일 (토) · 18:30", "저녁 약속 · 약속 장소. 메신저 메시지에서 찾은 일정이에요."], ["일정 제안", "11월 27일 (금) · 시각 미정", "신청서 제출. 문자 메시지에서 찾은 일정이에요."]], lines)
-    t.check("일정 제안은 고른 날짜의 일정과 라이프 절 사이에 있다", page.evaluate("[document.querySelector('.plans').previousElementSibling.className, document.querySelector('.plans').nextElementSibling.textContent]") == ["home-day", "라이프"])
+    t.check("일정 제안은 고른 날짜의 일정과 목표 절 사이에 있다", page.evaluate("[document.querySelector('.plans').previousElementSibling.className, document.querySelector('.plans').nextElementSibling.textContent]") == ["home-day", "목표"])
     page.locator('.home [data-day="2026-11-16"]').click()
     t.check("날짜를 골라도 일정 제안은 그대로다", cards.count() == 2)
     t.shot(page, "plans-390", True)
@@ -1713,7 +2048,7 @@ def plans(t: Bench) -> None:
     t.check("누른 일정 제안은 읽은 알림이다", "plan-m2" in page.evaluate("localStorage.getItem('alerts-read')") and "신청서" not in page.evaluate("JSON.stringify(localStorage)"))
     cards.filter(has_text="저녁 약속").get_by_role("button", name="승인").click()
     capture.settle(page)
-    page.locator(".home .month .prev").click()
+    week(page, "prev")
     capture.settle(page, 700)
     page.locator('.home [data-day="2026-11-21"]').click()
     t.check("승인한 일정은 달력에 있다", ("/act", {"action": "plan", "id": "m1", "decision": "approve"}) in server.home_asked and cards.count() == 1 and "저녁 약속" in page.locator(".home-day").inner_text(), server.home_asked)
@@ -1966,6 +2301,195 @@ FIGURE = """(name) => { const svg = document.querySelector(`.life .${name} svg`)
   bars: [...svg.querySelectorAll("rect")].map((n) => [+n.getAttribute("x"), Math.round(n.getAttribute("height")), n.getAttribute("fill"), n.getAttribute("opacity")]) }; }"""
 
 
+GOAL = """(id) => { const card = document.querySelector(`.goal[data-goal="${id}"]`), svg = card.querySelector(".goal-face > svg"), bar = card.querySelector(".goal-bar"), text = (name) => [...card.querySelectorAll(name)].map((n) => n.textContent);
+  return { kind: text(".goal-kind"), side: card.querySelector(".goal-name span").textContent, value: text(".goal-value")[0], foot: text(".goal-foot"),
+    cells: [card.querySelectorAll(".goal-cells i").length, card.querySelectorAll(".goal-cells .on").length], days: [card.querySelectorAll(".goal-days i").length, card.querySelectorAll(".goal-days .on").length, card.querySelectorAll(".goal-days .off").length, card.querySelectorAll(".goal-days .today").length],
+    words: svg && [...svg.querySelectorAll("text")].map((n) => n.textContent), dots: svg && svg.querySelectorAll("circle").length, aim: svg && svg.querySelectorAll("line").length,
+    bar: bar && [bar.querySelector("i").style.width, bar.querySelector("u")?.style.left] }; }"""
+
+
+def goals(t: Bench) -> None:
+    """목표 페이지와 홈의 목표 절."""
+    server, context, page = t.open()
+    card = lambda id: page.locator(f'.goal[data-goal="{id}"]')
+    look = lambda id: page.evaluate(GOAL, id)
+    lines = lambda id, name=".goal-more .asset-item": [" ".join(text.split()) for text in card(id).locator(name).all_inner_texts()]
+    acts = lambda: [body for path, body in server.home_asked if path == "/act"]
+    heads = [head.split("\n")[0] for head in page.locator(".page.home h2").all_inner_texts()]
+    rows_ = page.evaluate("[...document.querySelectorAll('.home-goals button')].map((n) => [...n.children].map((c) => c.textContent))")
+    t.check("홈의 목표 절은 일정과 라이프 사이에 있다", heads[:2] == ["목표", "라이프"] and page.locator(".plans").bounding_box()["y"] < page.locator(".home-goals").bounding_box()["y"] < page.locator(".home-life").bounding_box()["y"], heads)
+    t.check("홈에는 진행 중인 목표를 세 개까지 한 줄씩 쓴다", rows_ == [["섬 여행", "D-55", "", "1/5"], ["낱말 외우기", "이번 주", "", "1/5"], ["강변 달리기 대회", "목표 1시간 45분", "", "1:52"]], rows_)
+    figures = page.evaluate("[...document.querySelectorAll('.home-goals .figure')].map((n) => [n.querySelectorAll('i').length, n.querySelectorAll('i.on').length, n.querySelectorAll('svg path').length, n.querySelectorAll('svg line').length])")
+    t.check("홈의 줄마다 작은 그림이 있다", figures == [[5, 1, 0, 0], [5, 1, 0, 0], [0, 0, 1, 1]], figures)
+    page.locator(".home-goals").scroll_into_view_if_needed()
+    t.shot(page, "goals-home-390")
+    page.locator(".home-goals button").nth(2).click()
+    capture.settle(page)
+    box = card(3).bounding_box()
+    t.check("홈의 줄을 누르면 목표 페이지에서 그 목표를 펼쳐 보인다", page.locator("nav.jump button.on").inner_text().strip() == "목표" and page.locator(".goal.open").count() == 1 and card(3).locator(".goal-more").is_visible() and 0 <= box["y"] < 200, box)
+    t.check("목표 페이지에는 지수 단추가 없다", not page.locator(".index-pick").is_visible())
+    t.shot(page, "goals-record-390")
+    capture.turn(page, "홈")
+    capture.turn(page, "목표")
+    card(3).locator(".goal-name").click()
+    t.check("다시 누르면 접는다", page.locator(".goal.open, .goal-more").count() == 0)
+    page.evaluate("scrollTo(0, 0)")
+    t.shot(page, "goals-390", True)
+    seen = look(1)
+    t.check("끝내기는 할 일 수만큼 나눈 칸과 남은 날, 다음 할 일을 쓴다", (seen["kind"], seen["side"], seen["value"], seen["cells"], seen["foot"]) == (["끝내기"], "D-55", "1 / 5개", [5, 1], ["다음: 숙소 예약 확인, 11/22 (일)"]), seen)
+    seen, one = look(2), server.home["goals"][1]["measures"][0]
+    t.check("꾸준히는 날짜 블록과 이번 주 횟수를 쓴다", (seen["kind"], seen["side"], seen["value"], seen["days"]) == (["꾸준히"], "지난주 4일", "이번 주 1 / 5일", [140, len(one["days"]), 5, 1]) and "연속" not in page.locator(".page.goals").inner_text(), seen)
+    seen = look(3)
+    t.check("기록은 꺾은선과 목표선, 처음과의 차이를 쓴다", (seen["kind"], seen["side"], seen["value"], seen["dots"], seen["aim"], seen["foot"]) == (["기록"], "처음보다 20분 단축", "1시간 52분", 5, 1, ["3/7 (일)까지 108일 남았어요"]) and set(seen["words"]) == {"2시간 12분", "목표 1시간 45분", "8/9", "11/15"}, seen)
+    seen = look(4)
+    t.check("쌓기는 누적 막대와 계획선을 쓴다", (seen["kind"], seen["side"], seen["value"], seen["foot"]) == (["쌓기"], "계획보다 2.8권 적음", "6.5 / 24권", ["흰 선은 오늘까지 계획한 9.3권이에요"]) and [round(float(share.rstrip("%")), 1) for share in seen["bar"]] == [27.1, 38.8], seen)
+    colors = page.evaluate("['.goal-cells .on', '.goal-days .on', '.goal-bar i'].map((name) => getComputedStyle(document.querySelector('.page.goals ' + name)).backgroundColor)")
+    t.check("그림의 색", set(colors) == {"rgb(154, 134, 245)"}, colors)
+
+    # 할 일의 체크.
+    card(1).locator(".goal-name").click()
+    t.check("펼치면 할 일을 쓴다", lines(1) == ["배편 확인 11/16 (월) 지남", "숙소 예약 확인 11/22 (일) 15:00", "여권 확인 12/6 (일)", "짐 목록 쓰기 1/5 (화)", "동선 정하기 11/10 (화)"] and card(1).locator(".panes, .write").count() == 0, lines(1))
+    t.shot(page, "goals-finish-390")
+    card(1).locator("[data-task]", has_text="숙소 예약 확인").click()
+    capture.settle(page)
+    seen = look(1)
+    t.check("할 일을 누르면 번호로 체크하고 칸과 다음 할 일이 바뀐다", acts()[-1] == {"action": "schedule", "do": "check", "id": 102, "done": True} and seen["cells"] == [5, 2] and "여권 확인" in seen["foot"][0], (acts()[-1], seen))
+    t.check("홈의 줄도 같이 바뀐다", page.locator(".home-goals b").first.text_content() == "2/5")
+    card(1).locator("[data-task]", has_text="숙소 예약 확인").click()
+    capture.settle(page)
+    t.check("다시 누르면 체크를 지운다", acts()[-1] == {"action": "schedule", "do": "check", "id": 102, "done": False} and look(1)["cells"] == [5, 1], acts()[-1])
+    server.home_status = 503
+    card(1).locator("[data-task]", has_text="여권 확인").click()
+    capture.settle(page)
+    t.check("체크를 적지 못했으면 누르기 전으로 돌린다", page.locator(".toast").count() == 1 and card(1).locator(".goal-task.on").count() == 1 and card(1).locator(".busy").count() == 0)
+    server.home_status = None
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    card(2).locator(".goal-name").click()
+    t.check("목표는 하나만 펼친다", page.locator(".goal.open").count() == 1)
+    t.check("되풀이하는 할 일은 규칙을 쓰고, 오늘 할 일만 체크한다", lines(2) == ["낱말 스무 개 매일 21:00", "받아쓰기 시험 매주 일요일"] and card(2).locator("[data-task]").count() == 1, lines(2))
+    t.shot(page, "goals-steady-390")
+    card(2).locator("[data-task]").click()
+    capture.settle(page)
+    t.check("되풀이하는 할 일을 체크하면 이번 주 횟수가 는다", look(2)["value"] == "이번 주 2 / 5일" and "date" not in acts()[-1], look(2))
+    card(2).locator('[data-pane="지난 기록"]').click()
+    t.check("지난 기록은 탭으로 고르고 주마다 한 날수를 쓴다", lines(2)[:2] == ["11/9 ~ 11/15 4일", "11/2 ~ 11/8 3일"] and len(lines(2)) == 5 and card(2).locator("[data-more]").inner_text() == "14개 더 보기", lines(2))
+    card(2).locator("[data-more]").click()
+    t.check("더 보기를 누르면 열 줄을 더 보인다", len(lines(2)) == 15)
+
+    # 지표가 여럿인 목표와 기록 적기.
+    card(3).locator(".goal-name").click()
+    t.check("지표가 여럿이면 펼친 카드에서 탭으로 고른다", card(3).locator(".kinds button").all_inner_texts() == ["기록", "연습"] and lines(3)[0] == "11/15 (일) 1시간 52분", lines(3))
+    card(3).locator(".kinds button").nth(1).click()
+    seen = look(3)
+    t.check("고른 지표의 값과 그림을 보인다", seen["value"].startswith("이번 주") and seen["days"][0] == 140 and card(3).locator(".write").count() == 0, seen)
+    card(3).locator(".kinds button").first.click()
+    card(3).locator(".write").click()
+    sheet = page.locator(".goal-sheet")
+    boxes = sheet.locator("[inputmode]")
+    t.check("시간은 시간, 분, 초로 나눠 적고, 비어 있으면 저장하지 못한다", sheet.locator("label:not(.chip) span").all_inner_texts() == ["시간", "분", "초"] and sheet.locator(".send").is_disabled() and sheet.locator(".chip b").inner_text() == "11/19 (목)", sheet.inner_text())
+    boxes.nth(0).fill("1")
+    boxes.nth(1).fill("x")
+    t.check("수가 아니면 저장하지 못한다", sheet.locator(".send").is_disabled())
+    boxes.nth(1).fill("49")
+    boxes.nth(2).fill("30")
+    t.shot(page, "goals-value-390")
+    sheet.locator(".close").click()
+    t.check("저장하지 않고 닫을 때 묻는다", page.locator(".home-confirm h3").inner_text() == "저장하지 않고 닫을까요?")
+    page.locator(".home-confirm .no").click()
+    sheet.locator(".send").click()
+    capture.settle(page)
+    seen = look(3)
+    t.check("적은 값을 보내고 그림과 차이를 다시 그린다", acts()[-1] == {"action": "goal", "do": "value", "measure": 3, "date": fixtures.TODAY, "value": 6570} and sheet.count() == 0 and (seen["value"], seen["side"], seen["dots"]) == ("1시간 49분 30초", "처음보다 22분 30초 단축", 6), (acts()[-1], seen))
+    card(3).locator('[data-day="2026-11-15"]').click()
+    t.check("적은 값을 누르면 그 값을 고친다", boxes.evaluate_all("(list) => list.map((n) => n.value)") == ["1", "52", ""], boxes.evaluate_all("(list) => list.map((n) => n.value)"))
+    sheet.locator("[type=date]").fill("2026-11-14")
+    sheet.locator(".send").click()
+    capture.settle(page)
+    t.check("날짜를 고치면 새 날짜에 적고 앞 날짜의 값을 지운다", acts()[-2:] == [{"action": "goal", "do": "value", "measure": 3, "date": "2026-11-14", "value": 6720}, {"action": "goal", "do": "value-remove", "measure": 3, "date": "2026-11-15"}] and lines(3)[1] == "11/14 (토) 1시간 52분", (acts()[-2:], lines(3)))
+    card(3).locator('[data-day="2026-11-14"]').click()
+    sheet.locator(".remove").click()
+    page.locator(".home-confirm .yes").click()
+    capture.settle(page)
+    t.check("값을 지울 때는 한 번 확인한다", acts()[-1] == {"action": "goal", "do": "value-remove", "measure": 3, "date": "2026-11-14"} and len(lines(3)) == 5 and sheet.count() == 0, acts()[-1])
+    card(4).locator(".goal-name").click()
+    card(4).locator(".write").click()
+    sheet.locator("[type=date]").fill("2026-11-12")
+    t.check("이미 적은 날짜를 고르면 그날의 값을 보인다", boxes.input_value() == "1" and sheet.locator("label:not(.chip) span").inner_text() == "권", boxes.input_value())
+    boxes.fill("2.5")
+    server.home_status = 503
+    sheet.locator(".send").click()
+    capture.settle(page)
+    t.check("적지 못했으면 상자를 열어 둔다", "저장하지 못했어요" in sheet.inner_text() and boxes.input_value() == "2.5" and look(4)["value"] == "6.5 / 24권", sheet.inner_text())
+    server.home_status = None
+    sheet.locator(".send").click()
+    capture.settle(page)
+    t.check("쌓기의 값은 그날 한 양 전체다", acts()[-1] == {"action": "goal", "do": "value", "measure": 5, "date": "2026-11-12", "value": 2.5} and look(4)["value"] == "8 / 24권", (acts()[-1], look(4)))
+    t.shot(page, "goals-pile-390")
+
+    # 마침, 그만둠, 되돌리기, 지우기.
+    t.check("끝난 목표는 접어 둔다", page.locator(".goal").count() == 4 and page.locator(".goal-past").inner_text() == "끝난 목표 2", page.locator(".goal-past").inner_text())
+    context.route(f"{capture.HOME_URL}/act", lambda route: route.fulfill(status=503, body="", headers=capture.JSON_HEAD))
+    card(4).locator('[data-state="quit"]').click()
+    capture.settle(page)
+    t.check("마치지 못했으면 그대로 둔다", card(4).locator('[data-state="quit"]').is_enabled() and page.locator(".goal").count() == 4 and page.locator(".toast").count() == 1)
+    context.unroute(f"{capture.HOME_URL}/act")
+    card(4).locator('[data-state="quit"]').click()
+    capture.settle(page)
+    t.check("그만둔 목표는 끝난 목표로 옮겨 보인다", acts()[-1] == {"action": "goal", "do": "edit", "id": 4, "state": "quit"} and look(4)["side"] == "11/19 (목) 그만둠" and page.locator(".goal-past").inner_text() == "끝난 목표 3" and page.locator(".goal.open").count() == 0, (acts()[-1], look(4)))
+    t.shot(page, "goals-past-390", True)
+    card(6).locator(".goal-name").click()
+    t.check("끝난 목표의 할 일은 고치지 못한다", lines(6) == ["수영모 사기 8/30 (일) 안 함"] and card(6).locator("[data-task], .write").count() == 0 and look(6)["value"] == "마지막 주 0 / 3일", lines(6))
+    card(4).locator(".goal-name").click()
+    card(4).locator('[data-state="open"]').click()
+    capture.settle(page)
+    t.check("끝난 목표를 다시 할 수 있다", acts()[-1] == {"action": "goal", "do": "edit", "id": 4, "state": "open"} and page.locator(".goal-past").inner_text() == "끝난 목표 2" and look(4)["side"].startswith("계획보다"), acts()[-1])
+    card(1).locator(".goal-name").click()
+    card(1).locator('[data-state="done"]').click()
+    capture.settle(page)
+    t.check("마친 목표", acts()[-1] == {"action": "goal", "do": "edit", "id": 1, "state": "done"} and look(1)["side"] == "11/19 (목) 마침", acts()[-1])
+    count = len(acts())
+    card(4).locator(".goal-name").click()
+    card(4).locator(".ends .remove").click()
+    t.check("목표를 지우기 전에 묻는다", "되돌릴 수 없어요" in page.locator(".home-confirm").inner_text() and "그만둠" in page.locator(".home-confirm").inner_text(), page.locator(".home-confirm").inner_text())
+    t.shot(page, "goals-remove-390")
+    page.locator(".home-confirm .no").click()
+    t.check("취소하면 지우지 않는다", len(acts()) == count and card(4).count() == 1)
+    card(4).locator(".ends .remove").click()
+    page.locator(".home-confirm .yes").click()
+    capture.settle(page)
+    t.check("확인하면 지운다", acts()[-1] == {"action": "goal", "do": "remove", "id": 4} and card(4).count() == 0, acts()[-1])
+    page.reload(wait_until="networkidle")
+    capture.settle(page)
+    t.check("새로 고쳐도 목표 페이지다", page.locator("nav.jump button.on").inner_text().strip() == "목표" and page.locator(".goal").count() == 2)
+    memory = stored(page)
+    t.check("기기에 목표가 남지 않는다", not any(word in memory for word in ("섬 여행", "낱말", "강변", "숙소 예약")), memory[:200])
+    server.home_status = 503
+    page.reload(wait_until="networkidle")
+    capture.settle(page)
+    t.check("목표가 있던 기기는 503이어도 목표 단추가 있다", names(page) == PAGES and page.locator(".goals [data-retry]").count() == 1, names(page))
+    context.close()
+
+    # `goals`가 없는 홈 값, 빈 배열, 끝난 목표만 있는 홈 값.
+    server, context, page = t.open(setup=lambda server: server.home.pop("goals"))
+    t.check("goals가 없으면 목표 단추와 홈의 절이 없다", names(page) == WITHOUT_GOALS and page.locator(".home-goals, .page.goals").count() == 0 and not any("goals-view" in request.url for request in page.requests)
+            and page.locator(".page.home h2").first.inner_text() == "라이프", names(page))
+    t.shot(page, "goals-absent-390")
+    server.home["goals"] = fixtures.goals()
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    t.check("보던 화면에서 goals를 받으면 단추를 더하고 홈에 머문다", names(page) == PAGES and page.locator("nav.jump button.on").inner_text().strip() == "홈" and page.locator(".home-goals button").count() == 3, names(page))
+    context.close()
+    for name, given in (("빈 배열", []), ("끝난 목표만", fixtures.goals()[4:])):
+        server, context, page = t.open(setup=lambda server: server.home.update(goals=given))
+        t.check(f"{name}이면 목표 단추만 있다", names(page) == PAGES and page.locator(".home-goals").count() == 0 and page.locator(".page.home h2").first.inner_text() == "라이프", names(page))
+        capture.turn(page, "목표")
+        text = page.locator(".goals > .empty").inner_text()
+        t.check(f"{name}이면 대화에서 만들 수 있다고 쓴다", "대화에서" in text and page.locator(".goal-past").count() == bool(given), text)
+        t.shot(page, f"goals-{'past-only' if given else 'empty'}-390")
+        context.close()
+
+
 def without(part: str):
     """오늘 밤이나 몸 상태, 운동의 기록이 없는 홈 값을 만드는 함수."""
     def setup(server):
@@ -1987,9 +2511,9 @@ def living(t: Bench) -> None:
     asked = [path for path, *_ in server.home_asked]
     t.check("홈과 라이프는 홈 값을 한 번만 받는다", len(asked) == 1, asked)
     heads = page.locator(".page.home h2").all_inner_texts()
-    t.check("라이프 절은 달력과 거래 사이에 있다", [head.split("\n")[0] for head in heads][:2] == ["라이프", "거래"], heads)
+    t.check("라이프 절은 달력과 거래 사이에 있다", [head.split("\n")[0] for head in heads][:3] == ["목표", "라이프", "거래"] and page.locator(".home-day").bounding_box()["y"] < page.locator(".home-life").bounding_box()["y"], heads)
     tiles = page.locator(".home-life .tile")
-    t.check("어젯밤 수면과 이번 주 운동", [text.split("\n") for text in tiles.all_inner_texts()] == [["어젯밤 수면", "7시간 12분"], ["이번 주 운동", "92분 / 150분"]], tiles.all_inner_texts())
+    t.check("어젯밤 수면과 이번 주 운동, 이번 주 술", [text.split("\n")[:2] for text in tiles.all_inner_texts()] == [["어젯밤 수면", "7시간 12분"], ["이번 주 운동", "92분 / 150분"], ["이번 주 술", "2일"]], tiles.all_inner_texts())
     bars = page.evaluate("[...document.querySelectorAll('.home-life .nights i')].map((n) => [Math.round(n.getBoundingClientRect().height), n.className])")
     t.check("지난 7일 막대에서 기록이 없는 날은 빈 자리이고 오늘만 진하다", len(bars) == 7 and [i for i, (high, _) in enumerate(bars) if not high] == [1] and [name for _, name in bars] == [""] * 6 + ["on"], bars)
     page.evaluate("scrollTo(0, 300)")
@@ -2018,8 +2542,7 @@ def living(t: Bench) -> None:
     server.home_status = 503
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("그린 뒤 503이면 라이프에도 끊긴 사실을 쓴다", "연결 끊김" in page.locator(".life > .notices").inner_text() and page.locator(".life .beds svg").count() == 1)
-    t.shot(page, "life-cut-390")
+    t.check("그린 뒤 503이어도 그린 라이프를 그대로 둔다", page.locator(".life [data-retry]").count() == 0 and page.locator(".life .beds svg").count() == 1)
     context.close()
 
     server, context, page = t.open(setup=without("night"))
@@ -2053,11 +2576,451 @@ def living(t: Bench) -> None:
 
     server, context, page = t.open(setup=without("all"))
     waiting = "애플워치 기록을 기다리고 있어요."
-    t.check("받은 기록이 없으면 홈의 라이프 절은 한 줄", page.locator(".home-life").inner_text().strip() == waiting, page.locator(".home-life").inner_text())
+    t.check("받은 건강 기록이 없으면 홈의 라이프 절은 한 줄과 술 칸", page.locator(".home-life > .empty").inner_text() == waiting and page.locator(".home-life .tile strong").all_inner_texts() == ["기록 없음"], page.locator(".home-life").inner_text())
     capture.turn(page, "라이프")
-    t.check("받은 기록이 없으면 라이프 페이지는 한 줄", page.locator(".page.life").inner_text().strip() == waiting, page.locator(".page.life").inner_text())
+    t.check("받은 기록이 없으면 라이프 페이지는 기다린다는 한 줄과 빈 식사와 술 절", [line for line in page.locator(".page.life").inner_text().split("\n") if line] == [waiting, "식사와 술", "아직 기록이 없어요"], page.locator(".page.life").inner_text())
     t.shot(page, "life-waiting-390")
     context.close()
+
+
+def eaten(t: Bench) -> None:
+    """홈의 고른 날짜에 보이는 그날의 식사와 술."""
+    def lend(server):
+        meal = next(one for one in server.home["life"]["meals"]["list"] if one["food"] == "파전")
+        meal["photos"][0]["lent"] = True
+    server, context, page = t.open(setup=lend)
+    box = page.locator(".home-meals")
+    lines = lambda: [[line for line in text.split("\n") if line] for text in box.locator(".asset-item").all_inner_texts()]
+    t.check("오늘의 식사를 시각 순서로 메모 아래에 쓴다", lines() == [["너른국수 비빔국수", "추정", "12:10"], ["솔밭식당", "추정", "18:05", "김하나, 이두리"]] and box.evaluate("(node) => node.previousElementSibling.className") == "home-notes", lines())
+    t.shot(page, "eaten-390", True)
+    page.locator('.home [data-day="2026-11-18"]').click()
+    box.scroll_into_view_if_needed()
+    page.wait_for_function("[...document.querySelectorAll('.home-meals .photo img')].filter((img) => img.naturalWidth).length === 1")
+    t.check("술과 사진을 보이고, 메모에서 가져온 사진은 뺀다", lines() == [["파전", "박세찬"]] and box.locator(".glass").count() == 1 and box.locator(".photo").count() == 1, lines())
+    t.shot(page, "eaten-drink-390", True)
+    box.locator(".photo").click()
+    t.check("사진을 누르면 크게 본다", page.locator(".viewer img").count() == 1 and page.locator(".meal-sheet").count() == 0)
+    page.locator(".viewer").click()
+    box.locator(".asset-item").click()
+    t.check("줄을 누르면 식사 상자를 연다", page.locator(".meal-sheet [name=food]").input_value() == "파전")
+    page.mouse.click(5, 5)
+    page.locator('.home [data-day="2026-11-20"]').click()
+    t.check("기록이 없는 날에는 제목도 없다", box.inner_text() == "", box.inner_text())
+    context.close()
+
+
+def meals(t: Bench) -> None:
+    """라이프 페이지의 식사와 술 절과 식사 상자."""
+    server, context, page = t.open()
+    capture.turn(page, "라이프")
+    part, sheet, ask = page.locator(".meals"), page.locator(".meal-sheet"), page.locator(".home-confirm")
+    sent = lambda what: [body for path, body in server.home_asked if path == "/act" and body["action"] == "meal" and body["do"] == what]
+    lines = lambda: [[line for line in text.split("\n") if line] for text in part.locator(".asset-item").all_inner_texts()]
+    week = lambda: part.locator(".drink-week i.on").all_inner_texts()
+    t.check("맨 위에 이번 주 술 마신 날수와 요일이 있다", part.locator(".life-sum").inner_text().split("\n") == ["2일", "이번 주에 술 마신 날"] and week() == ["월", "수"] and part.locator(".drink-week .today").inner_text() == "목" and part.locator(".drink-week .next").count() == 3
+            and part.locator(".drink-week i.on").first.evaluate("(node) => getComputedStyle(node).backgroundColor") == "rgb(217, 130, 43)", part.locator(".life-sum").inner_text())
+    t.check("최근 식사는 다섯 개이고 가게나 음식, 사람, 추정을 쓴다", lines() == [["솔밭식당", "추정", "11/19 18:05", "김하나, 이두리"], ["너른국수 비빔국수", "추정", "11/19 12:10"], ["파전", "11/18", "박세찬"], ["김치찌개, 계란말이", "11/17 12:30", "혼자"], ["달무리포차", "11/16 19:20", "김하나"]], lines())
+    signs = part.locator(".asset-item").evaluate_all("(list) => list.map((n) => [...n.querySelectorAll('svg')].map((s) => s.getAttribute('aria-label')))")
+    t.check("술과 사진은 그림으로 보인다", signs == [[], [], ["술", "사진"], ["사진"], ["술"]], signs)
+    page.evaluate("document.querySelector('.meal-head').scrollIntoView()")
+    t.shot(page, "meals-390")
+    part.locator('[data-more="meals"]').click()
+    t.check("더 보기를 누르면 나머지 식사를 보이고, 가게와 음식을 모르면 종류를 쓴다", len(lines()) == 7 and lines()[5] == ["외식", "11/14 13:00"] and part.locator(".more").count() == 0 and page.locator(".records .asset-item").count() == 5, lines())
+
+    # 물음에 답한다. 서버가 적지 못하면 카드가 남고 다시 누를 수 있다.
+    card = part.locator(".trade")
+    t.check("물음은 알림 카드이고 답을 단추로 고른다", card.count() == 1 and "11/19 18:05" in card.inner_text() and card.locator(".act button").all_inner_texts() == ["만나서 술도 마셨어요", "만났고 술은 안 마셨어요", "만나지 않았어요"], card.all_inner_texts())
+    context.route(f"{capture.HOME_URL}/act", lambda route: route.fulfill(status=503, body="", headers=capture.JSON_HEAD))
+    card.locator("button").first.click()
+    capture.settle(page)
+    t.check("답을 적지 못하면 알리고 카드가 남는다", page.locator(".toast").count() == 1 and card.count() == 1 and card.locator("button").first.is_enabled())
+    context.unroute(f"{capture.HOME_URL}/act")
+    card.locator("button").first.click()
+    capture.settle(page)
+    t.check("고른 답을 보내면 물음과 추정이 없어지고 술 마신 날이 늘어난다", ("/act", {"action": "answer", "id": "8a1d00000001", "choice": "만나서 술도 마셨어요"}) in server.home_asked and card.count() == 0 and lines()[0] == ["솔밭식당", "11/19 18:05", "김하나, 이두리"] and week() == ["월", "수", "목"], (server.home_asked[-2:], card.count(), week(), lines()[:1]))
+
+    # 상자에서 사진을 보고 고친다. 바꾸지 않은 칸도 그대로 보낸다.
+    field, group, save, state = (lambda name: sheet.locator(f'[name="{name}"]')), (lambda name: sheet.locator(f".{name} button.on").all_inner_texts()), sheet.locator(".send"), sheet.locator("[role=status]")
+    part.locator(".asset-item").nth(2).click()
+    page.wait_for_function("[...document.querySelectorAll('.meal-sheet img')].filter((img) => img.naturalWidth).length === 2")
+    t.check("상자는 적어 둔 값을 보인다", group("kinds") == ["술자리"] and group("drank") == ["마심"] and group("spirits") == ["막걸리", "매실주"] and sheet.locator(".chip b").all_inner_texts() == ["11/18", "시각"] and field("food").input_value() == "파전" and field("people").input_value() == "박세찬" and sheet.locator(".pours input").first.input_value() == "한 병", sheet.inner_text())
+    t.shot(page, "meal-sheet-390")
+    sheet.locator(".photo img").first.click()
+    t.check("사진을 누르면 크게 본다", page.locator(".viewer img").evaluate("(img) => img.naturalWidth") > 800)
+    page.locator(".viewer").click()
+    page.mouse.click(5, 5)
+    t.check("바꾼 것이 없으면 묻지 않고 닫는다", sheet.count() == 0 and ask.count() == 0 and not sent("edit"))
+    part.locator(".asset-item").nth(2).click()
+    field("place").fill("너른포차")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    page.mouse.click(5, 5)
+    t.check("저장하지 않은 값이 있으면 닫기 전에 묻고, 새 값을 받아도 적던 값이 남는다", "저장하지 않고 닫을까요?" in ask.inner_text() and field("place").input_value() == "너른포차")
+    ask.locator(".no").click()
+    sheet.locator(".spirits button", has_text="매실주").click()
+    sheet.locator(".spirits button", has_text="소주").click()
+    sheet.locator(".pours input").nth(1).fill("반병")
+    sheet.locator('[type="time"]').fill("20:10")
+    sheet.locator(".drop").first.click()
+    save.click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    wanted = {"action": "meal", "do": "edit", "id": "8a1d0000-0000-4000-8000-000000000003", "day": "2026-11-18", "time": "20:10", "kind": "drink", "place": "너른포차", "food": "파전", "people": ["박세찬"], "drank": True, "drinks": [{"kind": "막걸리", "amount": "한 병"}, {"kind": "소주", "amount": "반병"}]}
+    t.check("고친 칸과 그대로 둔 칸을 모두 보내고, 뺀 사진을 보낸다", sent("edit") == [wanted] and [one["photo"] for one in sent("detach")] == ["p11"] and lines()[2] == ["너른포차 파전", "11/18 20:10", "박세찬"], (sent("edit"), lines()[2]))
+
+    # 짐작한 식사는 바꾼 것이 없어도 저장하면 확인한 식사가 된다.
+    part.locator(".asset-item").nth(1).click()
+    t.check("짐작한 식사의 상자에는 추정이 있다", "추정" in sheet.locator("h3").inner_text() and group("drank") == [] and group("alone") == [])
+    save.click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("짐작이 맞으면 그대로 저장한다", (sent("edit")[-1]["people"], sent("edit")[-1]["drank"]) == (None, None) and lines()[1] == ["너른국수 비빔국수", "11/19 12:10"], (sent("edit")[-1], lines()[1]))
+
+    # 새로 적는다. 둘째 사진만 답을 받지 못한다.
+    page.locator(".meal-head .write").click()
+    t.check("종류를 고르기 전에는 저장할 수 없고, 술의 종류는 마셨을 때만 보인다", save.is_disabled() and sheet.locator(".chip b").first.inner_text() == "11/19" and not sheet.locator(".spirits").is_visible() and sheet.locator(".remove").count() == 0)
+    t.shot(page, "meal-new-390")
+    sheet.locator(".kinds button", has_text="집밥").click()
+    sheet.locator(".alone button").click()
+    sheet.locator(".drank button", has_text="안 마심").click()
+    field("food").fill("된장국")
+    sheet.locator('[type="file"]').set_input_files([picture((800, 600)), picture((640, 480))])
+    page.wait_for_function("document.querySelectorAll('.meal-sheet .photo').length === 2")
+    count = [0]
+    def second(route):
+        if (route.request.post_data_json or {}).get("do") != "attach":
+            return route.fallback()
+        count[0] += 1
+        return route.fulfill(status=504, body="", headers=capture.JSON_HEAD) if count[0] == 2 else route.fallback()
+    context.route(f"{capture.HOME_URL}/act", second)
+    save.click()
+    page.wait_for_function("document.querySelector('.meal-sheet [role=status]').textContent.includes('보내지 못했어요')")
+    save.click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    added, photos = sent("add"), sent("attach")
+    values = {name: value for name, value in added[0].items() if name not in ("action", "do", "id")}
+    t.check("새 식사는 한 번 더하고, 다시 저장하면 남은 사진만 보낸다", len(added) == 1 and values == {"day": fixtures.TODAY, "time": "", "kind": "home", "place": "", "food": "된장국", "people": [], "drank": False, "drinks": []} and count == [3] and len(photos) == 2 and {one["id"] for one in photos} == {added[0]["id"]}, (values, count, len(photos)))
+    t.check("적은 식사가 목록에 있다", lines()[0] == ["된장국", "11/19", "혼자"], lines()[0])
+
+    part.locator(".asset-item").first.click()
+    field("people").fill(", ".join(f"사람{n}" for n in range(11)))
+    save.click()
+    t.check("사람이 열 명을 넘으면 보내지 않고 알린다", state.inner_text() == "사람은 10명까지, 이름은 20자까지 적을 수 있어요." and len(sent("edit")) == 2 and group("alone") == [], state.inner_text())
+    sheet.locator(".remove").click()
+    t.check("지우기 전에 한 번 묻는다", "이 식사를 지울까요?" in ask.inner_text() and "사진 2장도" in ask.inner_text() and not sent("remove"), ask.inner_text())
+    ask.locator(".yes").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("지운 식사는 목록에 없다", len(sent("remove")) == 1 and lines()[0][0] == "솔밭식당", lines()[0])
+    memory = stored(page)
+    t.check("식사와 사람, 사진은 기기와 주소에 남지 않는다", not any(word in memory + page.url for word in ("솔밭식당", "김하나", "된장국", "너른포차", "막걸리", "base64")), memory[:200])
+    context.close()
+
+    # 값이 길고 많아도 상자가 360px 화면 안에 있고, 자판이 올라오면 적는 칸만 줄어든다.
+    server, context, page = t.open(width=360, setup=tight)
+    capture.turn(page, "라이프")
+    page.evaluate("document.querySelector('.meal-head').scrollIntoView()")
+    t.check("물음이 셋이면 둘만 보이고 더 보기를 둔다", page.locator(".asks .trade").count() == 2 and page.locator(".asks .more").count() == 1)
+    t.shot(page, "meals-tight-360")
+    page.locator(".asks .more").click()
+    t.check("더 보기를 누르면 나머지 물음을 보인다", page.locator(".asks .trade").count() == 3 and page.locator(".meals [data-meal]").count() == 5)
+    high = page.locator(".meals time").evaluate_all("(list) => list.map((n) => Math.round(n.getBoundingClientRect().height))")
+    t.check("날짜와 시각은 접히지 않는다", len(set(high)) == 1, high)
+    page.locator(".meals [data-meal]").nth(2).click()
+    capture.settle(page)
+    sheet = page.locator(".meal-sheet")
+    out = "(high) => [...document.querySelectorAll('.meal-sheet .card, .meal-sheet :is(h3, .facts, .facts > *, .pours *, .tabs button, .photos, .act)')].filter((n) => n.getClientRects().length).map((n) => [n.className || n.tagName, n.getBoundingClientRect(), !!n.closest('.facts > *')]).filter(([, at, inner]) => at.left < 0 || at.right > 360 || !inner && (at.top < 0 || at.bottom > high)).map(([name]) => name)"
+    t.check("긴 값과 사진이 많아도 상자가 화면 안에 있다", not page.evaluate(out, 800), page.evaluate(out, 800))
+    t.check("술이 다섯 가지면 더 고를 수 없다", sheet.locator(".spirits button:not(.on):enabled").count() == 0)
+    t.shot(page, "meal-tight-360")
+    page.evaluate("Object.defineProperty(visualViewport, 'height', { value: 330, configurable: true }); visualViewport.dispatchEvent(new Event('resize'))")
+    ends = page.evaluate("['h3', '.facts', '.act'].map((name) => { const at = document.querySelector('.meal-sheet ' + name).getBoundingClientRect(); return [at.top, at.bottom, at.height]; })")
+    t.check("자판이 올라오면 사진을 감추고 제목, 적는 칸, 단추를 보인다", all(top >= 0 and bottom <= 330 for top, bottom, _ in ends) and all(a[1] <= b[0] for a, b in zip(ends, ends[1:])) and ends[1][2] >= 120 and not sheet.locator(".photos").is_visible(), ends)
+    t.shot(page, "meal-keyboard-360")
+    context.close()
+
+    server, context, page = t.open(setup=lambda server: server.home["life"].update(meals=fixtures.life_empty()["meals"]))
+    t.check("식사 기록이 없으면 홈의 술 칸은 기록 없음", page.locator(".home-life .tile strong").last.inner_text() == "기록 없음")
+    capture.turn(page, "라이프")
+    t.check("식사 기록이 없으면 빈 상태 한 줄과 적는 단추만 있다", page.locator(".meals").inner_text().strip() == "아직 기록이 없어요" and page.locator(".meal-head .write").is_visible(), page.locator(".meals").inner_text())
+    page.evaluate("document.querySelector('.meal-head').scrollIntoView()")
+    t.shot(page, "meals-none-390")
+    context.close()
+
+
+# 사람 상자의 넘침과 접힘. 만난 날과 약속은 여러 줄로 쓸 수 있다.
+PERSON = SHEET.replace(".schedule-sheet .card", ".person-sheet .card").replace("small, button, p, h3", "small, button, h3")
+
+
+def people(t: Bench) -> None:
+    """라이프 페이지의 사람 절과 사람 상자, 홈의 가까운 생일이나 약속, 일정의 나갈 시각."""
+    has = lambda server: fixtures.home_people(server.home)
+    server, context, page = t.open()
+    capture.turn(page, "라이프")
+    t.check("`people`이 없는 홈 값에는 사람 절과 홈의 칸, 나갈 시각이 없다", page.locator(".people, .people-head, .home-life .near, .leave").count() == 0 and page.locator(".home-life .tile").count() == 3)
+    context.close()
+
+    # 홈.
+    server, context, page = t.open(setup=has)
+    tile = page.locator(".home-life .tile").last
+    t.check("홈에 가장 가까운 생일 한 칸", page.locator(".home-life .tile").count() == 4 and [line for line in tile.inner_text().split("\n") if line] == ["가까운 생일", "4일 뒤", "최세나", "11/23"], tile.inner_text())
+    page.evaluate("document.querySelector('.home-life').scrollIntoView({ block: 'center' })")
+    t.shot(page, "people-home-390")
+    t.check("이미 시작한 일정의 나갈 시각은 보이지 않는다", page.locator(".leave").count() == 0 and page.locator(".home-day .task", has_text="저녁 모임").count() == 1)
+    page.locator('.home [data-day="2026-11-20"]').click()
+    leave = page.locator(".home-day .leave")
+    t.check("나갈 시각과 걸리는 시간을 쓰고, 나갈 날이 다르면 전날을 붙인다", leave.all_inner_texts() == ["전날 23:50에 출발해요 (대중교통 20분)", "13:25에 출발해요 (대중교통 1시간 25분)"], leave.all_inner_texts())
+    t.check("나갈 시각은 그 일정 바로 아래에 있다", leave.evaluate_all("(list) => list.map((n) => n.previousElementSibling.querySelector('strong').textContent)") == ["밤 기차", "진료"])
+    page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+    t.shot(page, "people-leave-390")
+    page.evaluate("Telegram.WebApp.openLink = (url) => { window.opened = url; }")
+    leave.last.click()
+    t.check("누르면 텔레그램이 카카오맵 주소를 연다", page.evaluate("window.opened") == server.home["events"][-2]["leave"]["link"] and page.url.startswith(capture.APP) and page.locator(".help-card").count() == 0, page.evaluate("window.opened"))
+    tile.click()
+    capture.settle(page)
+    t.check("칸을 누르면 라이프 페이지를 연다", page.locator("nav.jump button.on").inner_text().strip() == "라이프")
+
+    # 사람 절.
+    part, head, sheet, ask = page.locator(".people"), page.locator(".people-head .write"), page.locator(".person-sheet"), page.locator(".home-confirm")
+    field, save, state = (lambda name: sheet.locator(f'[name="{name}"]')), sheet.locator(".send"), sheet.locator("[role=status]")
+    lines = lambda: [[line for line in text.split("\n") if line] for text in part.locator(".asset-item").all_inner_texts()]
+    row = lambda name: part.locator(".asset-item", has_text=name)
+    acts = lambda: [{name: value for name, value in body.items() if name != "action"} for path, body in server.home_asked if path == "/act" and body["action"] == "person"]
+    on = lambda: sheet.locator("[data-every].on").all_inner_texts()
+    found = lambda: [[line for line in text.split("\n") if line] for text in sheet.locator(".found button").all_inner_texts()]
+    heads = [text.split("\n")[0] for text in page.locator(".page.life h2").all_inner_texts()]
+    t.check("사람 절은 식사와 술 다음이다", [head for head in heads if head][-2:] == ["식사와 술", "사람"], heads)
+    first = [["박두리", "오랜만", "10/04에 만났어요 (46일 전)"], ["오가람", "오랜만", "2025/12/27에 만났어요 (327일 전)"], ["최세나", "11/19에 만났어요 (오늘)", "4일 뒤", "생일 11/23"],
+             ["김하나", "11/16에 만났어요 (3일 전)", "9일 뒤", "약속 11/28 18:00"], ["정다온", "아직 만난 기록이 없어요"]]
+    t.check("오래 만나지 못한 사람, 날짜가 가까운 사람의 차례로 다섯 명을 보인다", lines() == first, lines())
+    page.evaluate("document.querySelector('.people-head').scrollIntoView()")
+    t.shot(page, "people-390")
+    part.locator(".more").click()
+    t.check("더 보기를 누르면 나머지 사람을 보인다", len(lines()) == 6 and lines()[5] == ["한누리", "11/18에 만났어요 (어제)"] and part.locator(".more").count() == 0, lines()[5:])
+
+    # 상자에서 보고 고친다.
+    def fits(name):
+        bad = page.evaluate(PERSON)
+        t.check(f"{name} 상자에 넘침과 접힘이 없다", not bad, bad)
+        t.shot(page, f"people-{name}")
+    def done():
+        save.click()
+        sheet.wait_for(state="detached")
+        capture.settle(page)
+    row("김하나").click()
+    chips = lambda: [text for text in sheet.locator(".chip b").evaluate_all("(list) => list.filter((n) => n.offsetHeight).map((n) => n.textContent)")]
+    facts = [" ".join(text.split()) for text in sheet.locator(".line", has=page.locator("p")).all_inner_texts()]
+    t.check("상자는 만난 날 세 번과 약속, 적어 둔 값을 보인다", facts == ["만난 날 11/16 (3일 전), 10/11, 08/02", "약속 11/28 18:00 저녁 하나(김하나)"] and [field(name).input_value() for name in ("name", "nicks", "relation")] == ["김하나", "하나", "대학 동기"] and chips() == ["12월", "3일"] and on() == ["두 달"], (facts, chips(), on()))
+    fits("sheet-390")
+    page.mouse.click(5, 5)
+    t.check("바꾼 것이 없으면 묻지 않고 닫는다", sheet.count() == 0 and ask.count() == 0 and not acts())
+    row("김하나").click()
+    field("relation").fill("동네 친구")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    page.mouse.click(5, 5)
+    t.check("저장하지 않은 값이 있으면 닫기 전에 묻고, 새 값을 받아도 적던 값이 남는다", "저장하지 않고 닫을까요?" in ask.inner_text() and field("relation").input_value() == "동네 친구")
+    ask.locator(".no").click()
+    field("nicks").fill("하나, 하나둘")
+    sheet.locator("[data-every]", has_text="안 정함").click()
+    field("month").select_option("")
+    t.check("생일을 비우면 날을 고르는 칸이 없다", chips() == ["없음"], chips())
+    done()
+    t.check("바꾼 칸만 보낸다", acts() == [{"do": "edit", "id": 1, "nicks": ["하나", "하나둘"], "relation": "동네 친구", "every": None, "birthday": ""}], acts())
+    row("정다온").click()
+    field("month").select_option("02")
+    field("date").select_option("29")
+    t.check("2월 29일까지 고를 수 있다", chips() == ["2월", "29일"] and field("date").locator("option").count() == 29 and "아직 기록이 없어요" in sheet.inner_text(), chips())
+    field("month").select_option("04")
+    field("date").select_option("30")
+    field("month").select_option("02")
+    t.check("그 달에 없는 날은 고를 수 없다", chips() == ["2월", "1일"], chips())
+    field("nicks").fill("가 람, 하 나")
+    t.check("다른 사람의 이름이나 별명이면 이유를 쓰고 저장하지 않는다", state.inner_text() == "이미 챙기는 사람의 이름이에요." and save.is_disabled(), state.inner_text())
+    field("nicks").fill("다온" * 21)
+    t.check("별명이 40자를 넘으면 저장하지 않는다", state.inner_text() == "별명은 40자까지 적을 수 있어요." and save.is_disabled(), state.inner_text())
+    field("nicks").fill("")
+    field("name").fill(" ")
+    t.check("이름을 비우면 저장하지 않는다", save.is_disabled())
+    field("name").fill("정다온")
+    done()
+    t.check("생일은 MM-DD로 보낸다", acts()[-1] == {"do": "edit", "id": 4, "birthday": "02-01"}, acts()[-1])
+
+    # 카카오톡 친구를 찾아 더한다.
+    head.click()
+    everyone = [["윤마루", "11/14에 만났어요"], ["서아라"], ["정네오 시험회사", "생일 05/01"], ["강다섯", "생일 02/29"], ["하나로"]]
+    t.check("만난 적 있는 사람과 카카오톡 친구에서 고른다", found() == everyone and sheet.locator("mark").all_inner_texts() == ["만난 적 있는 사람", "카카오톡 친구"] and not save.is_visible(), found())
+    fits("find-390")
+    field("find").fill("정네")
+    t.check("이름의 일부로 찾는다", found() == [["정네", "이 이름으로 더하기"], everyone[2]], found())
+    field("find").fill("정네ㅇ")
+    t.check("쓰는 중인 자음이 있어도 찾던 사람이 남는다", found()[1:] == [everyone[2]], found())
+    field("find").fill("하 나")
+    t.check("이미 챙기는 사람은 고를 수 없다", found()[0] == ["하 나", "이미 챙기는 사람이에요"] and sheet.locator(".found button").first.is_disabled() and found()[1:] == [["하나로"]], found())
+    field("find").fill("네오")
+    sheet.locator("[data-friend]").click()
+    t.check("고른 친구의 이름과 생일을 채운다", field("name").input_value() == "정네오 시험회사" and chips() == ["5월", "1일"] and on() == ["안 정함"] and sheet.locator(".act button").all_inner_texts() == ["저장"], chips())
+    field("name").fill("정네오")
+    sheet.locator("[data-every]", has_text="석 달").click()
+    fits("add-390")
+    done()
+    t.check("친구의 번호와 이름, 채운 칸만 보낸다", acts()[-1] == {"do": "add", "friend": "f00000000000", "name": "정네오", "every": 90} and row("정네오").count() == 1, (acts()[-1], lines()))
+    head.click()
+    sheet.locator("[data-friend]", has_text="강다섯").click()
+    field("month").select_option("")
+    done()
+    t.check("친구의 생일을 지우면 빈 생일을 보낸다", acts()[-1] == {"do": "add", "friend": "f00000000001", "name": "강다섯", "birthday": ""}, acts()[-1])
+
+    # 만난 적 있는 사람과 적은 이름.
+    head.click()
+    sheet.locator("[data-other]", has_text="서아라").click()
+    t.check("만난 적 있는 사람의 이름은 바꾸지 않는다", field("name").evaluate("(node) => node.readOnly") and field("name").input_value() == "서아라")
+    sheet.locator(".wipe").click()
+    t.check("다른 사람을 다시 고를 수 있다", len(found()) == 3 and not sheet.locator(".facts").is_visible(), found())
+    sheet.locator("[data-other]", has_text="윤마루").click()
+    done()
+    t.check("만난 적 있는 사람을 챙긴다", acts()[-1] == {"do": "add", "name": "윤마루"} and row("윤마루").count() == 1, (acts()[-1], lines()))
+    head.click()
+    field("find").fill("  새 사람 ")
+    sheet.locator("[data-typed]").click()
+    field("nicks").fill("새, 사람")
+    done()
+    t.check("적은 이름으로 더한다", acts()[-1] == {"do": "add", "name": "새 사람", "nicks": ["새", "사람"]}, acts()[-1])
+
+    # 챙기지 않기와 지우기.
+    row("한누리").click()
+    sheet.locator(".rest").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page, 300)
+    t.check("챙기지 않으면 목록에서 빠지고, 다시 고를 수 있다고 알린다", acts()[-1] == {"do": "care", "id": 6, "care": False} and row("한누리").count() == 0 and page.locator(".toast").last.inner_text() == "더하기 단추에서 다시 고를 수 있어요", acts()[-1])
+    row("박두리").click()
+    sheet.locator(".remove").click()
+    t.check("지우기 전에 한 번 묻는다", "이 사람을 지울까요?" in ask.inner_text() and acts()[-1]["do"] == "care", ask.inner_text())
+    t.shot(page, "people-remove-390")
+    ask.locator(".yes").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("지운 사람은 목록에 없다", acts()[-1] == {"do": "remove", "id": 2} and row("박두리").count() == 0, acts()[-1])
+    memory = stored(page)
+    t.check("사람과 친구, 생일은 기기와 주소에 남지 않는다", not any(word in memory + page.url for word in ("김하나", "정네오", "윤마루", "12-03", "대학 동기", "kakao")), memory[:200])
+    context.close()
+
+    # 적지 못한 요청.
+    server, context, page = t.open(setup=has)
+    capture.turn(page, "라이프")
+    part, sheet, ask = page.locator(".people"), page.locator(".person-sheet"), page.locator(".home-confirm")
+    save, state = sheet.locator(".send"), sheet.locator("[role=status]")
+    page.locator(".people-head .write").click()
+    sheet.locator("[name=find]").fill("새 사람")
+    sheet.locator("[data-typed]").click()
+    save.click()
+    sheet.wait_for(state="detached")
+    capture.settle(page, 300)
+    t.check("더한 사람이 더 보기 아래에 있으면 저장한 사실을 알린다", page.locator(".toast").last.inner_text() == "저장했어요" and "새 사람" not in part.inner_text(), part.inner_text())
+    before, held = part.inner_html(), []
+    context.route(f"{capture.HOME_URL}/act", lambda route: held.append(route))
+    def answer(button, status):
+        button.click()
+        page.wait_for_timeout(200)
+        locked = save.is_disabled()
+        held[-1].fulfill(status=status, body='{"error": "name taken"}', headers=capture.JSON_HEAD)
+        capture.settle(page, 300)
+        return locked
+    part.locator(".asset-item", has_text="김하나").click()
+    sheet.locator("[name=name]").fill("김새로")
+    for status, why in ((503, "저장하지 못했어요. 다시 눌러 주세요."), (400, "이 이름이나 별명으로는 저장할 수 없어요.")):
+        locked = answer(save, status)
+        t.check(f"{status}: 화면은 누르기 전 그대로이고, 상자에 적던 값과 이유가 남는다", locked and part.inner_html() == before and state.inner_text() == why and sheet.locator("[name=name]").input_value() == "김새로" and save.is_enabled(), state.inner_text())
+    t.shot(page, "people-refused-390")
+    answer(sheet.locator(".rest"), 504)
+    t.check("챙기지 않기를 적지 못하면 그대로 있다", part.inner_html() == before and sheet.count() == 1 and "저장하지 못했어요" in state.inner_text())
+    sheet.locator(".remove").click()
+    answer(ask.locator(".yes"), 504)
+    t.check("지우지 못하면 사람이 남는다", part.inner_html() == before and state.inner_text() == "지우지 못했어요. 다시 눌러 주세요.", state.inner_text())
+    server.home["life"]["people"]["list"].pop(0)
+    answer(save, 404)
+    t.check("404: 상자를 닫고 이유를 알리고 홈 값을 다시 받는다", sheet.count() == 0 and page.locator(".toast").last.inner_text() == "이미 지운 사람이에요." and "김하나" not in part.inner_text(), part.inner_text())
+    page.locator(".people-head .write").click()
+    sheet.locator("[data-friend]").first.click()
+    answer(save, 404)
+    t.check("없어진 친구면 다시 고르게 한다", sheet.count() == 0 and page.locator(".toast").last.inner_text() == "친구 목록이 바뀌었어요. 다시 골라 주세요.")
+    context.close()
+
+    # 사람도 친구도 없으면 바로 이름을 적는다. 건강 기록이 없어도 사람 절은 있다.
+    def bare(server):
+        server.home["life"] = fixtures.life_empty()
+        has(server)
+        server.home["life"]["people"] = {"list": [], "others": [], "friends": [], "near": None}
+    server, context, page = t.open(setup=bare)
+    page.wait_for_selector(".home-life .tile")
+    t.check("가까운 생일이나 약속이 없으면 홈에 칸이 없다", page.locator(".home-life .tile").count() == 1 and page.locator(".home-life .near").count() == 0, page.locator(".home-life").inner_html())
+    capture.turn(page, "라이프")
+    t.check("챙기는 사람이 없으면 한 줄과 더하기 단추만 있다", page.locator(".people").inner_text().strip() == "아직 챙기는 사람이 없어요" and page.locator(".people-head .write").is_visible(), page.locator(".people").inner_text())
+    t.shot(page, "people-none-390")
+    page.locator(".people-head .write").click()
+    sheet = page.locator(".person-sheet")
+    t.check("친구를 읽지 못했으면 바로 이름을 적는다", sheet.locator("[name=name]").is_visible() and not sheet.locator(".find").is_visible() and not sheet.locator(".wipe").is_visible() and sheet.locator(".send").is_disabled())
+    t.shot(page, "people-typed-390")
+    sheet.locator("[name=name]").fill("정다온")
+    sheet.locator(".send").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("더한 사람이 목록에 있다", page.locator(".people .asset-item").count() == 1 and ("/act", {"action": "person", "do": "add", "name": "정다온"}) in server.home_asked, server.home_asked)
+    context.close()
+
+    # 홈을 열어 둔 동안 일정이 시작하면 나갈 시각이 사라진다.
+    begins = fixtures.NOW + dt.timedelta(minutes=35)
+    server, context, page = t.open(setup=has, clock=begins - dt.timedelta(minutes=2))
+    page.wait_for_selector(".home-day .leave")
+    page.clock.pause_at(begins - dt.timedelta(minutes=1))
+    count = [page.locator(".home-day .leave").count()]
+    page.clock.run_for(70000)
+    count.append(page.locator(".home-day .leave").count())
+    t.check("일정이 시작하면 나갈 시각이 사라진다", count == [2, 1], count)
+    context.close()
+
+    # 좁은 화면과 긴 값, 자판이 올라온 화면.
+    for width in (360, 390):
+        server, context, page = t.open(width=width, setup=tight)
+        sheet = page.locator(".person-sheet")
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{width}px 홈에 넘침·접힘·잘림이 없다", not bad, bad)
+        page.evaluate("document.querySelector('.home-life').scrollIntoView({ block: 'center' })")
+        t.shot(page, f"people-tight-home-{width}")
+        page.locator('.home [data-day="2026-11-20"]').click()
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{width}px 나갈 시각에 넘침·접힘·잘림이 없다", not bad, bad)
+        page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+        t.shot(page, f"people-tight-leave-{width}")
+        capture.turn(page, "라이프")
+        page.locator(".people .more").click()
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{width}px 라이프에 넘침·접힘·잘림이 없다", not bad, bad)
+        page.evaluate("document.querySelector('.people-head').scrollIntoView()")
+        t.shot(page, f"people-tight-{width}")
+        short = "Object.defineProperty(visualViewport, 'height', { value: %d, configurable: true }); visualViewport.dispatchEvent(new Event('resize'))"
+        def shown(*names):
+            ends = page.evaluate("(names) => names.map((name) => { const at = document.querySelector('.person-sheet ' + name).getBoundingClientRect(); return [at.top, at.bottom]; })", names)
+            t.check(f"{width}px에서 자판이 올라와도 {', '.join(names)}이 보인다", all(top >= 0 and bottom <= 330 for top, bottom in ends) and all(a[1] <= b[0] for a, b in zip(ends, ends[1:])), ends)
+        page.locator(".people .asset-item", has_text="이름이아주길어서").click()
+        t.check(f"{width}px 목록에 없는 간격도 단추로 보인다", sheet.locator("[data-every].on").inner_text() == "1234일")
+        fits(f"tight-sheet-{width}")
+        sheet.locator("[name=relation]").focus()
+        page.evaluate(short % 330)
+        shown("h3", "[name=relation]", ".send")
+        t.shot(page, f"people-keyboard-{width}")
+        page.evaluate(short % 800)
+        page.mouse.click(5, 5)
+        page.locator(".people-head .write").click()
+        t.check(f"{width}px 친구가 백 명이 넘어도 상자가 화면 안에 있다", sheet.locator(".found button").count() == 135 and sheet.locator(".card").bounding_box()["height"] <= 752, sheet.locator(".card").bounding_box())
+        fits(f"tight-find-{width}")
+        sheet.locator("[name=find]").fill("친구 12")
+        sheet.locator("[name=find]").focus()
+        page.evaluate(short % 330)
+        shown("h3", "[name=find]", ".found button:nth-of-type(2)")
+        t.shot(page, f"people-find-keyboard-{width}")
+        context.close()
 
 
 PICKED = "[...document.querySelectorAll('.life-parts button.on')].map((n) => n.firstChild.textContent)"
@@ -2080,9 +3043,9 @@ def body(t: Bench) -> None:
     server, context, page = t.open()
     capture.turn(page, "라이프")
     heads = page.locator(".life > h2").all_inner_texts()
-    t.check("몸 상태는 수면 위에 있다", heads == ["몸 상태", "수면", "운동"], heads)
+    t.check("몸 상태는 수면 위에 있다", heads == ["몸 상태", "수면", "운동", "식사와 술"], heads)
     text = page.locator(".page.life").inner_text().split("\n수면\n")[0]
-    t.check("요약과 쓴 날짜, 해볼 일을 쓰고 병원 안내는 없다", all(word in text for word in ("활동은 4주 전보다 줄었어요.", "11/19에 쓴 글이에요.")) and page.locator(".life > ul li").count() == 2 and page.locator(".life .gate").count() == 0, text)
+    t.check("요약과 쓴 날짜, 해볼 일을 쓰고 병원 안내는 없다", all(word in text for word in ("활동은 4주 전보다 줄었어요.", "11/19에 쓴 글이에요.")) and page.locator(".life > ul li").count() == 2 and page.locator(".life > .gate").count() == 0, text)
     t.check("갈래는 탭으로 나누고 첫 갈래를 보이며, 살펴볼 갈래에만 점을 찍는다", page.locator(".life-parts .tabs button").all_inner_texts() == ["심장", "호흡", "활동", "걷기", "수면"]
             and page.locator(".life-parts .tabs button:has(i)").evaluate_all("(list) => list.map((n) => n.dataset.part)") == ["heart", "active"], page.locator(".life-parts").inner_text())
     t.check("갈래를 열면 살펴볼 지표를 골라 그림 하나로 보인다", page.evaluate(PICKED) == ["심장", "쉴 때 심박수"] and page.locator(".life-parts svg").count() == 1, page.evaluate(PICKED))
@@ -2116,7 +3079,7 @@ def body(t: Bench) -> None:
     server, context, page = t.open(setup=advised)
     capture.turn(page, "라이프")
     order = page.evaluate("[...document.querySelector('.page.life').children].slice(0, 7).map((n) => n.className || n.localName)")
-    t.check("병원 안내는 요약과 갈래 사이에 있다", order == ["h2", "life-text", "life-note", "trade gate", "life-parts", "mark", "ul"] and "병원에서 확인해 보세요." in page.locator(".life .gate").inner_text(), order)
+    t.check("병원 안내는 요약과 갈래 사이에 있다", order == ["h2", "life-text", "life-note", "trade gate", "life-parts", "mark", "ul"] and "병원에서 확인해 보세요." in page.locator(".life > .gate").inner_text(), order)
     context.close()
 
     server, context, page = t.open(setup=without("body"))
@@ -2137,6 +3100,17 @@ def fit(t: Bench, width: int) -> None:
         page.reload(wait_until="networkidle")
         capture.settle(page)
         t.shot(page, f"{name}-{width}", True)
+        capture.turn(page, "목표")
+        page.locator(".goal-past").click()
+        t.shot(page, f"{name}-goals-{width}", True)
+        for card in page.locator(".goal").all():
+            card.locator(".goal-name").click()
+            for part in range(max(1, card.locator("[data-measure]").count())):
+                if part:
+                    card.locator("[data-measure]").nth(part).click()
+                bad = page.evaluate(LAYOUT)
+                t.check(f"{name} {width}px 목표 {card.get_attribute('data-goal')}의 지표 {part + 1}에 넘침·접힘·잘림이 없다", not bad, bad)
+            t.shot(page, f"{name}-goal-{card.get_attribute('data-goal')}-{width}")
         capture.turn(page, "라이프")
         bad = page.evaluate(LAYOUT)
         t.check(f"{name} {width}px 라이프 페이지에 넘침·접힘·잘림이 없다", not bad, bad)
@@ -2162,7 +3136,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, chat, chat_cards, chat_text, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, chat, chat_cards, chat_text, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, goals, living, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:

@@ -1,8 +1,5 @@
-/* 라이프 페이지는 몸 상태, 수면, 운동 절을 둔다. 수면과 운동 절은 큰 값과 그 설명을 맨 위에 두고, 말머리와 그림, 그림의 설명을 잇는다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
-   그림의 색(`--sleep`, `--move`)은 홈의 라이프 절과 함께 쓴다(`home-view.css`). */
-.life > .notices { margin-top: 14px; }
-#report > .page > .notices + h2 { margin-top: 32px; }
-#report > .page > .notices + h2::before { content: none; }
+/* 라이프 페이지는 몸 상태, 수면, 운동, 식사와 술(`meal-view.css`), 사람(`people-view.css`) 절을 둔다. 수면과 운동 절은 큰 값과 그 설명을 맨 위에 두고, 말머리와 그림, 그림의 설명을 잇는다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
+   그림의 색(`--sleep`, `--move`, `--drink`)은 홈의 라이프 절과 함께 쓴다(`home-view.css`). */
 .life-sum { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .life-sum b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--accent); }
 .life-sum .none, .life-sum span { color: var(--hint); }

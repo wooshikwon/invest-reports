@@ -1,12 +1,12 @@
 // @ts-nocheck
 import { tg } from "./telegram";
-// 홈, 라이프, 투자 페이지는 본인 텔레그램 계정으로 연 리포트 화면의 맨 앞 세 페이지다. 투자 페이지의 계좌 요약은 invest-account Worker가, 홈과 라이프 페이지가 쓰는 홈 값(은행·카드 내역, 일정, 정기 항목 제안, 건강 기록)은 invest-home Worker가
+// 홈, 목표, 라이프, 투자 페이지는 본인 텔레그램 계정으로 연 리포트 화면의 맨 앞 네 페이지다. 투자 페이지의 계좌 요약은 invest-account Worker가, 홈과 목표, 라이프 페이지가 쓰는 홈 값(은행·카드 내역, 일정, 목표, 정기 항목 제안, 건강과 식사, 사람 기록)은 invest-home Worker가
 // 텔레그램 서명과 사용자 ID를 검증한 뒤에만 건넨다. 텔레그램 앱 안에서 연 화면은 initData를 두 Worker에 보내고, 본인 계정인지는 Worker만 판정한다. Worker가 403을 답하면
 // `sessionStorage`에 Worker마다 거절 표시(`ASSET_DENIED`, `HOME_DENIED`)를 적어 같은 세션에서는 그 Worker에 다시 묻지 않는다.
 // Worker는 서명한 지 하루가 지난 initData를 거절하므로, 하루 넘게 열어 둔 화면은 요청하지 않고 받아 둔 값을 그대로 둔다.
 export const ASSET = "투자", ASSET_FLAG = "asset", ASSET_DENIED = "asset-denied";
 export const ASSET_URL = "https://invest-account.wonwooshik.workers.dev";
-export const HOME = "홈", LIFE = "라이프", HOME_DENIED = "home-denied";
+export const HOME = "홈", GOAL = "목표", LIFE = "라이프", HOME_DENIED = "home-denied";
 export const HOME_URL = "https://invest-home.wonwooshik.workers.dev";
 export const refused = (mark) => { try { return !!sessionStorage.getItem(mark); } catch { return false; } };
 // 본인 확인이 필요한 요청 하나. 본인 계정이 아니면 `null`을 돌려주고, 받지 못하면 응답 상태를 문구로 쓰고 서버가 적은 이유를 `said`에 담은 오류를, 하루 넘게 열어 둔 화면이면 "stale" 오류를 던진다.
@@ -28,5 +28,5 @@ export const account = () => (asking ||= signed(ASSET_URL, tg?.initData, ASSET_D
 export const assetSaved = () => { try { return JSON.parse(sessionStorage.getItem(ASSET_FLAG)); } catch { return null; } };
 // 투자 페이지를 한 번이라도 연 본인 기기인지.
 export const assetFlagged = () => { try { return localStorage.getItem(ASSET_FLAG) === "1"; } catch { return false; } };
-// 홈 값(`/`)이나 연결 상태(`/links`)를 받거나, 결정, 분류, 메모(`/act`)나 대화의 말(`/chat`)을 보낸다. `/act`도 바뀐 홈 값 전체를 돌려주고, 사진을 달라는 요청에만 사진을 돌려준다.
+// 홈 값(`/`)이나 연결 상태(`/links`)를 받거나 결정, 분류, 메모, 식사, 사람(`/act`)이나 대화의 말(`/chat`)을 보낸다. `/act`도 바뀐 홈 값 전체를 돌려주고, 사진을 달라는 요청에만 사진을 돌려준다.
 export const homeAsk = (path = "/", body = {}) => signed(`${HOME_URL}${path}`, JSON.stringify({ initData: tg?.initData, ...body }), HOME_DENIED);

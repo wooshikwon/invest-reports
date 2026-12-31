@@ -1,7 +1,7 @@
 // @ts-nocheck
 import "./links-view.css";
 import { CARET, assetText } from "./asset-view";
-import { lost, rows, since } from "./home-view";
+import { rows, since } from "./home-view";
 import { feelPress } from "../shared/telegram";
 // 연결 조각. 연결된 서버 화면의 글씨는 모두 이 파일에 있고, 공개 화면(`links.ts`)은 Worker가 연결 상태를 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 항목의 이름과 묶음, 상태는 claude-svr의 home-agent가 정하고, 이 파일은 받은 값을 그린다.
@@ -20,16 +20,18 @@ const group = ({ id, name, items }, open) => {
     + `${worst ? lamp(worst.state, `${count}개 확인`) : lamp(items.some(({ state }) => state === "ok") ? "ok" : "off")}${CARET}</button>${open ? rows(items.map(link)) : ""}`;
 };
 
-// 연결된 서버 화면(`page`)을 그리는 함수를 돌려준다. `links.ts`가 연결 상태(`data`)와 새 값을 받지 못한 이유(`failed`)로 이 함수를 부른다.
+// 연결된 서버 화면(`page`)을 그리는 함수를 돌려준다. `links.ts`가 연결 상태(`data`)와 홈 서버와 끊긴 이유(`failed`)로 이 함수를 부른다.
+// 홈 서버 항목은 이 화면이 서버와 알림 묶음의 맨 앞에 더한다. 받은 값은 홈 서버가 답한 값이므로, 끊긴 것은 앱만 안다.
 // 맨 위에 정상인 항목의 수와 확인한 시각을 쓰고, 확인할 항목이 있으면 그 아래에 급한 순서로 모은다. 묶음은 접어 두고, 누르면 항목을 펼친다.
 export function linksPage(page) {
   const open = new Set();
   let last = null;
   const draw = () => {
-    const { data, failed } = last, items = data.groups.flatMap((one) => one.items), used = items.filter(({ state }) => state !== "off"), off = items.length - used.length, checks = urgent(items);
-    page.innerHTML = `<div class="notices">${lost(failed, data.time)}</div><h2>연결된 서버</h2>`
+    const { data, failed } = last, server = { name: "홈 서버", via: "claude-svr", use: "홈, 목표, 라이프의 값", state: failed ? "error" : "ok", last: data.time, note: failed && `${failed} 다시 연결하고 있어요. 앱에는 마지막으로 받은 값이 보여요.` };
+    const groups = data.groups.map((one) => (one.id === "server" ? { ...one, items: [server, ...one.items] } : one)), items = groups.flatMap((one) => one.items), used = items.filter(({ state }) => state !== "off"), off = items.length - used.length, checks = urgent(items);
+    page.innerHTML = `<h2>연결된 서버</h2>`
       + `<p class="links-sum">${checks.length ? `${used.length}개 가운데 ${used.length - checks.length}개가 정상이에요` : `${used.length}개가 모두 정상이에요`}</p><p class="links-note">${since({ at: data.time })}에 확인했어요.${off ? ` 꺼 둔 ${off}개는 빼고 셌어요.` : ""}</p>`
-      + `${checks.length ? `<h2>확인할 연결</h2>${rows(checks.map(link))}` : ""}<h2>모든 연결</h2>${data.groups.map((one) => group(one, open.has(one.id))).join("")}`;
+      + `${checks.length ? `<h2>확인할 연결</h2>${rows(checks.map(link))}` : ""}<h2>모든 연결</h2>${groups.map((one) => group(one, open.has(one.id))).join("")}`;
   };
   page.addEventListener("click", (event) => {
     const id = event.target.closest("[data-group]")?.dataset.group;

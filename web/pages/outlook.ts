@@ -13,18 +13,15 @@ import { SESSION_NAME, afterEnd, closeAt, closedTag, sessionAt, sessionSeg, sess
 import { DIMS, PRICE, candleGroups, candleLate, candleOn, candleUnit, drawCandles, ease, extremeAt, kindButton, markDay, markText, nowMark, onTap, shape, zoomDrag } from "../shared/svg";
 import { feelPress } from "../shared/telegram";
 // 지수 탭의 이벤트 캘린더 위에 그림 카드 세 장(주가, 예측과 일정, 권장 배율)을 넘기는 묶음과, 카드 이름 단추 줄을 둔다(`motion.ts` `buttonSlider`). 리포트의 1개월 예측 절 제목은 지운다.
-// 단추 줄 아래 줄(`meta`)에는 왼쪽에 주가 카드의 세션 이름과 체결 시각을 쓰고, 오른쪽 끝에 물음표 단추를 둔다.
+// 카드마다 이름 줄 아래 줄(`meta`)에는 왼쪽에 주가 카드이면 세션 이름과 체결 시각을, 나머지 카드이면 판단 날짜를 쓰고, 오른쪽 끝에 물음표 단추를 둔다.
 // 카드 값(`given`)은 `build.py`가 쓴 `r/{키}/cards.json`이고, 그 파일이 없는 지난 리포트는 리포트 끝의 `#cards`다.
-// 카드 값이 없는 리포트는 카드 대신 그림 12M + Predictions(주가), Montecarlo(예측과 일정), Outlook(권장 배율)을 넘긴다. 그림은 있던 자리에서 빼고, 12M + Predictions가 없는 리포트는 두 장을 넘긴다.
+// 카드 값이 없는 리포트는 카드 대신 그림 12M + Predictions(주가), Montecarlo(예측과 일정), Outlook(권장 배율)을 넘긴다. 그림은 있던 자리에서 빼고, 12M + Predictions가 없는 리포트는 두 장을 넘긴다. 물음표 단추를 둔 줄은 단추 줄 아래에 둔다.
 export function figures(given = null, view = { aim: false, stage: () => ({ state: "done", text: "예측" }), watch() {} }) {
   const data = report.querySelector("#cards");
   data?.remove();
   const cards = given ?? (data && JSON.parse(data.textContent)), index = key.split("-")[1], head = report.querySelector("h2");
-  const place = (slides, names, status, items) => {
-    const box = buttonSlider(slides, names, head, { name: "cards", area: true });
-    const meta = Object.assign(document.createElement("p"), { className: "issue-asof meta" });
-    meta.append(...status, explain("지수", items));
-    box.querySelector(".tabs").after(meta);
+  const place = (slides, names) => {
+    const box = buttonSlider(slides, names, head, { name: "cards" });
     head.remove();
     return box;
   };
@@ -35,7 +32,7 @@ export function figures(given = null, view = { aim: false, stage: () => ({ state
       set.live(found, index);
       ticker.innerHTML = set.quote();
     }, true);
-    const box = place(set.slides, set.names, [set.status], CARD_HELP(INK[index]));
+    const box = place(set.slides, set.names);
     // `slides`는 카드 이름마다의 장이라, 리포트 화면이 그 장의 카드 아래에 설명 절을 붙인다. 장의 높이는 보고 있는 장에 맞춘다.
     const slides = Object.fromEntries(set.names.map((name, i) => [name, box.querySelector(".track").children[i]]));
     return { slides, label: () => set.label() };
@@ -45,7 +42,9 @@ export function figures(given = null, view = { aim: false, stage: () => ({ state
   if (!chart || !tree) return;
   const shown = [[predict, "주가"], [tree, "예측과 일정"], [chart, "권장 배율"]].filter(([img]) => img);
   shown.forEach(([img]) => (img.closest("p") || img).remove());
-  place(shown.map(([img]) => [img]), shown.map(([, name]) => name), [], OUTLOOK_HELP(INDEX_NAME[index]));
+  const meta = Object.assign(document.createElement("p"), { className: "issue-asof meta" });
+  meta.append(explain("지수", OUTLOOK_HELP(INDEX_NAME[index])));
+  place(shown.map(([img]) => [img]), shown.map(([, name]) => name)).querySelector(".tabs").after(meta);
 }
 
 // 지수 탭의 그림 카드 세 장(주가, 예측과 일정, 권장 배율)을 만든다. `data`는 `build.py` `summary_cards`의 값이다.
@@ -59,13 +58,16 @@ export function summaryCards(data, view) {
   const signed = (v, digits = 1) => `${v > 0 ? "+" : v < 0 ? "\u2212" : ""}${Math.abs(v).toFixed(digits)}`;
   const path = (points) => `M${points.map(([x, y]) => `${x} ${y}`).join("L")}`;
   const last = dates.length - 1, close = dates.indexOf(data.base_date);
-  // 카드마다 맨 위 이름 줄(`title`) 왼쪽에 "나스닥 100"처럼 지수 이름(`INDEX_TITLE`)을 쓰고, 오른쪽 끝에 맥락 글씨(`ctx`)를 둔다. 이름 줄이 같은 높이를 차지해 카드를 넘겨도 값과 그림이 같은 높이에 있다.
+  // 카드마다 맨 위 이름 줄(`title`) 왼쪽에 "나스닥 100"처럼 지수 이름(`INDEX_TITLE`)을 쓰고, 그 아래에 흐린 작은 글씨와 물음표 단추를 쓴 줄(`meta`)을 둔다. 두 줄이 같은 높이를 차지해 카드를 넘겨도 값과 그림이 같은 높이에 있다.
   // 예측과 일정 카드·권장 배율 카드(`named`)는 지수 이름 없이 맥락 글씨를 이름 줄 제목으로 쓴다.
   const card = (ctx, named = false) => {
     const c = gaugeCard(ctx, W, H);
     c.title = c.box.querySelector(".top");
     c.title.classList.add("title");
     c.ctx = c.title.querySelector(".ctx");
+    c.meta = Object.assign(document.createElement("p"), { className: "issue-asof meta" });
+    c.meta.append(Object.assign(document.createElement("span"), { className: "ctx", textContent: `${+data.day.slice(5, 7)}/${+data.day.slice(8, 10)} 판단` }), explain("지수", CARD_HELP(INK[key.split("-")[1]])));
+    c.title.after(c.meta);
     if (named) { c.ctx.classList.add("name"); return c; }
     c.title.prepend(Object.assign(document.createElement("span"), { className: "name", textContent: INDEX_TITLE[key.split("-")[1]] || INDEX_NAME[key.split("-")[1]] }));
     return c;
@@ -121,9 +123,9 @@ export function summaryCards(data, view) {
   // 기준 가격 점과 25거래일 뒤 50% 값의 점은 지수색으로 찍고, 기준 가격 점은 종가와 잇지 않는다. 지난 리포트의 예측은 회색 점선과 면으로 그린다.
   // 판단에 예측이 없으면 지난 리포트의 예측만 그리고, 머리 글씨에는 '현재' 표시의 값을 끈 카드와 같은 모양으로 적는다.
   const price = (() => {
-    // 주가 카드의 맥락 글씨(세션 이름과 체결 시각)는 카드에 두지 않고 `status`로 내주어, 단추 줄 아래 줄에 둔다(`figures`).
+    // 주가 카드의 맥락 글씨(세션 이름과 체결 시각)는 이름 줄이 아니라 그 아래 줄에 둔다.
     const c = card(""), s = c.svg, clipId = "price-clip", title = c.title;
-    c.ctx.remove();
+    c.meta.querySelector(".ctx").replaceWith(c.ctx);
     // 값 줄 끝의 덧글(`note`). 예측을 켠 카드가 큰 글씨의 뜻을 적는다.
     const note = c.box.querySelector(".val").appendChild(Object.assign(document.createElement("span"), { className: "note" }));
     c.box.querySelector(".val b").className = "";
@@ -358,7 +360,7 @@ export function summaryCards(data, view) {
       head = () => {
         const g = aim ? active() : null, p = g?.predict, tip = track.at(-1), rate = (a, b) => Math.round((a / b - 1) * 1e4) / 100;
         const ink = !!p && (!picked || !!picked.f), value = p?.q50.at(-1), { latest } = sessions();
-        // 단추 줄 아래 줄의 세션 이름과 체결 시각은 사슬의 가장 늦은 값의 것이다. 휴장 판정은 지금 보이는 값이 사슬의 가장 늦은 값일 때만 한다. 정규장 단추로 고른 지난 정규장 값은 그 시각 그대로 쓴다.
+        // 이름 줄 아래 줄의 세션 이름과 체결 시각은 사슬의 가장 늦은 값의 것이다. 휴장 판정은 지금 보이는 값이 사슬의 가장 늦은 값일 때만 한다. 정규장 단추로 고른 지난 정규장 값은 그 시각 그대로 쓴다.
         const front = !!tip && tip[2] === latest[2] && tip[3] === latest[3];
         const status = () => (front && stale(tip[3], tip[2]) ? closedTag() : sessionTag(tip[2], tip[1]));
         note.textContent = !ink ? "" : picked ? `${+g.day.slice(5, 7)}/${+g.day.slice(8, 10)} 판단 · 25거래일 뒤` : "25거래일 뒤 예측 중앙값";
@@ -390,7 +392,7 @@ export function summaryCards(data, view) {
       if (reach !== was || ahead !== seen) animate(from, seen);
       else if (!raf) tween(span, span, 1);
     };
-    return { box: c.box, status: c.ctx, show, label };
+    return { box: c.box, show, label };
   })();
 
   // 예측과 일정: 등락률 분위수의 10~90% 옅은 면과 25~75% 면, 50% 실선을 주가 카드의 예측과 같은 지수색으로 그린다. 위쪽 번호는 이슈 일정이 있는 날이고,
@@ -564,5 +566,5 @@ export function summaryCards(data, view) {
     if (first) show();
     else rolled(show);
   };
-  return { names: parts.map(([, name]) => name), slides: parts.map(([part]) => [part.box]), status: price.status, quote, live, label: () => price.label?.() };
+  return { names: parts.map(([, name]) => name), slides: parts.map(([part]) => [part.box]), quote, live, label: () => price.label?.() };
 }

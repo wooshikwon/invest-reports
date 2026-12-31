@@ -1,0 +1,62 @@
+/* 목표 페이지는 진행 중인 목표마다 카드 하나를 두고, 끝난 목표는 접어 둔다. 카드는 위에서부터 지표의 종류, 이름과 그 오른쪽 글씨, 값, 그림, 설명을 쓴다. 그림의 색과 막대는 홈의 목표 절과 함께 쓴다(`goal-figures.css`).
+   카드를 누르면 아래에 할 일이나 지난 기록 하나를 펼치고, 맨 아래에 그만둠과 마침, 지우기 단추를 둔다. */
+.goals > .empty:first-child { margin-top: 14px; }
+.goal { margin-bottom: 12px; padding: 16px calc(16px - var(--inset) / 4); border-radius: 16px; background: rgba(255, 255, 255, .05); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.goal-face { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.goal p { margin: 0; }
+.goal-kind { color: color-mix(in srgb, var(--goal) 75%, #fff); font-size: 13px; font-weight: 600; }
+.goal-name { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: var(--hint); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.goal-name strong { flex: 1 1 auto; min-width: 40%; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.goal-name span { flex: 0 1 auto; text-align: right; }
+.goal-name svg, .goal-past svg { flex: none; color: var(--dim); }
+:is(.goal-name, .goal-past)[aria-expanded="true"] svg { transform: rotate(180deg); }
+.goal .kinds { flex-wrap: wrap; margin: 10px 0 8px; }
+.goal p.goal-value { margin: 2px 0 10px; }
+.goal-value b { font-size: 22px; font-weight: 700; color: var(--accent); }
+.goal-value .none { font-size: 18px; color: var(--hint); }
+.goal-value small { font-size: 14px; color: var(--hint); }
+.goal-face > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.goal-face > .goal-bar { margin: 14px 0; }
+.goal p.goal-foot { margin-top: 10px; color: var(--hint); font-size: 13px; }
+.goal p.goal-foot + .goal-foot { margin-top: 2px; }
+.goal-days { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, auto); grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+.goal-days i { aspect-ratio: 1; border-radius: 3px; background: var(--empty); }
+.goal-days .off { background: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05); }
+.goal-days .today { box-shadow: 0 0 0 1.5px var(--hint); }
+.goal-days .on { background: var(--goal); }
+/* 펼친 자리는 옅은 선으로 그림과 나누고, 목록의 줄은 안쪽 상자에 담는다. 적는 단추는 목록 제목의 오른쪽 끝에 둔다. */
+.goal-more { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.goal-more .head { display: flex; justify-content: space-between; align-items: center; min-height: 34px; }
+.goal-more :is(.panes, mark) { margin: 0; }
+.goal-more mark { background: none; color: var(--hint); }
+.goal-more .write { margin: -8px -8px -8px auto; padding: 10px 8px; border: 0; background: none; color: var(--hint); cursor: pointer; }
+.goal-more :is(.write, .ends) svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.goal-more .rows { margin-top: 8px; padding: 4px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); }
+.goal-more .empty { margin-top: 8px; }
+.goal-more .more svg { width: 10px; }
+.goal-more .asset-item { align-items: center; }
+.goal-more .asset-item > :first-child { min-width: 0; }
+.goal-more .asset-item small:empty { display: none; }
+.goal-more .asset-item[role] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.goal-task small em { font-style: normal; }
+.goal-task:not(.still) small em { color: #ff9f0a; }
+.goal-task > :first-child { flex: 1; text-align: left; }
+.goal-task > :first-child strong { font-weight: 500; color: var(--text); overflow-wrap: anywhere; }
+.goal-task svg { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--dim); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.goal-task path { opacity: 0; }
+.goal-task.on circle { fill: var(--goal); stroke: none; }
+.goal-task.on path { opacity: 1; stroke: var(--bg); stroke-width: 1.6; }
+.goal-task.on > :first-child strong { color: var(--hint); }
+.goal-more .ends { display: flex; gap: 8px; margin-top: 14px; }
+.ends button { flex: 1; height: 40px; padding: 0; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.ends .on { background: var(--goal); color: var(--bg); }
+.ends .remove { flex: 0 0 44px; display: grid; place-items: center; color: var(--hint); }
+.ends button:disabled { opacity: .4; cursor: default; }
+.goal-past { display: flex; justify-content: space-between; align-items: center; width: 100%; margin: -10px 0; padding: 10px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* 값을 적는 상자는 메모 상자와 같은 틀이다(`home-view.css`). 글 칸의 글씨가 16px보다 작으면 iOS가 칸을 누를 때 화면을 키운다. */
+.goal-sheet .line { display: flex; gap: 8px; margin-bottom: 10px; }
+.goal-sheet .line label:not(.chip) { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--hint); font-size: 14px; white-space: nowrap; }
+.goal-sheet [inputmode] { flex: 1; box-sizing: border-box; width: 0; min-width: 0; height: 40px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; outline: 0; background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
+.goal-sheet .chip { position: relative; padding: 0 12px; border-radius: 10px; background: rgba(255, 255, 255, .06); font-size: 16px; line-height: 40px; font-variant-numeric: tabular-nums; }
+.goal-sheet .chip b { font-weight: 400; }
+.goal-sheet .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }

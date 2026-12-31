@@ -85,7 +85,7 @@ export function events(date, listing) {
   const rail = Object.assign(document.createElement("div"), { className: "days-rail" });
   rail.append(bar);
   head.after(rail);
-  const box = slider(days.map((day) => groups.get(day)), rail, { fit: true, start: first, change, name: "events", area: head, feel: true, home: first });
+  const box = slider(days.map((day) => groups.get(day)), rail, { fit: true, start: first, change, name: "events", feel: true, home: first });
   box.prepend(rail);
   // 묶음이 처음 장으로 돌아가면 날짜 띠도 미끄러뜨리지 않고 리포트 날짜로 바로 옮긴다.
   homing(box, () => { aim = null; reach(first, true); });

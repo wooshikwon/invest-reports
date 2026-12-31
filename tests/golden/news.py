@@ -274,15 +274,15 @@ def main() -> int:
         swipe(page, 160)
         swipe(page, 160)
         check("한눈에 보기 탭에서 오른쪽으로 밀면 지수 탭이다", page.evaluate(BAR)["tab"] == "지수" and page.evaluate(SHOWN) == [True, True, False, False, False, False], page.evaluate(BAR))
-        # 지수 탭의 단추 줄과 카드 이름 단추는 그림 카드를 넘기고, 이벤트 캘린더의 제목 줄은 날짜를 넘긴다. 둘 다 시장 페이지의 탭은 넘기지 않는다.
+        # 지수 탭의 단추 줄과 카드 이름 단추는 그림 카드를 넘기고, 이벤트 캘린더의 날짜 상자는 날짜를 넘긴다. 이벤트 캘린더의 제목 줄과 그림 카드 상자 아래의 설명 절은 시장 페이지의 탭을 넘긴다.
         cards = "() => [...document.querySelectorAll('.carousel.cards .tabs .strip button')].findIndex((b) => b.classList.contains('on'))"
         names = page.locator(".carousel.cards .tabs .strip button")
         check("지수 탭의 카드 단추는 주가, 예측과 일정, 권장 배율이고 주가를 고른 채 연다", names.all_inner_texts() == ["주가", "예측과 일정", "권장 배율"] and page.evaluate(cards) == 0, names.all_inner_texts())
         swipe(page, 160)
         check("첫 탭의 첫 카드에서 오른쪽으로 밀어도 카드와 탭, 바로가기 페이지가 그대로다", page.evaluate(cards) == 0 and page.evaluate(BAR)["tab"] == "지수" and page.evaluate(ON) == "시장", page.evaluate(BAR))
-        meta = page.locator(".carousel.cards .issue-asof").bounding_box()
-        swipe(page, -160, y=meta["y"] + meta["height"] / 2)
-        check("단추 줄 아래 줄에서 왼쪽으로 밀면 다음 카드로 넘어가고 탭은 그대로다", page.evaluate(cards) == 1 and page.evaluate(BAR)["tab"] == "지수", [page.evaluate(cards), page.evaluate(BAR)])
+        bar = page.locator(".carousel.cards .tabs").bounding_box()
+        swipe(page, -160, y=bar["y"] + bar["height"] / 2)
+        check("단추 줄에서 왼쪽으로 밀면 다음 카드로 넘어가고 탭은 그대로다", page.evaluate(cards) == 1 and page.evaluate(BAR)["tab"] == "지수", [page.evaluate(cards), page.evaluate(BAR)])
         names.nth(2).click()
         capture.settle(page, 600)
         left = page.evaluate("() => { const track = document.querySelector('.carousel.cards .track'); return Math.round([...track.children][2].getBoundingClientRect().left - track.getBoundingClientRect().left); }")
@@ -303,9 +303,23 @@ def main() -> int:
         title = page.locator("h2[data-title='이벤트 캘린더']").bounding_box()
         day = "() => [...document.querySelectorAll('.days .strip button')].findIndex((b) => b.classList.contains('on'))"
         first = page.evaluate(day)
+        swipe(page, -160, y=title["y"] + title["height"] + 150)
+        moved = page.evaluate(day)
+        check("이벤트 캘린더의 날짜 상자에서 밀면 날짜를 넘기고 탭과 카드는 그대로다", moved != first and page.evaluate(BAR)["tab"] == "지수" and page.evaluate(cards) == 2, [first, moved, page.evaluate(BAR)])
         swipe(page, -160, y=title["y"] + title["height"] - 10)
-        check("이벤트 캘린더 제목 줄에서 밀면 날짜를 넘기고 탭과 카드는 그대로다", page.evaluate(day) != first and page.evaluate(BAR)["tab"] == "지수" and page.evaluate(cards) == 2, [first, page.evaluate(day), page.evaluate(BAR)])
-        # 물음표 단추는 지수 탭과 이벤트 캘린더, 지도, 이슈 탭과 뉴스 탭에 하나씩 있고, 누르면 그 자리의 이름을 쓴 설명 상자를 띄운다.
+        check("이벤트 캘린더 제목 줄에서 밀면 한눈에 보기 탭으로 넘어간다", page.evaluate(BAR)["tab"] == "한눈에 보기" and page.evaluate(day) == moved, [page.evaluate(day), page.evaluate(BAR)])
+        page.locator("h2[data-title=시장] .tabline > button", has_text="지수").click()
+        capture.settle(page, 600)
+        page.evaluate("() => { const text = Object.assign(document.createElement('p'), { id: 'told', textContent: '설명 '.repeat(200) }); text.dataset.note = '설명'; document.querySelectorAll('.carousel.cards .slide')[2].append(text); }")
+        capture.settle(page, 600)
+        capture.top(page, page.locator("#told"), 200)
+        told = page.locator("#told").bounding_box()
+        swipe(page, -160, y=told["y"] + 60)
+        check("그림 카드 상자 아래의 설명 절에서 밀면 한눈에 보기 탭으로 넘어가고 카드는 그대로다", page.evaluate(BAR)["tab"] == "한눈에 보기" and page.evaluate(cards) == 2, [page.evaluate(cards), page.evaluate(BAR)])
+        page.evaluate("document.getElementById('told').remove()")
+        page.locator("h2[data-title=시장] .tabline > button", has_text="지수").click()
+        capture.settle(page, 600)
+        # 물음표 단추는 지수 탭의 그림 카드 세 장과 이벤트 캘린더, 지도, 이슈 탭과 뉴스 탭에 하나씩 있고, 누르면 그 자리의 이름을 쓴 설명 상자를 띄운다.
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         capture.settle(page, 600)
         helps = page.evaluate("""() => [".carousel.cards .issue-asof", "h2[data-title='이벤트 캘린더']", ".indexmap > .top", ".pane.glance + .issue-asof", ".news-box > .issue-asof"].map((q) => {
@@ -314,7 +328,7 @@ def main() -> int:
           const card = document.querySelector('.help-card'), name = card?.querySelector('h3').firstChild.textContent, items = card?.querySelectorAll('li').length;
           document.querySelector('.help-card')?.remove();
           return [buttons.length, name, items >= 3]; })""")
-        check("설명 상자는 자리마다 하나이고 이름이 맞다", helps == [[1, name, True] for name in ("지수", "이벤트 캘린더", "한눈에 보기", "이슈", "뉴스")], str(helps))
+        check("설명 상자는 자리마다 하나, 그림 카드에는 장마다 하나이고 이름이 맞다", helps == [[3, "지수", True]] + [[1, name, True] for name in ("이벤트 캘린더", "한눈에 보기", "이슈", "뉴스")], str(helps))
         page.evaluate("scrollTo(0, 0)")
         page.locator("h2[data-title=시장] .tabline > button", has_text="이슈").click()
         capture.settle(page, 600)

@@ -3,31 +3,44 @@ import { account, assetSaved, homeAsk } from "./account";
 import { beat } from "./live";
 import { rolled } from "./roll";
 import { feelPress } from "./telegram";
-// 홈 값의 요청과 보관. 홈 페이지(`pages/home.ts`), 라이프 페이지(`pages/life.ts`), 투자 페이지(`pages/asset.ts`), 자산 상세 내역 화면(`pages/ledger.ts`), 알림 화면(`pages/alerts.ts`)이 함께 쓴다.
-// 은행·카드 내역과 일정, 메모는 기기에 적지 않고, 받은 값(`held`)은 문서가 열려 있는 동안만 기억해 그 자리에서 다시 그린 화면이 쓴다.
+// 홈 값의 요청과 보관. 홈 페이지(`pages/home.ts`), 목표 페이지(`pages/goals.ts`), 라이프 페이지(`pages/life.ts`), 투자 페이지(`pages/asset.ts`), 자산 상세 내역 화면(`pages/ledger.ts`), 알림 화면(`pages/alerts.ts`)이 함께 쓴다.
+// 은행·카드 내역과 일정, 메모, 식사, 사람은 기기에 적지 않고, 받은 값(`held`)은 문서가 열려 있는 동안만 기억해 그 자리에서 다시 그린 화면이 쓴다.
 // 서버가 메모를 읽는 동안에는 `WAIT`마다 새로 받아 처리 결과를 보인다.
 const WAIT = 3000;
-let held = null, acts = 0, asking = null, waiting = 0, last = Promise.resolve(), again = 0;
+// 값을 받지 못하면 1분마다 받는 회차 사이에도 이 간격(밀리초)으로 다시 받는다. 이어서 이보다 많이 실패해야 끊긴 것으로 본다(`cut`).
+const RETRY = [3e3, 7e3, 15e3, 30e3, 60e3];
+let held = null, acts = 0, asking = null, waiting = 0, last = Promise.resolve(), again = 0, missed = 0, cut = null;
 export const homeHeld = () => held;
 // 홈 서버의 값을 받지 못한 이유. 연결된 서버 화면(`pages/links.ts`)도 쓴다.
 const WHY = { 504: "홈 서버의 답이 늦어요.", stale: "미니 앱을 연 지 하루가 지났어요. 미니 앱을 다시 열면 새로 받아요." };
 export const why = (error) => WHY[error.message] || "홈 서버에 연결하지 못했어요.";
+// 홈 서버와 끊긴 상태. 받지 못한 이유(`why`)와 마지막으로 받은 시각(`last`)이고, 끊기지 않았으면 `null`이다. 홈의 연결 단추(`pages/home.ts`)와 연결된 서버 화면이 쓴다.
+export const homeCut = () => cut;
 // 홈 값을 듣는 화면들. 어느 화면이 부른 요청이든 받은 값은 모두에게 알린다.
 const ears = new Set();
 const take = (data) => {
   held = data;
+  missed = 0;
+  cut = null;
   ears.forEach((ear) => ear.heard(data));
   clearTimeout(again);
   if (ears.size && data?.memos.some((memo) => memo.state === "reading")) again = setTimeout(load, WAIT);
+};
+const miss = (error) => {
+  missed += 1;
+  if (missed > RETRY.length || error.message === "stale") cut = { why: why(error), last: held?.time || "" };
+  ears.forEach((ear) => ear.lost(why(error), error));
+  clearTimeout(again);
+  if (ears.size && !cut) again = setTimeout(() => { if (document.visibilityState === "visible") load(); }, RETRY[missed - 1]);
 };
 // 여러 화면이 함께 부르면 한 번만 받는다. 먼저 떠난 요청이 결정을 보낸 뒤에 가져온 옛 값과, 답을 기다리는 결정(`waiting`)이 있는 동안 가져온 값은 버린다(`acts`).
 const load = () => {
   if (asking) return asking;
   const begun = acts, sent = homeAsk().then((data) => { if (begun === acts && !waiting) take(data); },
-    (error) => { if (begun === acts && !waiting) ears.forEach((ear) => ear.lost(why(error), error)); }).finally(() => { if (asking === sent) asking = null; });
+    (error) => { if (begun === acts && !waiting) miss(error); }).finally(() => { if (asking === sent) asking = null; });
   return (asking = sent);
 };
-// 제안의 결정, 분류, 메모, 체크, 지운 브리핑을 보내고 바뀐 홈 값을 받는다.
+// 제안의 결정, 분류, 메모, 체크, 일정, 지운 브리핑, 식사, 사람, 물음의 답을 보내고 바뀐 홈 값을 받는다.
 // 답을 받지 못했어도 서버가 처리했을 수 있으므로 홈 값을 다시 받아 서버에 적힌 상태를 그린다. 서버가 처리했으면 `true`를, 아니면 응답 상태나 오류 문구를 돌려준다.
 // 이어 보낸 결정은 앞 결정의 답을 받은 뒤 차례로 보낸다. 마지막 답에 앞 결정이 모두 있으므로 마지막 답만 그리고, 결과는 그린 뒤에 돌려준다.
 const act = (body) => {
@@ -53,12 +66,12 @@ export function homeScreen(page, signal, head, open) {
   const status = (text, more = "") => { page.innerHTML = `${head}<p class="status">${text}</p>${more}`; };
   const draw = (roll = false) => {
     if (!held) return status(failed || "내역을 불러오고 있어요.", failed ? '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>' : "");
-    const now = JSON.stringify([{ ...held, time: failed && held.time }, stock === undefined ? "" : stock, failed]);
+    const now = JSON.stringify([{ ...held, time: "" }, stock === undefined ? "" : stock]);
     if (now === seen) return;
     seen = now;
     (paint ||= import("../pages/home-view").then((chunk) => signal.aborted || open(chunk, feed))).then((view) => {
       if (signal.aborted || !held) return;
-      const fill = () => view({ data: held, stock, failed });
+      const fill = () => view({ data: held, stock });
       if (roll) rolled(fill); else fill();
     });
   };

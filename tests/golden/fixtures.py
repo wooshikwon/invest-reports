@@ -188,6 +188,7 @@ def home() -> dict:
                    {"month": "2026-10", "invest": 36200000, "stocks": 28700000, "bank": 13900000}, {"month": "2026-11", "invest": 35800000, "stocks": 26100000, "bank": 14845600}],
         "worth": HOME_WORTH,
         "life": life(),
+        "goals": goals(),
         "weather": weather(),
         "notes": [{"id": "n1", "day": "2026-11-17", "time": "", "text": "우산을 두고 나왔다.\n돌아오는 길에 비가 그쳤다.", "photos": []},
                   {"id": "n2", "day": TODAY, "time": "12:40", "text": "새로 생긴 가게에서 점심. 국물이 진하고 자리가 넓어서 다음에 또 와야지.", "photos": [{"id": "p1", "width": 1200, "height": 900}, {"id": "p2", "width": 900, "height": 1200}, {"id": "p3", "width": 1600, "height": 1000}]}],
@@ -240,7 +241,7 @@ def life() -> dict:
             "move": {"kinds": kinds, "weeks": [{"date": (monday - dt.timedelta(weeks=7 - n)).isoformat(), "minutes": {kind: v for kind, v in zip(kinds, week) if v}, "strength": int(week[2] > 0)} for n, week in enumerate(weeks)],
                      "list": [{"id": f"w{n}", "date": date, "time": time, "kind": kind, "name": name or kind, "minutes": minutes, "km": km, "pace": pace, "pulse": pulse, "kcal": kcal}
                               for n, (date, time, kind, name, minutes, km, pace, pulse, kcal) in enumerate(listed)]},
-            "body": life_body(back(28))}
+            "body": life_body(back(28)), "meals": meals()}
 
 
 # 몸 상태의 갈래마다 (이름, 풀이, 지표). 지표는 (번호, 이름, 단위, 최근 값, 평소 범위, 상태, 4주의 변화, 앞 4주의 값, 최근 4주의 값)이고, 기록이 모자란 지표는 (번호, 이름, 단위)만 쓴다. 살펴볼 쪽으로 벗어난 지표는 `BODY_CARE`에 있다.
@@ -272,6 +273,65 @@ def life_body(dates: list) -> dict:
             "parts": [{"id": id, "name": name, "text": text, "items": [item(id, *row) for row in items]} for id, (name, text, items) in BODY.items()]}
 
 
+def meals() -> dict:
+    """`life`의 `meals`. 가게와 사람, 음식은 모두 지어낸 값이다. 첫 식사는 서버가 짐작하고 묻는 식사이고, 둘째 식사는 짐작했지만 물음이 없는 식사다. 오늘은 목요일이다."""
+    fields = ("id", "day", "time", "kind", "place", "food", "people", "drank", "drinks", "photos", "guess", "ask")
+    rows = [("8a1d0000-0000-4000-8000-000000000001", TODAY, "18:05", "out", "솔밭식당", "", ["김하나", "이두리"], None, [], [], True,
+             {"id": "8a1d00000001", "text": "18:00 저녁 모임에서 하나, 두리와 만났어요? 술도 마셨어요?", "choices": ["만나서 술도 마셨어요", "만났고 술은 안 마셨어요", "만나지 않았어요"]}),
+            ("8a1d0000-0000-4000-8000-000000000002", TODAY, "12:10", "delivery", "너른국수", "비빔국수", None, None, [], [], True, None),
+            ("8a1d0000-0000-4000-8000-000000000003", "2026-11-18", "", "drink", "", "파전", ["박세찬"], True, [{"kind": "막걸리", "amount": "한 병"}, {"kind": "매실주", "amount": ""}], [{"id": "p11", "width": 1600, "height": 1200}, {"id": "p12", "width": 900, "height": 900}], False, None),
+            ("8a1d0000-0000-4000-8000-000000000004", "2026-11-17", "12:30", "home", "", "김치찌개, 계란말이", [], False, [], [{"id": "p13", "width": 900, "height": 900}], False, None),
+            ("8a1d0000-0000-4000-8000-000000000005", "2026-11-16", "19:20", "drink", "달무리포차", "", ["김하나"], True, [], [], False, None),
+            ("8a1d0000-0000-4000-8000-000000000006", "2026-11-14", "13:00", "out", "", "", None, None, [], [], False, None),
+            ("8a1d0000-0000-4000-8000-000000000007", "2026-11-13", "18:40", "out", "솔밭식당", "전골", ["이두리"], True, [{"kind": "맥주", "amount": ""}], [], False, None)]
+    return meal_sums({"list": [dict(zip(fields, row)) for row in rows]})
+
+
+def meal_sums(value: dict) -> dict:
+    """식사의 목록을 최신순으로 놓고 이번 주에 술을 마신 날을 다시 셈한다. 시각을 모르는 식사는 그날의 맨 앞에 둔다."""
+    today = dt.date.fromisoformat(TODAY)
+    monday = (today - dt.timedelta(days=today.weekday())).isoformat()
+    value["list"].sort(key=lambda one: (one["day"], one["time"] or "99:99"), reverse=True)
+    days = sorted({one["day"] for one in value["list"] if one["drank"] and one["day"] >= monday})
+    value["drink"] = {"count": len(days), "days": days}
+    return value
+
+
+# 챙기는 사람. 한 줄은 (번호, 이름, 별명, 관계, 간격, 생일, 만난 날, 약속)이고 값은 모두 지어낸 값이다. 둘째 사람은 정한 간격을 넘겼다.
+PEOPLE = [(1, "김하나", ["하나"], "대학 동기", 60, "12-03", ["2026-11-16", "2026-10-11", "2026-08-02", "2025-12-20"], {"date": "2026-11-28", "time": "18:00", "title": "저녁 하나(김하나)"}),
+          (2, "박두리", [], "", 30, "", ["2026-10-04"], None), (3, "최세나", ["세나", "나나"], "옆자리 동료", 45, "11-23", ["2026-11-19"], None),
+          (4, "정다온", [], "", None, "", [], None), (5, "오가람", [], "사촌", 180, "07-14", ["2025-12-27"], None), (6, "한누리", [], "", None, "", ["2026-11-18"], None)]
+
+
+def home_people(value: dict) -> dict:
+    """`value`에 사람을 적는 서버의 `people`과, 오늘과 내일 일정의 나갈 시각(`leave`)을 넣는다. 첫 일정은 오늘 이미 시작했고, 둘째 일정은 전날 나간다."""
+    fields = ("id", "name", "nicks", "relation", "every", "birthday", "met", "next")
+    link = "https://m.map.kakao.com/scheme/route?sp=0,0&ep=0,0&by=publictransit"
+    value["life"]["people"] = people_sums({"list": [dict(zip(fields, row)) for row in PEOPLE], "others": [{"id": 7, "name": "윤마루", "last": "2026-11-14"}, {"id": 8, "name": "서아라", "last": ""}],
+                                           "friends": [{"id": f"f{n:011d}", "name": name, "birthday": birthday} for n, (name, birthday) in enumerate([("정네오 시험회사", "05-01"), ("강다섯", "02-29"), ("하나로", "")])]})
+    leave = lambda date, time, minutes: {"date": date, "time": time, "minutes": minutes, "from": "시험역", "to": "시험 도착지", "link": link}
+    value["events"][1]["leave"] = leave(TODAY, "18:15", 35)
+    value["events"] += [{"date": "2026-11-20", "time": "00:20", "title": "밤 기차", "place": "시험역 승강장", "state": "open", "leave": leave(TODAY, "23:50", 20)},
+                        {"date": "2026-11-20", "time": "15:00", "title": "진료", "place": "시험의원", "state": "open", "leave": leave("2026-11-20", "13:25", 85)},
+                        {"date": "2026-11-20", "time": "18:00", "title": "산책", "place": "", "state": "open"}]
+    return value
+
+
+def people_sums(people: dict) -> dict:
+    """사람마다 마지막으로 만난 날과 다음 생일, 정한 간격을 넘겼는지를, 그리고 가장 가까운 생일이나 약속(`near`)을 다시 셈한다."""
+    today = dt.date.fromisoformat(TODAY)
+    near = []
+    for one in people["list"]:
+        one["turn"] = one["birthday"] and next(day for day in (f"{year}-{one['birthday']}" for year in (2026, 2027)) if day >= TODAY)
+        one["last"] = one["met"][0] if one["met"] else ""
+        one["due"] = bool(one["every"] and one["met"] and not one["next"]) and (today - dt.date.fromisoformat(one["last"])).days > one["every"]
+        near += [{"kind": "birthday", "id": one["id"], "name": one["name"], "date": one["turn"], "time": "", "title": ""}] * bool(one["turn"])
+        near += [{"kind": "plan", "id": one["id"], "name": one["name"], **(one["next"] or {})}] * bool(one["next"])
+    first = min(near, key=lambda one: (one["date"], one["time"] or "99"), default=None)
+    people["near"] = first and first | {"days": (dt.date.fromisoformat(first["date"]) - today).days}
+    return people
+
+
 def life_empty() -> dict:
     """기록을 한 번도 받지 않은 홈 값의 `life`."""
     value = life()
@@ -287,6 +347,7 @@ def life_empty() -> dict:
         for item in part["items"]:
             item |= {"value": None, "usual": None, "state": "few", "care": False, "out": 0, "change": None, "before": None, "after": None, "last": "", "days": [None] * 28}
     value["move"]["list"] = []
+    value["meals"] = meal_sums({"list": []})
     return value
 
 
@@ -520,6 +581,85 @@ class Talk:
                 "screens": [self.card(one, rev) for one in sorted({*self.deck, *(turn["screen"] for turn in turns if turn["screen"])}, reverse=True)], "deck": self.deck}
 
 
+def goals() -> list:
+    """홈 값의 `goals`. 이름과 값은 모두 지어낸 값이다. 지표 네 가지의 목표가 하나씩 있고, 달리기 목표는 지표가 둘이다. 끝난 목표는 마친 것과 그만둔 것이 하나씩이다."""
+    def back(n):
+        return (dt.date.fromisoformat(TODAY) - dt.timedelta(days=n)).isoformat()
+    def goal(id, name, first, last, measures, tasks, state="open", closed=""):
+        return {"id": id, "name": name, "first": first, "last": last, "state": state, "closed": closed, "measures": measures, "tasks": tasks}
+    def task(id, title, date, state, time="", rule=""):
+        return {"id": id, "title": title, "date": date, "time": time, "rule": rule, "state": state}
+    def measure(id, kind, label="", **more):
+        return {"id": id, "kind": kind, "label": label, **more}
+    def values(*pairs):
+        return [{"date": date, "value": value} for date, value in pairs]
+    return goal_sums([
+        goal(1, "섬 여행", "2026-11-01", "2027-01-13", [measure(1, "finish")],
+             [task(103, "배편 확인", "2026-11-16", "missed"), task(102, "숙소 예약 확인", "2026-11-22", "open", "15:00"), task(104, "여권 확인", "2026-12-06", "open"), task(105, "짐 목록 쓰기", "2027-01-05", "open"), task(101, "동선 정하기", "2026-11-10", "done")]),
+        goal(2, "낱말 외우기", "2026-07-08", "", [measure(2, "steady", times=5, tasks=[], days=[back(n) for n in range(134, 0, -1) if n * 7 % 11 < 6])],
+             [task(110, "낱말 스무 개", TODAY, "open", "21:00", "매일"), task(111, "받아쓰기 시험", "2026-11-22", "", "", "매주 일요일")]),
+        goal(3, "강변 달리기 대회", "2026-08-01", "2027-03-07", [measure(3, "record", unit="초", target=6300, down=True, values=values(("2026-08-09", 7920), ("2026-09-06", 7620), ("2026-09-27", 7680), ("2026-10-18", 7080), ("2026-11-15", 6720))),
+                                                          measure(4, "steady", "연습", times=3, tasks=[], days=[back(n) for n in range(100, 0, -1) if n % 7 in (1, 4)])], []),
+        goal(4, "책 읽기", "2026-07-01", "2027-06-30", [measure(5, "pile", unit="권", target=24, values=values(("2026-08-10", 3), ("2026-09-02", 1), ("2026-10-02", 1.5), ("2026-11-12", 1)))], []),
+        goal(5, "사진 정리", "2026-09-01", "2026-10-31", [measure(6, "finish")], [task(121, "앨범 만들기", "2026-10-20", "done"), task(120, "사진 고르기", "2026-10-03", "done")], "done", "2026-10-20"),
+        goal(6, "새벽 수영", "2026-08-03", "", [measure(7, "steady", times=3, tasks=[], days=["2026-08-03", "2026-08-05", "2026-08-10", "2026-08-12", "2026-08-14", "2026-08-19"])], [task(130, "수영모 사기", "2026-08-30", "missed")], "quit", "2026-08-25")])
+
+
+def goal_sums(listed: list) -> list:
+    """목표의 남은 날과 지표의 합계를 할 일과 적은 값에서 다시 셈한다. 진행 중인 목표를 앞에, 끝난 목표를 늦게 끝난 것부터 뒤에 둔다."""
+    for goal in listed:
+        open_, until = goal["state"] == "open", dt.date.fromisoformat(goal["closed"] or TODAY)
+        first, last = dt.date.fromisoformat(goal["first"]), goal["last"] and dt.date.fromisoformat(goal["last"])
+        goal["left"] = (last - until).days if open_ and last else None
+        for one in goal["measures"]:
+            if one["kind"] == "finish":
+                once = [task for task in goal["tasks"] if not task["rule"]]
+                done = sum(task["state"] == "done" for task in once)
+                one |= {"total": len(once), "done": done, "next": next((task for task in once if task["state"] == "open"), None), "reached": bool(once) and done == len(once)}
+            elif one["kind"] == "steady":
+                now = until - dt.timedelta(days=until.weekday())
+                start = max(first - dt.timedelta(days=first.weekday()), now - dt.timedelta(weeks=19))
+                weeks = [start + dt.timedelta(weeks=n) for n in range((now - start).days // 7 + 1)]
+                one["days"] = [day for day in one["days"] if max(first, start).isoformat() <= day <= until.isoformat()]
+                one["weeks"] = [{"date": week.isoformat(), "count": sum(week.isoformat() <= day < (week + dt.timedelta(weeks=1)).isoformat() for day in one["days"])} for week in weeks]
+                one["reached"] = one["weeks"][-1]["count"] >= one["times"]
+            else:
+                held = [item["value"] for item in one["values"]]
+                if one["kind"] == "record":
+                    one["change"] = held[-1] - held[0] if len(held) > 1 else None
+                    one["reached"] = bool(held) and one["target"] is not None and (held[-1] <= one["target"] if one["down"] else held[-1] >= one["target"])
+                else:
+                    one["plan"] = round(one["target"] * min(1, (until - first).days / (last - first).days), 1) if last else None
+                    one |= {"total": sum(held), "reached": sum(held) >= one["target"]}
+    listed.sort(key=lambda goal: goal["closed"], reverse=True)
+    listed.sort(key=lambda goal: goal["state"] != "open")
+    return listed
+
+
+def home_goal(kept: dict, asked: dict) -> None:
+    """목표 요청 하나를 홈 값에 적는다. 체크는 할 일의 번호로 적고, 되풀이하는 할 일을 체크하면 오늘이 한 날이 된다."""
+    listed = kept["goals"]
+    if asked["do"] == "check":
+        goal, task = next((goal, task) for goal in listed for task in goal["tasks"] if task["id"] == asked["id"])
+        task["state"] = "done" if asked["done"] else "open"
+        for one in goal["measures"]:
+            if task["rule"] and one["kind"] == "steady":
+                one["days"] = [day for day in one["days"] if day != TODAY] + [TODAY] * asked["done"]
+    elif asked["do"] in ("value", "value-remove"):
+        one = next(one for goal in listed for one in goal["measures"] if one["id"] == asked["measure"])
+        one["values"] = sorted([item for item in one["values"] if item["date"] != asked["date"]] + ([{"date": asked["date"], "value": asked["value"]}] if asked["do"] == "value" else []), key=lambda item: item["date"])
+    else:
+        goal = next(goal for goal in listed if goal["id"] == asked["id"])
+        if asked["do"] == "remove":
+            listed.remove(goal)
+        else:
+            goal |= {"state": asked["state"], "closed": "" if asked["state"] == "open" else TODAY}
+            for task in goal["tasks"]:
+                if task["state"] in ("open", "missed"):
+                    task["state"] = "open" if asked["state"] == "open" else "missed"
+    goal_sums(listed)
+
+
 def home_busy() -> dict:
     """실제 자료만큼 큰 홈 값. 일정 제안 5건, 정기 항목 제안 14건, 분류하지 못한 거래 15묶음의 거래 80건, 매일 하는 일 250건, 일정 41건이다."""
     value = home()
@@ -541,6 +681,65 @@ def home_busy() -> dict:
     return home_sums(value)
 
 
+# 일정의 줄. 한 줄은 (번호, 제목, 첫날, 마지막 날, 시각, 장소, 주기, 날, 할 일, 프로젝트)이고 값은 모두 지어낸 값이다.
+SCHEDULES = [(1, "아침 운동", "2026-11-01", "", "07:30", "", "매일", "", True, ""), (2, "물 마시기", "2026-11-01", "", "13:00", "", "매일", "", True, ""),
+             (3, "서류 준비", TODAY, "", "", "", "", "", True, ""), (4, "저녁 모임", TODAY, "", "19:00", "모임 장소", "", "", False, ""),
+             (5, "발표 자료 내기", "", "2026-11-23", "", "", "", "", True, "sample"), (6, "그림 수업", "2026-10-01", "2027-02-25", "18:50", "시험 강의실", "매주", "목요일", False, ""),
+             (7, "분리수거", "", "", "", "", "매월", "마지막 금요일", True, ""), (8, "짧은 여행", "2026-11-28", "2026-11-30", "", "바닷가", "", "", False, ""),
+             (9, "새 모임", "2026-11-26", "", "20:00", "", "매년", "11/26", False, "")]
+WEEK = "월화수목금토일"
+
+
+def home_plan(value: dict) -> dict:
+    """`value`에 일정을 고칠 수 있는 서버의 `schedules`를 넣고, 그 줄로 `events`와 `checks`를 다시 만든다. 투자 업무 하나는 번호가 없다."""
+    value["schedules"] = [dict(zip(("id", "title", "first", "last", "time", "place", "cycle", "value", "todo", "project"), row)) for row in SCHEDULES]
+    value["done"], value["ended"] = [["2026-11-18", 1]], []
+    return home_dates(value)
+
+
+def home_dates(value: dict) -> dict:
+    """일정의 줄마다 날짜를 셈해 `events`와 `checks`를 만든다. 한 일(`done`)은 날짜와 번호로 적고, 어제로 끝난 규칙(`ended`)의 지난날은 번호를 `None`으로 쓴다."""
+    value["events"], value["checks"] = [{"date": TODAY, "time": "10:30", "title": "[investment] 정기 회의", "place": "회의실", "state": "", "id": None}], []
+    for row in value["schedules"] + value["ended"]:
+        for day in (dt.date(2026, 11, 1) + dt.timedelta(days=n) for n in range(75)):
+            at, week = day.isoformat(), f"{WEEK[day.weekday()]}요일"
+            hit = {"": at == (row["last"] if not row["first"] else row["first"]) or bool(row["first"]) and row["first"] <= at <= row["last"], "매일": True, "매주": row["value"] == week,
+                   "매월": row["value"] in (f"{day.day}일", f"마지막 {week}" if (day + dt.timedelta(days=7)).month != day.month else ""), "매년": row["value"] == f"{day:%m/%d}"}[row["cycle"]]
+            daily = row["cycle"] == "매일" and row["todo"]
+            if not hit or row["cycle"] and not row["first"] <= at <= (row["last"] or "9") or daily and at > TODAY:
+                continue
+            state = "done" if [at, row["id"]] in value["done"] else "missed" if row["todo"] and at < TODAY else "open" if at <= TODAY or row["todo"] and not row["cycle"] else ""
+            name = f"[{row['project']}] " * bool(row["project"]) + "[마감] " * (not row["first"] and not row["cycle"]) + row["title"]
+            item = {"date": at, "time": row["time"], "title": name, "state": state, "id": None if row in value["ended"] else row["id"]}
+            value["checks" if daily else "events"].append(item if daily else item | {"place": row["place"]})
+    return value
+
+
+def home_schedule(kept: dict, asked: dict) -> None:
+    """일정 요청 하나를 홈 값에 적는다. 이미 시작한 규칙을 고치거나 지우면 어제로 끝내고, 고친 규칙은 새 번호로 더한다."""
+    names = ("title", "first", "last", "time", "place", "cycle", "value", "todo")
+    given = {name: asked[name] for name in names if name in asked}
+    if set(asked) - {"action", "do", "id", "initData"} - set(given):
+        raise ValueError(f"모르는 칸이다: {asked}")
+    rows, yesterday = kept["schedules"], (dt.date.fromisoformat(TODAY) - dt.timedelta(days=1)).isoformat()
+    fresh = max(row["id"] for row in rows + kept["ended"]) + 1
+    old = next((row for row in rows if row["id"] == asked.get("id")), None)
+    begun = old and old["cycle"] and old["first"] < TODAY
+    row = {"id": fresh, **dict.fromkeys(names, ""), "todo": False, "project": ""} | (old or {}) | given
+    if asked["do"] == "add":
+        rows.append(row | {"first": row["first"] or TODAY if row["cycle"] else row["first"]})
+    elif asked["do"] == "edit" and not (begun and given.keys() - {"last"}):
+        old |= given
+    else:
+        rows.remove(old)
+        if begun:
+            kept["ended"].append(old | {"last": yesterday})
+        if asked["do"] == "edit":
+            rows.append(row | {"id": fresh, "first": TODAY})
+            kept["done"] = [[day, fresh if id == old["id"] and day >= TODAY else id] for day, id in kept["done"]]
+    home_dates(kept)
+
+
 def home_sums(value: dict) -> dict:
     """거래 목록에서 달과 날짜의 합계(`months`, `days`)를 다시 셈해 `value`에 넣는다. 본인 이체와 카드 대금은 세지 않는다."""
     months, days = {}, {}
@@ -560,7 +759,7 @@ def home_sums(value: dict) -> dict:
 
 
 def home_act(kept: dict, body: str) -> dict:
-    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다. 날짜의 메모와 사진, 지운 브리핑도 서버처럼 적는다."""
+    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다. 날짜의 메모와 사진, 지운 브리핑, 일정, 식사, 사람, 물음의 답도 서버처럼 적는다."""
     asked = json.loads(body)
     def sort(group, category):
         for e in kept["entries"]:
@@ -580,14 +779,25 @@ def home_act(kept: dict, body: str) -> dict:
     elif asked["action"] == "check":
         found = next(c for c in kept["checks"] + kept["events"] if (c["date"], c["time"], c["title"]) == (asked["date"], asked["time"], asked["title"]))
         found["state"] = "done" if asked["done"] else "open" if asked["date"] == TODAY else "missed"
+        if "schedules" in kept:
+            kept["done"] = [one for one in kept["done"] if one != [asked["date"], found["id"]]] + [[asked["date"], found["id"]]] * asked["done"]
     elif asked["action"] == "memo":
         kept["memos"] = [m for m in kept["memos"] if m["target"] != asked["target"]] + [{"target": asked["target"], "text": asked["text"], "state": "reading", "reply": ""}]
     elif asked["action"] == "briefing":
         kept["briefing"] = None
     elif asked["action"] == "note":
         home_note(kept, asked)
+    elif asked["action"] == "schedule" and asked["do"] != "check":
+        home_schedule(kept, asked)
+    elif asked["action"] == "meal":
+        home_meal(kept["life"]["meals"], asked)
+    elif asked["action"] in ("goal", "schedule"):
+        home_goal(kept, asked)
     elif asked["action"] == "answer":
         kept["asks"] = max(0, kept.get("asks", 0) - 1)
+        home_answer(kept["life"]["meals"], asked)
+    elif asked["action"] == "person":
+        home_person(kept["life"]["people"], asked)
     else:
         sort(asked["group"], asked["category"])
     return home_sums(kept)
@@ -607,6 +817,68 @@ def home_note(kept: dict, asked: dict) -> None:
     elif asked["do"] == "attach" and asked["photo"] not in [one["id"] for one in note["photos"]]:
         width, height = Image.open(io.BytesIO(base64.b64decode(asked["data"]))).size
         note["photos"].append({"id": asked["photo"], "width": width, "height": height})
+
+
+def home_meal(meals: dict, asked: dict) -> None:
+    """식사 요청 하나를 홈 값에 적는다. 서버처럼 아홉 칸이 모두 있어야 하고, 술이 있으면 마신 것으로 적으며, 고친 식사는 짐작과 물음이 없어진다."""
+    meal = next((one for one in meals["list"] if one["id"] == asked["id"]), None)
+    if asked["do"] in ("add", "edit"):
+        values = {name: asked[name] for name in ("day", "time", "kind", "place", "food", "people", "drank", "drinks")}
+        if values["kind"] not in ("out", "delivery", "drink", "home") or values["day"] > TODAY or values["drinks"] and values["drank"] is False or not all(one["kind"] for one in values["drinks"]):
+            raise ValueError(f"식사의 값이 틀렸다: {values}")
+        values["drank"] = bool(values["drinks"]) or values["drank"]
+        if asked["do"] == "edit":
+            meal |= values | {"guess": False, "ask": None}
+        elif not meal:
+            meals["list"].append({"id": asked["id"], **values, "photos": [], "guess": False, "ask": None})
+    elif asked["do"] == "remove":
+        meals["list"].remove(meal)
+    elif asked["do"] == "detach":
+        meal["photos"] = [one for one in meal["photos"] if one["id"] != asked["photo"]]
+    elif asked["do"] == "attach" and asked["photo"] not in [one["id"] for one in meal["photos"]]:
+        width, height = Image.open(io.BytesIO(base64.b64decode(asked["data"]))).size
+        meal["photos"].append({"id": asked["photo"], "width": width, "height": height})
+    meal_sums(meals)
+
+
+def home_person(people: dict, asked: dict) -> None:
+    """사람 요청 하나를 홈 값에 적는다. 더하는 이름이 만난 적 있는 사람이면 그 사람을 챙기고, 고른 친구의 이름과 생일은 보내지 않은 때만 쓴다. 고칠 때는 보낸 칸만 고친다."""
+    names = ("name", "nicks", "relation", "every", "birthday")
+    given = {name: asked[name] for name in names if name in asked}
+    if set(asked) - {"action", "do", "initData"} - set(given) != {"add": {"friend"} & set(asked), "edit": {"id"}, "care": {"id", "care"}, "remove": {"id"}}[asked["do"]]:
+        raise ValueError(f"모르는 칸이다: {asked}")
+    held, others = people["list"], people["others"]
+    if asked["do"] == "add":
+        friend = next(one for one in people["friends"] if one["id"] == asked["friend"]) if "friend" in asked else None
+        name = given.get("name") or friend["name"]
+        old = next((one for one in others if one["name"] == name), None)
+        if old:
+            others.remove(old)
+        if friend:
+            people["friends"].remove(friend)
+        held.append({"id": old["id"] if old else 100 + len(held), "name": name, "nicks": [], "relation": "", "every": None, "birthday": friend["birthday"] if friend else "", "met": [old["last"]] if old and old["last"] else [], "next": None} | given)
+    else:
+        one = next(one for one in held + others if one["id"] == asked["id"])
+        if asked["do"] == "edit":
+            one |= given
+        else:
+            held.remove(one)
+            if asked["do"] == "care":
+                others.append({name: one[name] for name in ("id", "name", "last")})
+    people_sums(people)
+
+
+def home_answer(meals: dict, asked: dict) -> None:
+    """식사 물음의 답을 적는다. 만나지 않았다는 답이면 식사를 지우고, 술을 말한 답이면 마셨는지도 적는다."""
+    meal = next(one for one in meals["list"] if one["ask"] and one["ask"]["id"] == asked["id"])
+    if asked["choice"] not in meal["ask"]["choices"]:
+        raise ValueError(f"고를 수 없는 답이다: {asked['choice']}")
+    meal |= {"guess": False, "ask": None}
+    if "않았어요" in asked["choice"]:
+        meals["list"].remove(meal)
+    elif "술" in asked["choice"]:
+        meal["drank"] = "안 마셨" not in asked["choice"]
+    meal_sums(meals)
 
 
 def home_read(kept: dict) -> dict:

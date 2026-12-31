@@ -74,7 +74,7 @@ export function indicators() {
     if (text) box.append(Object.assign(document.createElement("p"), { textContent: text }));
     return [box];
   });
-  buttonSlider(slides, cards.map((c) => c.tab), anchor, { name: "indicators", area: head });
+  buttonSlider(slides, cards.map((c) => c.tab), anchor, { name: "indicators" });
   candled.then((found) => {
     if (!found.oil) return;
     oil = found.oil;

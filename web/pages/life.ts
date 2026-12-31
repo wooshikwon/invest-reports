@@ -24,11 +24,11 @@ export function lives(show) {
       page.innerHTML = `<p class="status">${failed || "기록을 불러오고 있어요."}</p>${failed ? '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>' : ""}`;
       return;
     }
-    const now = JSON.stringify([last.life, failed && last.time, failed]);
+    const now = JSON.stringify(last.life);
     if (now === seen) return;
     seen = now;
-    (paint ||= import("./life-view").then((chunk) => signal.aborted || chunk.lifePage(page))).then((view) => {
-      if (!signal.aborted && homeHeld()) view({ data: homeHeld(), failed });
+    (paint ||= import("./life-view").then((chunk) => signal.aborted || chunk.lifePage(page, feed))).then((view) => {
+      if (!signal.aborted && homeHeld()) view({ data: homeHeld() });
     });
   };
   const feed = homeFeed(signal, (data) => {
