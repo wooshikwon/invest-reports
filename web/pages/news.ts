@@ -2,7 +2,7 @@
 import { backward } from "../shared/back";
 import { issueChart } from "../shared/gauge";
 import { EASE, GLIDE, atEdge, glide, motion, slider, tabLine } from "../shared/motion";
-import { key, life, query, report, visit } from "../shared/route";
+import { TURNED, key, life, query, report, visit } from "../shared/route";
 import { feelPress, feelSlide } from "../shared/telegram";
 import { gallery, viewer } from "../shared/viewer";
 import { NEWS_HELP, question } from "../shared/help";
@@ -161,6 +161,7 @@ export function marketTabs(index) {
     own.forEach((node) => { node.hidden = i !== 1; });
     box.hidden = i !== 2;
     if (i === 2 && !filled) fill();
+    else pin();
   };
   // 지수 기사를 Worker의 장(열 편)마다 받아 목록 아래에 이어 붙인다. 처음에는 첫 장을 받고, 받지 않은 기사가 남았으면 목록 아래에 "더 보기" 단추를 둔다.
   // 기사는 회차 날짜(서울 시각)마다 한 묶음(`.day-group`)에 담고, 묶음 머리에 날짜 구분선을 둔다. 날짜 구분선은 기사 사이 구분선을 대신한다.
@@ -183,11 +184,13 @@ export function marketTabs(index) {
       group.append(newsBlock(item, () => visit(key, { news: item.id, page }), true));
     }
   };
+  // 붙었는지는 묶음의 머리가 구분선이 붙는 높이보다 위로 올라갔는지로 정한다. iOS는 코드가 화면을 옮긴 직후 붙는 상자의 위치를 옮기기 전 화면 기준으로 알려 주므로 구분선의 위치로 정하지 않는다.
   const pin = () => {
     const line = topGroup?.firstElementChild;
-    if (line) line.classList.toggle("on", !box.hidden && topGroup.getBoundingClientRect().top < line.getBoundingClientRect().top - 0.5);
+    if (line) line.classList.toggle("on", topGroup.getBoundingClientRect().top < parseFloat(getComputedStyle(line).top) - .5);
   };
   addEventListener("scroll", pin, { passive: true, signal });
+  document.addEventListener(TURNED, pin, { signal });
   const load = (page, until) => newsPage(index, page).then(({ time, total, size, articles }) => {
     if (signal.aborted) return;
     if (time) stamp.textContent = updated(time.slice(0, 10), time.slice(11, 16));
@@ -197,6 +200,7 @@ export function marketTabs(index) {
     history.replaceState({ ...history.state, newsPages: loaded }, "");
     more.hidden = loaded * size >= total;
     if (!list.isConnected) body.replaceChildren(list, more);
+    pin();
     if (page < until && !more.hidden) return load(page + 1, until);
   });
   more.addEventListener("click", () => {

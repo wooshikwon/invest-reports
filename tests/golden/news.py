@@ -210,6 +210,18 @@ def main() -> int:
         capture.settle(page, 400)
         pinned = page.evaluate(PINS)
         check("화면을 내리면 맨 위 날짜 구분선이 머리 상자 아래에 붙어 보인다", pinned[0][2] and pinned[0][1] < 100, str(pinned))
+        # iOS는 코드가 화면을 옮긴 직후 붙는 상자의 위치를 옮기기 전 화면 기준으로 알려 주므로, 구분선의 위치를 그렇게 바꿔 둔다
+        page.evaluate("""() => { const line = document.querySelector('.news-box .day-line'), at = line.getBoundingClientRect().top + scrollY;
+          line.getBoundingClientRect = () => new DOMRect(0, at - scrollY, innerWidth, 0); }""")
+        page.emulate_media(reduced_motion="no-preference")
+        capture.turn(page, "지수")
+        capture.settle(page, 800)
+        capture.turn(page, "시장")
+        capture.settle(page, 800)
+        page.emulate_media(reduced_motion="reduce")
+        page.evaluate("() => { delete document.querySelector('.news-box .day-line').getBoundingClientRect; }")
+        again = page.evaluate(PINS)
+        check("목록을 내린 채 다른 페이지로 갔다가 시장 페이지를 다시 열면 맨 위 날짜 구분선이 보이지 않는다", not again[0][2] and page.evaluate("scrollY") == 0, str(again[:1]))
         page.evaluate("scrollTo(0, 0)")
         capture.settle(page, 300)
         check("더 보기를 누르면 다음 열 편이 목록 아래에 이어 붙는다", shown == NASDAQ_ALL[:20] and news.evaluate(ORDER) == expected_order(NASDAQ_ALL[:20]), " | ".join(shown))

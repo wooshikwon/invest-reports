@@ -15,7 +15,7 @@ import { help } from "../shared/help";
 import { keep, kept } from "../shared/keep";
 import { subscribe } from "../shared/live";
 import { atEdge, home, motion, settle, settleStart } from "../shared/motion";
-import { key, life, query, report, reshow, returned } from "../shared/route";
+import { TURNED, key, life, query, report, reshow, returned } from "../shared/route";
 import { fold, notes, toneTags, trail } from "../shared/sections";
 import { feelPress, feelSlide } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
@@ -337,6 +337,7 @@ export function jump(pages, names) {
     if (from >= 0 && from !== i && !still && !motion.matches) flow(from, i, top, left);
     else if (from >= 0 && from !== i) home(pages[i]);
     scrollTo(0, top);
+    document.dispatchEvent(new Event(TURNED));
   };
   const press = (i) => {
     feelPress();

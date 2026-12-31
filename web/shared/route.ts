@@ -52,6 +52,8 @@ const address = (target, more) => {
   Object.entries({ r: target, ...more }).forEach(([name, value]) => params.set(name, value));
   return params.toString();
 };
+// 바로가기 단추로 페이지를 열고 화면 위치를 옮긴 뒤 문서에 내는 이벤트 이름.
+export const TURNED = "page-turned";
 export const visit = (target, more = {}) => {
   history.replaceState({ ...history.state, y: scrollY }, "");
   sessionStorage.setItem("depth", depth + 1);
