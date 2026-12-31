@@ -1757,7 +1757,7 @@ def chat_cards(t: Bench) -> None:
     page.locator(".a2ui .tabs button", has_text="가짜세제").click()
     t.shot(page, "chat-goods")
     ask(), phase(page, "think"), settled()
-    t.check("새 화면이 앞 화면의 왼쪽에 놓인다", slide(page) == "성수 와인바" and page.locator(".chat-dots button").count() == 2 and page.locator(".chat-dots button.on").evaluate("(node) => [...node.parentNode.children].indexOf(node)") == 0, slide(page))
+    t.check("새 화면이 앞 화면의 왼쪽에 놓인다", slide(page) == "성수 와인바" and page.locator(".chat-dots button").count() == 2 and page.evaluate("[...document.querySelectorAll('.chat-dots button')].findIndex((one) => one.matches('.on'))") == 0, slide(page))
     t.check("보던 화면을 함께 보낸다", sent(server, "hear")[1]["screen"] == {"id": 12, "data": {"pick": ["b"]}}, sent(server, "hear")[1]["screen"])
     t.check("화면에 단추가 있는 출처는 글 아래에 다시 쓰지 않는다", page.locator(".chat-words .links button").count() == 0 and page.locator(".chat-slide:visible [data-url]").count() == 1)
     t.shot(page, "chat-search")
@@ -1773,7 +1773,7 @@ def chat_cards(t: Bench) -> None:
     press = sent(server, "press")[0]
     t.check("화면의 단추는 누른 요소와 고른 값을 보낸다", press["screen"] == {"id": 12, "data": {"pick": ["b"]}} and {k: v for k, v in press["action"].items() if k != "timestamp"} == {"name": "ask", "surfaceId": "screen_12", "sourceComponentId": "go", "context": {}} and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", press["action"]["timestamp"]) and press["voice"] is True, press)
     swipe(page, -240), swipe(page, -240)
-    t.check("화면 셋을 끝까지 넘긴다", page.locator(".chat-dots button").count() == 3 and page.locator(".chat-dots button.on").evaluate("(node) => [...node.parentNode.children].indexOf(node)") == 2, slide(page))
+    t.check("화면 셋을 끝까지 넘긴다", page.locator(".chat-dots button").count() == 3 and page.evaluate("[...document.querySelectorAll('.chat-dots button')].findIndex((one) => one.matches('.on'))") == 2, slide(page))
     ask(), phase(page, "think"), settled()
     said = sent(server, "hear")[-1]
     t.check("지난 화면을 보며 말하면 그 화면을 보낸다", said["screen"] == {"id": 12, "data": {"pick": ["b"]}}, said["screen"])
