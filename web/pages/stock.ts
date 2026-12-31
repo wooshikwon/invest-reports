@@ -98,7 +98,7 @@ function stockDetail(data) {
     head.before(figure);
     gallery(figure);
   }
-  backward(["stock", "session"], "시장");
+  backward(["stock", "session"], "시장", 0);
   const moves = moveBlock(data.symbol);
   moves.judge(data.closes.at(-1)?.[1] ?? null);
   // 주가 카드는 종가 목록(`closes`)으로 만들고, 카드의 `live(shown)`에 정규장 다음 값을 건넨다. 실시간 사슬이 정규장을 마친 날을 더 담으면 그 종가를 붙인 목록으로 카드를 다시 만든다.

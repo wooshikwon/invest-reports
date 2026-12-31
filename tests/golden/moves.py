@@ -175,8 +175,8 @@ def main() -> int:
 
         # 종목별 뉴스 탭에는 사유가 없다.
         page = run.open(f"?r={NASDAQ}")
-        capture.turn(page, "이슈")
-        page.locator("h2[data-title^=상세] .tabline > button", has_text="종목별 뉴스").click()
+        capture.turn(page, "시장")
+        page.locator("h2[data-title^=한] .tabline > button", has_text="종목별 뉴스").click()
         capture.settle(page, 800)
         check("종목별 뉴스 탭에는 급등락 분석 블록이 없다", page.locator(".move-box").count() == 0, str(page.locator(".move-box").count()))
         run.close()
@@ -210,7 +210,7 @@ def main() -> int:
         check("테두리가 없는 칸은 방향 표식, 테두리, 그림자가 없다", all(t[2:] == [None, None, None, "none"] for t in tiles if not t[1]), str({tuple(t[2:]) for t in tiles if not t[1]}))
         capture.top(page, page.locator("main h2", has_text="한 눈에 보기"))
         page.locator(".indexmap").filter(visible=True).first.screenshot(path=str(shots / "map.png"))
-        page.locator("main h2", has_text="한 눈에 보기").filter(visible=True).first.locator("button.help").click()
+        page.locator(".indexmap > .top button.help").filter(visible=True).first.click()
         capture.settle(page, 400)
         helped = page.evaluate("() => [...document.querySelectorAll('.help-card li b')].map((b) => b.textContent)")
         check("한 눈에 보기 물음표 설명에 칸 테두리 항목이 있다", "칸 테두리" in helped, str(helped))

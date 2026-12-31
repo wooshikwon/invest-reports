@@ -308,7 +308,7 @@ export function section(title, focus = 0, at = null, analyzed = "", pasts = null
     return;
   }
   [...report.children].forEach((node) => node === head || node === box || node.remove());
-  backward(["issue", "at"], "이슈");
+  backward(["issue", "at"], "시장", 1);
   const bar = document.getElementById("issue-bar");
   const rename = (next) => {
     if (label.textContent === next) return;

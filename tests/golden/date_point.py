@@ -228,14 +228,14 @@ def main():
         w.close()
 
         # (f) 나란한 항목 묶음(그림 카드, 캘린더 날짜, 거시 지표)은 바로가기 탭을 옮기거나 화면이 가려지면 처음 항목으로 돌아간다.
-        #     이슈 페이지의 주요 이슈 해설·종목별 뉴스 탭은 고른 탭을 기기에 남겨 그대로 둔다.
+        #     시장 페이지의 탭은 고른 탭을 기기에 남겨 그대로 둔다.
         w = World(p, after, {})
         page = w.open()
         chosen = lambda: page.evaluate("""() => {
           const on = (q) => [...document.querySelectorAll(q)].findIndex((b) => b.classList.contains('on'));
           return { cards: on('h2[data-title^=지수] .tabline > button:not(.help)'), day: on('.days .strip button'),
                    today: [...document.querySelectorAll('.days .strip button')].findIndex((b) => b.querySelector('small').textContent === '오늘'),
-                   news: on('h2[data-title^=상세] .tabline button'), macro: on('.carousel.indicators .tabs .strip button') }; }""")
+                   news: on('h2[data-title^=한] .tabline button'), macro: on('.carousel.indicators .tabs .strip button') }; }""")
         first = chosen()
         check("f 처음 항목: 주가 카드, 리포트 날짜, 첫 거시 지표", first["cards"] == 0 and first["day"] == first["today"] >= 0 and first["macro"] in (-1, 0), first)
 
@@ -244,7 +244,7 @@ def main():
             press = lambda q, n: page.evaluate("([q, n]) => document.querySelectorAll(q)[n]?.click()", [q, n])
             press("h2[data-title^=지수] .tabline > button:not(.help)", 2)
             press(".days .strip button", 0 if first["today"] else 1)
-            press("h2[data-title^=상세] .tabline button", 1 - first["news"])
+            press("h2[data-title^=한] .tabline button", 1)
             press(".carousel.indicators .tabs .strip button", 1)
             capture.settle(page, 900)
             moved = chosen()
@@ -256,18 +256,18 @@ def main():
 
         moved = move_all()
         check("f 묶음마다 다른 항목을 고른다", *moved)
-        capture.turn(page, "이슈")
-        capture.turn(page, "예측")
-        check("f 바로가기 탭을 옮기고 돌아오면 처음 항목으로 돌아가고 이슈 탭은 고른 탭 그대로다", *returned(moved))
+        capture.turn(page, "시장")
+        capture.turn(page, "지수")
+        check("f 바로가기 탭을 옮기고 돌아오면 처음 항목으로 돌아가고 시장 페이지의 탭은 고른 탭 그대로다", *returned(moved))
         moved = move_all()
         page.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'));"
                       "Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange'));")
         capture.settle(page, 400)
-        check("f 화면이 가려졌다 돌아오면(상세 화면, 앱 밖) 처음 항목으로 돌아가고 이슈 탭은 고른 탭 그대로다", moved[0] and returned(moved)[0], (moved, chosen()))
+        check("f 화면이 가려졌다 돌아오면(상세 화면, 앱 밖) 처음 항목으로 돌아가고 시장 페이지의 탭은 고른 탭 그대로다", moved[0] and returned(moved)[0], (moved, chosen()))
         moved = move_all()
         page.reload(wait_until="networkidle")
         capture.settle(page)
-        check("f 다시 열면 처음 항목으로 열고 이슈 탭은 마지막에 고른 탭으로 연다", moved[0] and returned(moved)[0], (moved, chosen()))
+        check("f 다시 열면 처음 항목으로 열고 시장 페이지의 탭은 마지막에 고른 탭으로 연다", moved[0] and returned(moved)[0], (moved, chosen()))
         check("f 오류 0건", not w.server.errors, w.server.errors)
         w.close()
         print("서버 오류", w.server.errors, "외부 요청", w.server.escaped)

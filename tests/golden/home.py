@@ -2,7 +2,7 @@
 
     python3 tests/golden/home.py --ref /path/to/built --shots ~/data/invest-reports/golden/home
 
-- 본인 화면에는 홈·투자·지수·이슈·시장이 이 순서로 있고 홈이 먼저 열린다. 본인이 아닌 화면에는 지수·이슈·시장만 있고, 홈 조각을 받지 않으며, 기기와 화면에 홈 값이 남지 않는다.
+- 본인 화면에는 홈·투자·지수·시장이 이 순서로 있고 홈이 먼저 열린다. 본인이 아닌 화면에는 지수·시장만 있고, 홈 조각을 받지 않으며, 기기와 화면에 홈 값이 남지 않는다.
 - 투자 페이지의 내 투자는 고른 지수의 평가금 합계와 총자산 대비 비중을 쓴다. 홈 값을 받지 못하면 비중 대신 그 사실을 쓴다.
 - 홈의 내 자산은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다. 금액 단위와 가리기는 홈과 투자 페이지가 함께 바뀐다. 은행·카드 알림은 내 자산 아래에 있다.
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
@@ -31,7 +31,7 @@ import capture
 import fixtures
 import runtime
 
-PAGES = ["홈", "투자", "지수", "이슈", "시장"]
+PAGES = ["홈", "투자", "지수", "시장"]
 # 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대는 보지 않는다.
 LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page.home, .ledger");
   if (document.documentElement.scrollWidth > wide) bad.push("문서 폭 " + document.documentElement.scrollWidth);
@@ -133,12 +133,12 @@ def pages(t: Bench) -> None:
     context.close()
 
     server, context, page = t.open(flag=False)
-    t.check("투자를 연 적 없는 본인 기기도 다섯 탭", names(page) == PAGES, names(page))
+    t.check("투자를 연 적 없는 본인 기기도 네 탭", names(page) == PAGES, names(page))
     context.close()
 
     for width in (360, 390):
         server, context, page = t.open(uid=2, width=width)
-        t.check(f"본인이 아닌 화면 {width}px은 세 탭", names(page) == PAGES[2:], names(page))
+        t.check(f"본인이 아닌 화면 {width}px은 두 탭", names(page) == PAGES[2:], names(page))
         t.check("본인이 아닌 화면은 홈 조각을 받지 않는다", not any("home-view" in request.url or "asset-view" in request.url for request in page.requests))
         t.check("본인이 아닌 화면에 홈이 없다", page.locator(".page.home, .asset-sum").count() == 0 and "총자산" not in page.content())
         t.check("본인이 아닌 기기에 거절 표시만 남는다", "생활비" not in stored(page) and page.evaluate("sessionStorage.getItem('home-denied')") == "1", stored(page)[:200])

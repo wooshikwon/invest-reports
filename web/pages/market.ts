@@ -7,7 +7,7 @@ import { chain } from "../shared/live";
 import { moveShown } from "../shared/moves";
 import { SESSION_NAME, afterEnd, closeAt, closedTag, sessionAt, sessionSeg, sessionTag, stale } from "../shared/session";
 import { feelPress } from "../shared/telegram";
-// 시장 페이지 첫 절인 한 눈에 보기 절에 리포트 지수 상위 20종목의 지도를 둔다. `map`은 `r/market.json`의 `map`에서 리포트 지수(`index`)의 값이다.
+// 시장 페이지의 한 눈에 보기 상자(`glance`) 맨 앞에 리포트 지수 상위 20종목의 지도를 둔다. `map`은 `r/market.json`의 `map`에서 리포트 지수(`index`)의 값이다.
 // 지도의 확정 종가는 리포트 날짜 전날까지의 마지막 종가다. 칸 넓이는 그 종가에 주식 수를 곱한 시가총액에 비례하고, 큰 종목부터 가로세로 비가 1에 가까운 칸으로 나눠 담는다(squarified treemap).
 // 가장 늦은 리포트는 그 뒤의 실시간 값을 지수 화면과 같은 날짜 지점의 사슬(`live.ts` `chain`)로 잇는다. 사슬은 날짜 지점마다 앞 세션의 애프터마켓, 주간거래, 프리마켓, 정규장 값을
 // 차례로 읽고, 정규장 값이 있으면 그 값이 마지막 정규장이 된다. 세션 단추는 처음에 사슬의 가장 늦은
@@ -23,8 +23,9 @@ import { feelPress } from "../shared/telegram";
 // 가장 늦은 리포트는 종목 뉴스 회차의 급등락 사유(`pages/news.ts` `newsMoves`)를 지수마다 한 번 받아, 종목 상세의 급등락 분석 블록이 보이는 종목의 칸에 테두리를 두른다.
 // 테두리는 사유의 방향(`direction`)이 오름이면 빨강 계열(`up`), 내림이면 파랑 계열(`down`) 그라데이션이다.
 // 판정은 블록과 같은 함수(`shared/moves.ts` `moveShown`)이고, 지금 체결가는 칸에 쓴 값의 체결가, 그 값이 없으면 정규장 값이다. 실시간 값을 받을 때마다 다시 판정하고, Worker가 답하지 않으면 테두리를 두르지 않는다.
+// 위 줄 오른쪽 끝에는 한 눈에 보기 절의 물음표 단추(`hint`)를 둔다.
 // `watch(hook)`은 실시간 값을 받을 때마다 그 지수의 날짜 지점별 값(`points`)으로 `hook`을 부른다.
-export function indexMap(head, map, index, date, watch) {
+export function indexMap(glance, hint, map, index, date, watch) {
   const box = Object.assign(document.createElement("div"), { className: "carousel indexmap" });
   box.innerHTML = '<div class="top"><span></span></div><div class="board"></div>';
   const top = box.querySelector(".top"), label = top.querySelector("span"), board = box.querySelector(".board");
@@ -34,8 +35,8 @@ export function indexMap(head, map, index, date, watch) {
     const series = map.dates.slice(0, n + 1).map((day, i) => [day, stock.closes[i]]).filter(([, v]) => v != null);
     return series.length > 1 ? { ...stock, series, cap: stock.shares * series[series.length - 1][1] } : null;
   }).filter(Boolean).sort((a, b) => b.cap - a.cap);
-  if (!stocks.length) return head.remove();
-  head.after(box);
+  if (!stocks.length) return;
+  glance.prepend(box);
   // `points`는 그 지수의 실시간 날짜 지점별 값이다. `late`는 정규장 다음 단추를 고르면 참이고, `chosen`은 사용자가 단추를 누른 뒤 참이다.
   let points = null, seen = null, late = false, chosen = false;
   const run = (stock) => chain(points, stock.series, (value) => value.stocks?.[stock.symbol] ?? null);
@@ -62,7 +63,7 @@ export function indexMap(head, map, index, date, watch) {
     if (!kind) late = false;
     else if (!chosen) late = true;
     seg.mark(late);
-    top.append(seg.box);
+    top.append(seg.box, hint);
   };
   segment();
   // 칸 색은 보합의 무채색 회색에서 출발해 등락률의 크기만큼 빨강이나 파랑의 채도를 올리고, 2.5%부터는 가장 선명한 색으로 칠한다.
