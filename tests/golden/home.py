@@ -1072,6 +1072,8 @@ def links(t: Bench) -> None:
         t.check(f"{width}px 연결된 서버 화면에 넘침·접힘·잘림이 없다", not bad and page.locator(".cycle + .rows .link").count() == 23, bad)
         text = page.locator(".links-page").inner_text()
         t.check("문장은 해요체이고 가운데점으로 잇지 않는다", "·" not in text and not re.findall(r"[가-힣]+다(?=[.\n]|$)", text), text[:200])
+        inset = page.evaluate("(() => { const left = (name) => document.querySelector(name).getBoundingClientRect().left; return left('.cycle + .rows strong') - left('.links-page .cycle'); })()")
+        t.check("펼친 항목은 묶음의 이름보다 안쪽에 있다", inset >= 12, inset)
         t.shot(page, f"links-open-{width}", True)
         t.check("기기에 연결 상태가 남지 않는다", not any(word in stored(page) for word in ("OwnTracks", "yfinance", "카드 결제 알림")))
         page.locator("button.back").click()
