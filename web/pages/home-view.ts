@@ -5,15 +5,17 @@ import { ASSET_LOOK, CALENDAR, CARET, CHECK, CHEVRON, askList, assetDay, assetMo
 import { gaugeCard, indexInk } from "../shared/card";
 import { INDEX_NAME } from "../shared/chrome";
 import { weekday } from "../shared/format";
+import { beat } from "../shared/live";
 import { slider, tabLine, toast } from "../shared/motion";
 import { roll } from "../shared/roll";
 import { descend, key, life, visit } from "../shared/route";
 import { DIMS, legend, nearest, onTap, shape } from "../shared/svg";
 import { feelPress, feelSlide } from "../shared/telegram";
-// 홈 조각. 홈의 글씨와 그림은 모두 이 파일에 있고, 공개 화면(`home.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
+import { WEATHER, weather } from "./weather-view";
+// 홈 조각. 홈의 글씨와 그림은 모두 이 파일과 날씨 블록(`weather-view.ts`)에 있고, 공개 화면(`home.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 빌드는 이 파일과 `home-view.css`를 `assets/home-view-*.js`·`assets/home-view-*.css`로 따로 낸다. 금액·날짜 글씨와 종목 줄은 투자 조각(`asset-view.ts`)의 것을 쓴다.
 // 홈 값의 뜻(거래, 분류, 잔고, 카드 미결제액, 거래 예정)은 claude-svr의 home-agent가 정하고, 이 파일은 고른 기간의 합계와 그림에 쓰는 누적 지출, 지금 총자산만 셈한다.
-// 홈 페이지(`homePage`)는 내 자산, 한 주씩 넘기는 달력과 고른 날짜의 할 일, 일정 제안, 어젯밤 수면과 이번 주 운동, 고른 날짜의 거래와 거래 예정, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
+// 홈 페이지(`homePage`)는 내 자산, 한 주씩 넘기는 달력과 고른 날짜의 날씨와 할 일, 일정 제안, 어젯밤 수면과 이번 주 운동, 고른 날짜의 거래와 거래 예정, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
 const won = (v) => `${v < 0 ? "−" : ""}${assetMoney(v, "KRW")}`;
 // 막대 위의 짧은 금액. 만 원부터는 만 단위, 억 원부터는 억 단위로 쓰고, 백만 원 미만과 억 단위는 소수 첫째 자리까지 쓰며 그 아래는 버린다.
 const brief = (v) => v < 1e4 ? v.toLocaleString("ko-KR") : v < 1e6 ? `${Math.floor(v / 1e3) / 10}만` : v < 1e8 ? `${Math.floor(v / 1e4).toLocaleString("ko-KR")}만` : `${Math.floor(v / 1e7) / 10}억`;
@@ -212,14 +214,25 @@ export function homePage(page, feed) {
     const text = `<div><strong>${assetText(c.title)}</strong><small>${join(c.time || "시각 미정", assetText(c.place || ""), c.state === "missed" && "안 했어요")}</small></div>`;
     return c.state ? `<div class="asset-item task${c.state === "done" ? " on" : ""}" role="checkbox" tabindex="0" aria-checked="${c.state === "done"}" data-check="${last.data[kind].indexOf(c)}" data-kind="${kind}">${text}${CHECK}</div>` : `<div class="asset-item task still">${text}</div>`;
   };
-  // 고른 날짜의 목록. 매일 하는 일의 체크리스트와 일정을 시각 순서로 쓴다. 시각을 모르는 일정은 맨 뒤에 둔다.
+  // 고른 날짜의 날씨. 배경의 시간대가 바뀌도록 홈을 보는 동안 1분마다 다시 쓰고, 미니 앱을 떠나 있는 동안에는 배경의 움직임을 멈춘다.
+  const skyView = () => {
+    const node = page.querySelector(".home-day .weather");
+    if (!node) return;
+    weather(node, last.data.weather, view.day, today, seoul(new Date().toISOString()).slice(11, 16));
+    node.querySelector(".sky").classList.toggle("still", document.hidden);
+  };
+  document.addEventListener("visibilitychange", skyView, { signal: life.signal });
+  beat(1, skyView, () => true, life.signal)();
+  // 고른 날짜의 제목, 날씨, 목록. 매일 하는 일의 체크리스트와 일정을 시각 순서로 쓴다. 시각을 모르는 일정은 맨 뒤에 둔다.
   const dayView = () => {
-    const { data } = last, day = view.day, node = page.querySelector(".home-day");
+    const { data } = last, day = view.day, node = page.querySelector(".home-day .list");
     const block = (name, kind) => {
       const list = data[kind].filter((item) => item.date === day).sort((a, b) => (a.time || "99").localeCompare(b.time || "99")), able = list.filter((c) => c.state);
       return list.length ? `<mark>${join(name, able.length && `${able.filter((c) => c.state === "done").length}/${able.length}`).replace(" · ", " ")}</mark>${rows(list.map((c) => task(kind, c)))}` : "";
     };
-    node.innerHTML = `<h3>${longDay(day)}</h3>${block("체크리스트", "checks") + block("일정", "events") || '<div class="empty">할 일이 없어요</div>'}`;
+    page.querySelector(".home-day h3").textContent = longDay(day);
+    skyView();
+    node.innerHTML = block("체크리스트", "checks") + block("일정", "events") || '<div class="empty">할 일이 없어요</div>';
   };
   // 거래 절. 고른 날짜의 거래와 그날의 거래 예정을 작은 제목으로 나눠 쓴다.
   const tradeList = () => {
@@ -278,7 +291,7 @@ export function homePage(page, feed) {
     // 열어 둔 동안 날짜가 바뀌면 오늘을 보던 달력을 새 오늘로 옮긴다.
     if (view.day === before || !weeks.includes(weekOf(view.day))) view.day = today;
     const calendar = `<div class="notices"></div><div class="home-assets"></div><div class="month"><button type="button" class="prev" aria-label="앞 주">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 주">${CARET}</button></div>`
-      + `<div class="home-key"><button type="button" class="today" hidden>오늘 보기</button><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>거래 예정</span></p></div><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><div class="home-day"></div>`;
+      + `<div class="home-key"><button type="button" class="today" hidden>오늘 보기</button><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>거래 예정</span></p></div><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><div class="home-day"><h3></h3>${WEATHER}<div class="list"></div></div>`;
     const below = `${data.plans.length ? '<div class="plans"></div>' : ""}<h2>라이프</h2><div class="home-life">${living(data.life, today)}</div><h2>거래</h2><div class="home-trades"></div><button type="button" class="asset-trades">자산 상세 내역${CHEVRON}</button>`
       + (data.reviews.length ? '<h2>확인할 거래</h2><div class="reviews"></div>' : "");
     const asked = data.plans.findIndex((p) => p.id === seat.plan);

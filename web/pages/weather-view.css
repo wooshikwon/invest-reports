@@ -1,0 +1,59 @@
+/* 홈의 날씨 블록. 배경(`.sky`) 위에 글씨(`.say`)를 흰색으로 쓴다.
+   하늘색은 시간대마다 위에서 아래로 색 셋(`--high`, `--mid`, `--low`)이고, 날씨 종류가 `--dull`만큼 그 시간대의 회색(`--gray`)을, `--shade`만큼 검은색을 섞는다. 흰 글씨와의 대비는 모든 조합에서 4.5:1을 넘는다. */
+.weather { position: relative; margin: 10px 0 18px; overflow: hidden; isolation: isolate; border-radius: 16px; color: #fff; font-variant-numeric: tabular-nums; --dull: 0%; --shade: 0; --veil: .1; }
+.weather[hidden] { display: none; }
+.weather.dawn { --high: #1c2452; --mid: #4d3f7e; --low: #9a5a6c; --gray: #3b3d4b; --glow: 255 170 130; --sun: 54% 118%; }
+.weather.morning { --high: #1f6496; --mid: #246a87; --low: #3d697f; --gray: #4c5a66; --glow: 255 220 150; --sun: 53% 92%; }
+.weather.noon { --high: #1557b5; --mid: #1f69c2; --low: #2670bf; --gray: #4a586a; --glow: 255 244 205; --sun: 86% -14%; }
+.weather.evening { --high: #3a2a62; --mid: #8a3d60; --low: #b34c3c; --gray: #4b4350; --glow: 255 190 90; --sun: 54% 100%; }
+.weather.night { --high: #0a1030; --mid: #131c44; --low: #202c5a; --gray: #23272f; }
+.weather.partly { --dull: 24%; --shade: .16; }
+.weather.cloudy { --dull: 78%; --shade: .08; --veil: .09; }
+.weather.fog { --dull: 82%; }
+.weather.rain { --dull: 70%; --shade: .2; --veil: .06; }
+.weather.snow { --dull: 62%; --shade: .33; --veil: .07; }
+.weather.storm { --dull: 78%; --shade: .34; --veil: .05; }
+.sky, .sky i { position: absolute; inset: 0; }
+.sky { z-index: -1; background: linear-gradient(rgb(0 0 0 / var(--shade)) 0 0), linear-gradient(color-mix(in srgb, var(--gray) var(--dull), var(--high)), color-mix(in srgb, var(--gray) var(--dull), var(--mid)) 55%, color-mix(in srgb, var(--gray) var(--dull), var(--low))); }
+.sky i { display: none; }
+/* 해의 빛과 별도 글씨가 없는 자리에 둔다. */
+.weather:is(.clear, .partly) .light { display: block; background: radial-gradient(82px 80px at var(--sun), rgb(var(--glow) / .62), rgb(var(--glow) / .3) 28%, rgb(var(--glow) / .09) 62%, transparent); animation: sky-glow 7s ease-in-out infinite alternate; }
+.weather.night:is(.clear, .partly) .light { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='100' fill='%23fff'%3E%3Ccircle cx='22' cy='34' r='1.1'/%3E%3Ccircle cx='68' cy='12' r='.8'/%3E%3Ccircle cx='32' cy='62' r='1.3'/%3E%3Ccircle cx='96' cy='38' r='.8'/%3E%3Ccircle cx='14' cy='84' r='.8'/%3E%3Ccircle cx='118' cy='18' r='1.2'/%3E%3Ccircle cx='140' cy='8' r='.7'/%3E%3Ccircle cx='160' cy='26' r='1'/%3E%3C/svg%3E") calc(100% - 4px) 0 no-repeat; animation-duration: 3.5s; }
+/* 빗줄기와 눈은 글씨가 없는 자리에서만 또렷하고, 글씨 뒤에서는 옅다. 글씨가 없는 자리는 장소 오른쪽과, 오늘의 기온과 오른쪽 글씨 사이다. */
+.drops { --free: radial-gradient(80px 34px at 88% 0, #000 45%, transparent), linear-gradient(rgb(0 0 0 / .24) 0 0); position: absolute; inset: 0; -webkit-mask: var(--gap, radial-gradient(38px 48px at 54% 78%, #000 45%, transparent)), var(--free); mask: var(--gap, radial-gradient(38px 48px at 54% 78%, #000 45%, transparent)), var(--free); }
+.weather.ahead { --gap: linear-gradient(transparent 0 0); }
+/* 구름은 폭 480px의 그림을 옆으로 이어 붙이고 한 장만큼 옮긴다. 빗줄기와 눈은 한 변이 120px인 그림을 이어 붙이고 기울인 채 한 장만큼 내린다. */
+.weather:not(.clear) .cloud { display: block; right: -480px; opacity: var(--veil); animation: sky-drift 70s linear infinite; }
+.sky .cloud { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='110' fill='%23fff'%3E%3Cpath d='M40 62a18 18 0 0 1 4-35 30 30 0 0 1 56-8 22 22 0 0 1 34 14 15 15 0 0 1 0 29Z'/%3E%3Cpath d='M266 92a20 20 0 0 1 3-40 34 34 0 0 1 64-9 25 25 0 0 1 39 16 17 17 0 0 1-1 33Z'/%3E%3C/svg%3E") repeat-x; }
+.sky .cloud.near { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='110' fill='%23fff'%3E%3Cpath d='M150 104a24 24 0 0 1 4-48 40 40 0 0 1 75-11 30 30 0 0 1 46 19 20 20 0 0 1-1 40Z'/%3E%3Cpath d='M392 48a13 13 0 0 1 2-26 22 22 0 0 1 41-6 16 16 0 0 1 25 10 11 11 0 0 1 0 22Z'/%3E%3C/svg%3E") repeat-x; animation-duration: 46s; }
+.weather.partly .cloud.near { display: none; }
+.weather.fog .cloud { background: radial-gradient(closest-side, #fff, transparent) 0 8px / 480px 34px repeat-x, radial-gradient(closest-side, #fff, transparent) 240px 58px / 480px 40px repeat-x; }
+.weather.fog .cloud.near { background: radial-gradient(closest-side, #fff, transparent) 120px 32px / 480px 36px repeat-x, radial-gradient(closest-side, #fff, transparent) 380px 78px / 480px 30px repeat-x; animation-direction: reverse; }
+.weather:is(.rain, .storm, .snow) .fall { display: block; inset: -150px -40px -30px; }
+.weather:is(.rain, .storm) .fall { opacity: .5; --tilt: 12deg; transform: rotate(12deg); animation: sky-fall .95s linear infinite;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' stroke='%23d8e8ff' stroke-width='1' stroke-linecap='round'%3E%3Cpath d='M10 12v13M34 66v13M52 28v13M70 92v13M92 48v13M110 6v13'/%3E%3C/svg%3E"); }
+.weather:is(.rain, .storm) .fall.near { opacity: .6; animation-duration: .62s;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' stroke='%23d8e8ff' stroke-width='1.3' stroke-linecap='round'%3E%3Cpath d='M22 40v22M62 4v22M84 72v22M44 90v22'/%3E%3C/svg%3E"); }
+.weather.snow .fall { opacity: .55; --tilt: 10deg; transform: rotate(10deg); animation: sky-fall 11s linear infinite;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='%23fff'%3E%3Ccircle cx='14' cy='18' r='1.3'/%3E%3Ccircle cx='46' cy='52' r='1.1'/%3E%3Ccircle cx='78' cy='14' r='1.4'/%3E%3Ccircle cx='102' cy='70' r='1.2'/%3E%3Ccircle cx='30' cy='96' r='1.3'/%3E%3Ccircle cx='68' cy='104' r='1'/%3E%3Ccircle cx='110' cy='34' r='1.1'/%3E%3Ccircle cx='8' cy='66' r='1.2'/%3E%3Ccircle cx='88' cy='88' r='1.3'/%3E%3C/svg%3E"); }
+.weather.snow .fall.near { opacity: .75; --tilt: -8deg; transform: rotate(-8deg); animation-duration: 7s;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='%23fff'%3E%3Ccircle cx='28' cy='30' r='2.1'/%3E%3Ccircle cx='88' cy='44' r='2.4'/%3E%3Ccircle cx='58' cy='84' r='1.9'/%3E%3Ccircle cx='110' cy='106' r='2.2'/%3E%3Ccircle cx='10' cy='70' r='1.8'/%3E%3Ccircle cx='62' cy='12' r='2'/%3E%3C/svg%3E"); }
+/* 번쩍임은 13초에 한 번, 옅은 빛이 천천히 밝아졌다가 꺼진다. */
+.weather.storm .flash { display: block; background: radial-gradient(circle at 62% 0, #dfe6ff, transparent 75%); opacity: 0; animation: sky-flash 13s ease-in-out infinite; }
+.page.off .sky i, .home .weather .sky.still i { animation-play-state: paused; }
+@keyframes sky-glow { from { opacity: 1; } to { opacity: .65; } }
+@keyframes sky-drift { to { transform: translateX(-480px); } }
+@keyframes sky-fall { from { transform: rotate(var(--tilt)); } to { transform: rotate(var(--tilt)) translateY(120px); } }
+@keyframes sky-flash { 0%, 91%, 100% { opacity: 0; } 94% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .home .weather .sky i { animation: none; } }
+.say { padding: 11px calc(16px - var(--inset)) 12px; line-height: 1.4; }
+.say p { display: flex; gap: 6px; margin: 0; font-size: 13px; white-space: nowrap; }
+.say p span:first-child { max-width: 62%; overflow: hidden; text-overflow: ellipsis; }
+.ahead .say p span:first-child { max-width: 50%; }
+.say p span + span { flex: none; font-weight: 700; }
+.say div { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.say svg { flex: none; margin-left: -4px; width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.say b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; line-height: 1.35; white-space: nowrap; }
+.say b.range { font-size: 20px; }
+.say small { font-size: 13px; font-weight: 400; letter-spacing: 0; }
+.say .side { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; font-size: 13px; white-space: nowrap; }

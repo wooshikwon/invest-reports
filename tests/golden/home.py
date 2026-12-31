@@ -12,6 +12,7 @@
 - 지수 밖 종목은 나스닥 화면의 상세 보유 종목에만 있고, 지수 금액에 들어가지 않는다.
 - 홈 서버가 500·503·504를 답하면 이유와 다시 시도 단추를 쓰고, 답을 되찾으면 홈을 그린다. 그린 뒤에 끊기면 그린 값 위에 그 사실과 값의 시각을 쓴다.
 - 홈의 달력은 주를 넘긴다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓰고, 그 아래에 일정 제안을 알림 카드로 둔다. 거래 절은 누른 날짜의 거래와 거래 예정만 보인다.
+- 고른 날짜의 제목과 할 일 사이에 날씨 블록을 둔다. 오늘은 현재 날씨를, 앞날은 예보를 쓰고, 지난 날짜와 날씨 값이 없을 때는 두지 않는다. 배경은 해 뜨고 지는 시각으로 나눈 시간대 다섯과 날씨 종류 일곱을 따른다. 흰 글씨와 배경의 대비는 4.5:1을 넘는다. 새 값을 받아도 배경의 움직임은 끊기지 않고, 다른 페이지를 보거나 미니 앱을 떠나면 멈춘다.
 - 자산 상세 내역 화면의 달력 단추는 거래 내역 화면과 같은 달력 상자를 연다. 하루나 기간, 한 달 전체를 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
 - 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
 - 제안의 승인과 거절, 분류 고르기, 메모는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
@@ -20,12 +21,15 @@
 """
 import argparse
 import datetime as dt
+import io
 import json
 import re
 import shutil
 import sys
 from pathlib import Path
 
+import numpy as np
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 import capture
@@ -33,13 +37,13 @@ import fixtures
 import runtime
 
 PAGES = ["홈", "라이프", "투자", "지수", "시장"]
-# 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대는 보지 않는다.
+# 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대, 상자 안에서 잘라 쓰는 날씨 배경은 보지 않는다.
 LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .life):not(.off), .ledger");
   if (document.documentElement.scrollWidth > wide) bad.push("문서 폭 " + document.documentElement.scrollWidth);
   for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("nav.jump *")]) {
     const box = node.getBoundingClientRect(); if (!box.width || node.closest("svg")) continue;
     const slide = node.closest(".slide"); if (slide && Math.abs(slide.getBoundingClientRect().left - slide.parentNode.getBoundingClientRect().left) > 2) continue;
-    if (node.matches(".track, .slide") || node.closest(".bars > *")) continue;
+    if (node.matches(".track, .slide") || node.closest(".bars > *, .sky")) continue;
     if (box.left < -0.5 || box.right > wide + 0.5) bad.push(node.className + " 밖으로 " + Math.round(box.right));
     if (node.matches("button:not(.kind), .asset-item > :last-child *, h2, h4, .cycle, .badge, .day, .home-sum b") && !node.children.length && node.textContent.trim()) {
       const range = document.createRange(); range.selectNodeContents(node);
@@ -341,6 +345,133 @@ def calendar(t: Bench) -> None:
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page, 900)
     t.check("주의 범위가 늘어도 보던 주에 머문다", title.inner_text() == "11월 1일 ~ 7일" and "11월 5일" in day.inner_text() and page.locator(".home-weeks .slide").count() == 24, (title.inner_text(), page.locator(".home-weeks .slide").count()))
+    context.close()
+
+
+BANDS, KINDS = ["dawn", "morning", "noon", "evening", "night"], ["clear", "partly", "cloudy", "fog", "rain", "snow", "storm"]
+# 고른 날짜의 날씨 블록을 시간대와 날씨 종류마다 하나씩 늘어놓고, 글씨 상자마다 자리를 돌려준다. 배경은 두 이름의 클래스로만 정해진다.
+SCENES = """([looks]) => { const one = document.querySelector(".home-day .weather"), all = document.createElement("div");
+  all.style.cssText = `position: absolute; inset: 0 auto auto 0; width: ${one.offsetWidth}px`;
+  all.append(...looks.map((look) => Object.assign(one.cloneNode(true), { className: `weather ${look}` })));
+  document.body.replaceChildren(all);
+  return [...all.children].map((box, i) => [looks[i], [...box.querySelectorAll(".say :is(p span, svg, b, .side > span)")].map((node) => { const at = node.getBoundingClientRect(); return [at.left, at.top, at.right, at.bottom]; })]); }"""
+
+
+def contrast(page, looks: list) -> list:
+    """시간대와 날씨마다, 글씨를 감춘 바탕에서 글씨 상자 안의 가장 밝은 픽셀과 흰 글씨의 대비(WCAG). 움직임의 네 시점 가운데 가장 낮은 값이다."""
+    boxes, low = page.evaluate(SCENES, [looks]), {}
+    page.set_viewport_size({"width": page.viewport_size["width"], "height": page.evaluate("document.body.firstChild.scrollHeight")})
+    page.add_style_tag(content=".say { opacity: 0; }")
+    for time in (0, 500, 12220, 30000):
+        page.evaluate("(time) => document.getAnimations().forEach((one) => { one.pause(); one.currentTime = time; })", time)
+        image = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+        for look, spots in boxes:
+            for spot in spots:
+                color = np.asarray(image.crop([int(v * 2) for v in spot])) / 255
+                light = np.where(color <= .04045, color / 12.92, ((color + .055) / 1.055) ** 2.4) @ [.2126, .7152, .0722]
+                low[look] = min(low.get(look, 21), round(float(1.05 / (light.max() + .05)), 2))
+    return sorted((value, look) for look, value in low.items())
+
+
+def weather(t: Bench) -> None:
+    """홈의 날씨 블록."""
+    server, context, page = t.open()
+    box, cell = page.locator(".home-day .weather"), lambda date: page.locator(f'.home [data-day="{date}"]')
+    look, text = lambda: box.get_attribute("class"), lambda: " ".join(box.locator(".say").inner_text().split())
+    def renew():
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        capture.settle(page, 300)
+    t.check("날짜 제목, 날씨, 할 일 순서", page.evaluate("[...document.querySelector('.home-day').children].map((n) => n.className || n.tagName)") == ["H3", "weather night clear", "list"], look())
+    t.check("오늘은 장소, 기온, 습도, 최고와 최저", text() == "가람시 나래구 다온동 0° 습도 47% 최고 8° 최저 −4°", text())
+    memory = stored(page)
+    t.check("기기에 장소와 날씨가 남지 않는다", "다온동" not in memory and "weather" not in memory, memory[:200])
+    seen = {}
+    for time in ("05:30", "06:00", "07:20", "10:00", "11:00", "16:00", "16:30", "18:00", "18:20"):
+        context.clock.set_fixed_time(dt.datetime.fromisoformat(f"{fixtures.TODAY}T{time}:00+09:00"))
+        renew()
+        seen[time] = look().split()[1]
+    t.check("값이 그대로여도 시간대가 넘어가면 배경이 바뀐다", list(seen.values()) == ["night", "dawn", "morning", "morning", "noon", "noon", "evening", "evening", "night"], seen)
+    context.clock.set_fixed_time(fixtures.NOW)
+    seen = {}
+    for kind in KINDS:
+        server.home["weather"]["now"]["kind"] = kind
+        renew()
+        seen[kind] = (look(), box.locator("svg").get_attribute("aria-label"))
+    t.check("날씨 종류마다 배경과 아이콘", list(seen.values()) == [(f"weather night {kind}", name) for kind, name in zip(KINDS, ("맑음", "구름 조금", "흐림", "안개", "비", "눈", "천둥번개"))], seen)
+    cell("2026-11-20").click()
+    t.check("앞날은 낮 배경에 그날의 예보", look() == "weather noon rain ahead" and text() == "가람시 나래구 다온동 예보 최고 9° 최저 2° 강수 확률 100% 습도 88%", (look(), text()))
+    t.shot(page, "weather-ahead-390")
+    cell("2026-11-18").click()
+    t.check("지난 날짜에는 날씨가 없다", not box.is_visible() and "11월 18일" in page.locator(".home-day").inner_text())
+    cell("2026-11-19").click()
+    t.check("오늘로 돌아오면 다시 보인다", box.is_visible() and look() == "weather night storm", look())
+    page.locator(".home .month .next").click()
+    capture.settle(page, 700)
+    t.check("예보가 없는 앞날에는 날씨가 없다", "11월 26일" in page.locator(".home-day").inner_text() and not box.is_visible(), page.locator(".home-day").inner_text())
+    page.locator(".home-key .today").click()
+    capture.settle(page, 900)
+    for name, change in (("null이면", lambda: server.home.update(weather=None)), ("없으면", lambda: server.home.pop("weather"))):
+        server.home["weather"] = fixtures.weather()
+        renew()
+        before = box.is_visible()
+        change()
+        renew()
+        t.check(f"날씨 값이 {name} 블록을 두지 않는다", before and not box.is_visible() and page.locator(".home-day .rows").count() == 2)
+    context.close()
+
+
+def skies(t: Bench) -> None:
+    """날씨 블록의 폭과 글씨 대비."""
+    for width in (360, 390):
+        server, context, page = t.open(width=width, setup=lambda server: server.home["weather"]["now"].update(temp=-12.3))
+        found = []
+        for day in server.home["weather"]["days"]:
+            day.update(low=-18.2, high=-10.4, chance=100, humidity=100)
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        capture.settle(page, 300)
+        for day in server.home["weather"]["days"]:
+            if not page.locator(f'.home .slide [data-day="{day["day"]}"]').is_visible():
+                continue
+            page.evaluate("(day) => document.querySelector(`.home [data-day=\"${day}\"]`).click()", day["day"])
+            found += page.evaluate(LAYOUT) + page.evaluate("""() => { const [big, side] = [".say b", ".say .side"].map((name) => document.querySelector(name).getBoundingClientRect()), box = document.querySelector(".weather").getBoundingClientRect();
+              return side.left - big.right >= 8 && box.right - side.right >= 8 && box.height < 110 ? [] : [`날씨 글씨 ${big.right} ${side.left} ${side.right} 높이 ${box.height}`]; }""")
+        t.check(f"{width}px에서 두 자리 영하 기온도 겹치거나 넘치지 않는다", not found, found)
+        # 이름이 긴 장소와 예보 글씨까지 모든 배경에서 셈한다.
+        server.home["weather"]["place"] = "가람특별자치시 나래다온구 별하늘제1동"
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        capture.settle(page, 300)
+        page.emulate_media(reduced_motion="no-preference")
+        ahead = page.locator(".weather.ahead").count() == 1
+        low = contrast(page, [f"noon {kind} ahead" for kind in KINDS])
+        t.check(f"{width}px 예보의 글씨 대비는 4.5:1 이상", ahead and low[0][0] >= 4.5, low[:5])
+        context.close()
+        server, context, page = t.open(width=width, setup=lambda server: server.home["weather"].update(place="가람특별자치시 나래다온구 별하늘제1동"))
+        page.emulate_media(reduced_motion="no-preference")
+        low = contrast(page, [f"{band} {kind}" for band in BANDS for kind in KINDS])
+        t.check(f"{width}px 모든 시간대와 날씨의 글씨 대비는 4.5:1 이상", low[0][0] >= 4.5, low[:5])
+        context.close()
+
+
+def drift(t: Bench) -> None:
+    """날씨 배경의 움직임. 움직임마다 지난 시간과 상태를 읽는다."""
+    server, context, page = t.open(setup=lambda server: server.home["weather"]["now"].update(kind="storm"))
+    moves = lambda: page.evaluate("document.querySelector('.weather').getAnimations({ subtree: true }).map((one) => [one.animationName, one.currentTime, one.playState])")
+    t.check("움직임 줄이기에서는 멈춘 그림", moves() == [], moves())
+    page.emulate_media(reduced_motion="no-preference")
+    page.wait_for_timeout(1200)
+    first = moves()
+    t.check("천둥번개는 구름, 빗줄기, 번쩍임이 움직인다", {name for name, *_ in first} == {"sky-drift", "sky-fall", "sky-flash"} and all(state == "running" for *_, state in first), first)
+    server.home["weather"]["now"]["temp"] = 3.2
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page, 300)
+    after = moves()
+    t.check("새 값을 받아 다시 그려도 움직임이 이어진다", "3°" in page.locator(".weather b").inner_text() and len(after) == len(first) and all(b[1] > a[1] for a, b in zip(first, after)), (first, after))
+    page.evaluate("Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange'))")
+    t.check("미니 앱을 떠나면 멈춘다", all(state == "paused" for *_, state in moves()), moves())
+    page.evaluate("delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))")
+    t.check("돌아오면 다시 움직인다", all(state == "running" for *_, state in moves()), moves())
+    capture.turn(page, "지수")
+    t.check("다른 페이지를 보면 멈춘다", all(state == "paused" for *_, state in moves()), moves())
     context.close()
 
 
@@ -1372,7 +1503,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, weather, skies, drift, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
 
 
 def main() -> int:
