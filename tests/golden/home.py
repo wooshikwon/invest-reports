@@ -38,13 +38,8 @@ import fixtures
 import runtime
 
 PAGES = ["홈", "라이프", "투자", "지수", "시장"]
-<<<<<<< HEAD
-# 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대는 보지 않는다.
-LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .life):not(.off), .ledger, .links-page");
-=======
 # 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대, 상자 안에서 잘라 쓰는 날씨 배경은 보지 않는다.
-LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .life):not(.off), .ledger");
->>>>>>> weather
+LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .life):not(.off), .ledger, .links-page");
   if (document.documentElement.scrollWidth > wide) bad.push("문서 폭 " + document.documentElement.scrollWidth);
   for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("nav.jump *")]) {
     const box = node.getBoundingClientRect(); if (!box.width || node.closest("svg")) continue;
@@ -1605,11 +1600,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-<<<<<<< HEAD
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
-=======
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, weather, skies, drift, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
->>>>>>> weather
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, weather, skies, drift, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
 
 
 def main() -> int:
