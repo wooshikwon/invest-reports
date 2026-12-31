@@ -1,4 +1,4 @@
-/* 홈은 위에서부터 오늘 브리핑, 내 자산, 달력, 라이프, 거래, 확인할 거래를 둔다. 내 자산 절에는 총자산과 그 항목, 은행·카드 알림을, 달력 아래에는 고른 날짜의 체크리스트와 일정, 메모, 일정 제안 카드를, 라이프 절에는 어젯밤 수면과 이번 주 운동 칸을, 거래 절에는 고른 날짜의 거래와 거래 예정, 자산 상세 내역 화면을 여는 긴 단추를 둔다.
+/* 홈은 위에서부터 오늘 브리핑, 달력, 라이프, 거래, 내 자산, 확인할 거래를 둔다. 달력 아래에는 고른 날짜의 체크리스트와 일정, 메모, 일정 제안 카드를, 라이프 절에는 어젯밤 수면과 이번 주 운동 칸을, 거래 절에는 고른 날짜의 거래와 거래 예정을, 내 자산 절에는 총자산과 그 항목, 은행·카드 알림, 자산 상세 내역 화면을 여는 긴 단추를 둔다.
    자산 상세 내역 화면(`.ledger`)은 맨 위에 고른 기간의 이름과 달력 단추를 두고, 그 아래에 기간의 합계, 탭으로 넘기는 그림 카드 세 장, 거래, 정기 지출 항목 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과,
    긴 단추는 거래 내역 단추와, 알림과 제안은 거래 내역 화면의 신호등 카드·주문 요청 블록과, 달 이름 줄과 요일 줄은 조회 기간 달력과, 그림 카드와 탭 줄은 투자 페이지의 그림 카드 묶음과 같은 모양이다(`asset-view.css`). */
 .home .notices:empty { display: none; }
@@ -15,9 +15,10 @@
 .home-brief dd + dd { margin-top: 3px; }
 .home-brief dt { grid-row: span 3; font-size: 12.5px; line-height: 20px; color: var(--dim); }
 .home-brief dd { grid-column: 2; margin: 0; color: var(--hint); overflow-wrap: anywhere; word-break: keep-all; }
-/* 내 자산 절은 값을 받을 때마다 따로 다시 쓰므로 묶음(`.home-assets`)에 담고, 달력과의 사이 띠는 묶음 아래에 둔다. */
-.home-assets::after { content: ""; display: block; height: 12px; margin: 40px calc(50% - 50vw) 36px; background: var(--band); }
-.home-assets > h2 { margin-top: 18px; }
+/* 내 자산 절은 값을 받을 때마다 따로 다시 쓰므로 묶음(`.home-assets`)에 담고, 거래 절과의 사이 띠는 묶음 위에 둔다. */
+.home-assets::before { content: ""; display: block; height: 12px; margin: 40px calc(50% - 50vw) 36px; background: var(--band); }
+.home-assets > h2 { margin-top: 0; }
+.home-brief + .month { margin-top: 22px; }
 .home .trade .top.ask .day { font-variant-numeric: tabular-nums; }
 .home .asset-item > :first-child { min-width: 0; }
 .home .asset-item[role="button"] { cursor: pointer; -webkit-tap-highlight-color: transparent; }

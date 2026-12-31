@@ -13,7 +13,7 @@
 - 지수 밖 종목은 나스닥 화면의 상세 보유 종목에만 있고, 지수 금액에 들어가지 않는다.
 - 홈 서버가 500·503·504를 답하면 이유와 다시 시도 단추를 쓰고, 답을 되찾으면 홈을 그린다. 그린 뒤에 끊기면 그린 값 위에 그 사실과 값의 시각을 쓴다.
 - 홈의 달력은 주를 넘긴다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓰고, 그 아래에 일정 제안을 알림 카드로 둔다. 거래 절은 누른 날짜의 거래와 거래 예정만 보인다.
-- 오늘 브리핑은 내 자산 위의 카드다. 지우면 바로 사라지고, 서버가 적지 못하면 다시 보인다. 브리핑이 없으면 자리도 없다.
+- 오늘 브리핑은 달력 위의 카드다. 지우면 바로 사라지고, 서버가 적지 못하면 다시 보인다. 브리핑이 없으면 자리도 없다.
 - 고른 날짜의 할 일 아래에 메모를 둔다. 글과 사진, 쓴 시각을 보이고, 메모가 없는 날에는 쓰기 단추만 둔다. 사진은 칸이 화면에 보일 때 한 번만 받고 기기에 남기지 않으며, 누르면 크게 본다. 메모 상자는 사진을 방향에 맞게 긴 변 1600px 이하로 줄여 위치 정보 없이 한 장씩 보낸다. 일부만 보냈으면 남은 사진만 다시 보내고, 홈을 다시 그려도 쓰던 글이 남고, 자판이 올라와도 글 칸과 단추가 보인다.
 - 고른 날짜의 제목과 할 일 사이에 날씨 블록을 둔다. 오늘은 현재 날씨를, 앞날은 예보를 쓰고, 지난 날짜와 날씨 값이 없을 때는 두지 않는다. 배경은 해 뜨고 지는 시각으로 나눈 시간대 다섯과 날씨 종류 일곱을 따른다. 흰 글씨와 배경의 대비는 4.5:1을 넘는다. 새 값을 받아도 배경의 움직임은 끊기지 않고, 다른 페이지를 보거나 미니 앱을 떠나면 멈춘다.
 - 자산 상세 내역 화면의 달력 단추는 거래 내역 화면과 같은 달력 상자를 연다. 하루나 기간, 한 달 전체를 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
@@ -320,8 +320,8 @@ def calendar(t: Bench) -> None:
     t.check("일정은 시각 순서이고 시각 없는 일정이 맨 뒤", times == ["10:30", "19:00", "시각 미정"], times)
     t.check("날짜 칸에는 날짜와 표시만 있다", cell("2026-11-24").locator(".plan").count() == 1 and cell("2026-11-25").locator(".due").count() == 1
             and page.locator(".home-weeks small, .page.home .home-total").count() == 0 and cell("2026-11-02").inner_text().strip() == "2" and "지출" not in cell("2026-11-02").get_attribute("aria-label"), cell("2026-11-02").inner_text())
-    order = page.evaluate("[...document.querySelectorAll('.page.home > *')].slice(0, 8).map((n) => n.classList[0])")
-    t.check("오늘 브리핑, 내 자산, 달력의 차례다. 표시의 뜻은 요일 줄 위에 있다", order == ["notices", "home-brief", "home-assets", "month", "home-key", "week", "carousel", "home-day"] and "일정" in page.locator(".home-key").inner_text() and "거래 예정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
+    order = page.evaluate("[...document.querySelectorAll('.page.home > *')].slice(0, 7).map((n) => n.classList[0])")
+    t.check("오늘 브리핑, 달력의 차례다. 표시의 뜻은 요일 줄 위에 있다", order == ["notices", "home-brief", "month", "home-key", "week", "carousel", "home-day"] and "일정" in page.locator(".home-key").inner_text() and "거래 예정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
     red = page.evaluate("[...document.querySelectorAll('.home [data-day] b')].filter((b) => getComputedStyle(b).color === 'rgb(255, 92, 92)').map((b) => b.parentNode.dataset.day)")
     dates = page.evaluate("[...document.querySelectorAll('.home [data-day]')].map((node) => node.dataset.day)")
     t.check("일요일과 공휴일의 날짜만 빨간색", red == [date for date in dates if dt.date.fromisoformat(date).weekday() == 6 or date in server.home["holidays"]] and "2026-10-05" in red
@@ -645,7 +645,7 @@ def briefing(t: Bench) -> None:
     box, close = page.locator(".home-brief"), page.locator(".home-brief .close")
     text = box.inner_text()
     t.check("오늘 브리핑은 요약과 갈래를 보인다", all(word in text for word in ("오늘 브리핑", "서류를 챙겨야", "일정과 할 일", "19:00에 저녁 모임", "겉옷")), text)
-    t.check("내 자산 위에 있고 화면의 반을 넘지 않는다", box.bounding_box()["y"] < page.locator(".home-assets").bounding_box()["y"] and box.bounding_box()["height"] < 400, box.bounding_box())
+    t.check("달력 위에 있고 화면의 반을 넘지 않는다", box.bounding_box()["y"] < page.locator(".home .month").bounding_box()["y"] and box.bounding_box()["height"] < 400, box.bounding_box())
     t.shot(page, "briefing-390")
     held = []
     context.route(f"{capture.HOME_URL}/act", lambda route: held.append(route))
@@ -917,7 +917,7 @@ def alerts(t: Bench) -> None:
     server, context, page = t.open(setup=tight)
     top = lambda selector: page.locator(selector).first.bounding_box()["y"]
     t.check("홈에는 투자 알림이 없다", "게이트" not in page.locator(".page.home").inner_text())
-    order = [top(selector) for selector in (".home .asset-head", ".asset-more", ".home-assets .notices", ".home .month", ".home-day", ".home .plans", ".home-trades", ".home .asset-trades")]
+    order = [top(selector) for selector in (".home .month", ".home-day", ".home .plans", ".home-trades", ".home .asset-head", ".asset-more", ".home-assets .notices", ".home .asset-trades")]
     t.check("은행·카드 알림은 내 자산 아래에 있다", order == sorted(order) and page.locator(".home-assets .trade.gate").count() == 3 and "남은 금액은 120,000원이에요" in page.locator(".home-assets .notices").inner_text(), order)
     times = ["11/17 00:03", "11/20 09:13", "11/20 00:03"]
     t.check("은행·카드 알림 카드의 오른쪽에는 알림이 나타난 날짜와 시각만 쓴다", page.locator(".home-assets .notices .day").all_inner_texts() == times, page.locator(".home-assets .notices .day").all_inner_texts())
@@ -1266,11 +1266,11 @@ def trades(t: Bench) -> None:
         own = sorted((e for e in server.home["entries"] if e["date"] == day), key=lambda e: e["time"], reverse=True)
         return [[e["name"], f"{e['amount']:,}원" if e["kind"] in ("transfer", "settlement") else f"{'+' if e['kind'] == 'income' else '−'}{e['amount']:,}원"] for e in own] or "거래가 없어요"
     heads = page.locator(".page.home h2").all_inner_texts()
-    t.check("내 자산, 라이프, 거래, 확인할 거래 순서로 절을 나눈다", [head.split("\n")[0] for head in heads] == ["내 자산", "라이프", "거래", "확인할 거래"], heads)
+    t.check("라이프, 거래, 내 자산, 확인할 거래 순서로 절을 나눈다", [head.split("\n")[0] for head in heads] == ["라이프", "거래", "내 자산", "확인할 거래"], heads)
     t.check("거래 절은 최근 거래와 거래 예정으로 나눈다", box.locator("mark").all_inner_texts() == ["최근 거래", "거래 예정"], box.inner_text())
     t.check("처음에는 오늘의 거래만 보인다", part("최근 거래") == wanted(fixtures.TODAY) and part("거래 예정") == "예정된 거래가 없어요" and "11월 19일 (목)" in box.inner_text(), box.inner_text())
-    follow = box.evaluate("(node) => node.nextElementSibling.className")
-    t.check("거래 아래에 자산 상세 내역 단추가 있다", follow == "asset-trades", follow)
+    follow = page.locator(".home-assets").evaluate("(node) => [node.previousElementSibling.className, node.nextElementSibling.className]")
+    t.check("거래 아래에 내 자산이, 그 아래에 자산 상세 내역 단추가 있다", follow == ["home-trades", "asset-trades"], follow)
     t.shot(page, "home-390", True)
     for day in ("2026-11-17", "2026-11-18"):
         pick(day)
