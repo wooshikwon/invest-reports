@@ -2,20 +2,23 @@
 import "./home-view.css";
 import { toLife } from "./report";
 import { ASSET_LOOK, CALENDAR, CARET, CHECK, CHEVRON, askList, assetDay, assetMoney, assetRemember, assetRow, assetSum, assetText, assetUnits, assetView, assetWhole, dateSheet, hush, read, wasRead } from "./asset-view";
+import { homeAsk } from "../shared/account";
 import { gaugeCard, indexInk } from "../shared/card";
 import { INDEX_NAME } from "../shared/chrome";
 import { weekday } from "../shared/format";
 import { beat } from "../shared/live";
 import { slider, tabLine, toast } from "../shared/motion";
+import { shrink } from "../shared/photo";
 import { roll } from "../shared/roll";
 import { descend, key, life, visit } from "../shared/route";
 import { DIMS, legend, nearest, onTap, shape } from "../shared/svg";
 import { feelPress, feelSlide } from "../shared/telegram";
+import { viewer } from "../shared/viewer";
 import { WEATHER, weather } from "./weather-view";
 // 홈 조각. 홈의 글씨와 그림은 모두 이 파일과 날씨 블록(`weather-view.ts`)에 있고, 공개 화면(`home.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 빌드는 이 파일과 `home-view.css`를 `assets/home-view-*.js`·`assets/home-view-*.css`로 따로 낸다. 금액·날짜 글씨와 종목 줄은 투자 조각(`asset-view.ts`)의 것을 쓴다.
 // 홈 값의 뜻(거래, 분류, 잔고, 카드 미결제액, 거래 예정)은 claude-svr의 home-agent가 정하고, 이 파일은 고른 기간의 합계와 그림에 쓰는 누적 지출, 지금 총자산만 셈한다.
-// 홈 페이지(`homePage`)는 내 자산, 한 주씩 넘기는 달력과 고른 날짜의 날씨와 할 일, 일정 제안, 어젯밤 수면과 이번 주 운동, 고른 날짜의 거래와 거래 예정, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
+// 홈 페이지(`homePage`)는 오늘 브리핑, 내 자산, 한 주씩 넘기는 달력과 고른 날짜의 날씨와 할 일, 메모, 일정 제안, 어젯밤 수면과 이번 주 운동, 고른 날짜의 거래와 거래 예정, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
 const won = (v) => `${v < 0 ? "−" : ""}${assetMoney(v, "KRW")}`;
 // 막대 위의 짧은 금액. 만 원부터는 만 단위, 억 원부터는 억 단위로 쓰고, 백만 원 미만과 억 단위는 소수 첫째 자리까지 쓰며 그 아래는 버린다.
 const brief = (v) => v < 1e4 ? v.toLocaleString("ko-KR") : v < 1e6 ? `${Math.floor(v / 1e3) / 10}만` : v < 1e8 ? `${Math.floor(v / 1e4).toLocaleString("ko-KR")}만` : `${Math.floor(v / 1e7) / 10}억`;
@@ -157,6 +160,100 @@ const detail = (given, { id, group, ids }, act) => {
   draw();
 };
 const detailOf = (data, e, act) => detail(data, { id: data.reviews.find((one) => one.entries.includes(e.id))?.id, group: e.group, ids: data.entries.filter((o) => (e.group ? o.group === e.group : o === e)).map((o) => o.id) }, act);
+// 날짜의 메모. 거래에 붙이는 메모(`memos`)와 달리 홈 값의 `notes`에 있고, 사진의 내용은 따로 받는다.
+const PENCIL = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 3.2l2.2 2.2M3 13l.7-2.9 7.4-7.4a1.1 1.1 0 0 1 1.6 0l.6.6a1.1 1.1 0 0 1 0 1.6L5.9 12.3Z"/></svg>';
+// 받은 사진의 번호와 data 주소. 홈을 떠나면 비운다.
+const photos = new Map();
+const photo = (id) => {
+  if (!photos.has(id)) photos.set(id, homeAsk("/act", { action: "note", do: "photo", photo: id }).then(({ data }) => `data:image/jpeg;base64,${data}`).catch((error) => { photos.delete(id); throw error; }));
+  return photos.get(id);
+};
+// 사진 칸(`data-photo`가 있는 요소)에 사진을 받아 넣는다. 받지 못한 칸(`lost`)은 누르면 다시 받는다.
+const develop = (box) => photo(box.dataset.photo).then((src) => { box.classList.remove("lost"); box.querySelector("img").src = src; }, () => box.classList.add("lost"));
+// 메모 상자. 고른 날짜(`day`)의 메모(`note`)를 고치거나, `note`가 없으면 새로 쓴다. 글과 사진 가운데 하나만 있어도 저장한다.
+// 저장하면 글, 뺀 사진, 더한 사진의 차례로 보낸다. 일부만 보냈으면 상자를 열어 두고, 다시 저장하면 남은 것만 보낸다. 저장하지 않은 내용이 있으면 닫기 전에 묻는다.
+const NOTE = 5000;
+const noteSheet = (day, note, act) => {
+  const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-note" }), { signal } = life, id = note?.id || crypto.randomUUID();
+  sheet.innerHTML = `<div class="card"><h3>${longDay(day)} 메모<button type="button" class="close" aria-label="닫기">✕</button></h3><fieldset><textarea maxlength="${NOTE}" aria-label="메모" placeholder="글을 쓰거나 사진만 올려도 돼요"></textarea>`
+    + `<div class="photos"><label class="add">사진 추가<input type="file" accept="image/*" multiple></label><div class="shots"></div></div><p role="status" hidden></p>`
+    + `<div class="act${note ? "" : " one"}">${note ? '<button type="button" class="remove">지우기</button>' : ""}<button type="button" class="send">저장</button></div></fieldset></div>`;
+  const at = (name) => sheet.querySelector(name), area = at("textarea");
+  // 서버에 적힌 글(`saved`)은 메모를 아직 만들지 않았으면 `null`이다. 사진은 보냈는지(`sent`), 뺐는지(`gone`), 보내지 못했는지(`lost`)를 적는다.
+  let saved = note ? note.text.trim() : null, shots = (note?.photos || []).map((one) => ({ id: one.id, sent: true })), quit = () => {};
+  const shown = () => shots.filter((one) => !one.gone), unsent = () => shots.filter((one) => !one.sent), ready = () => (at(".send").disabled = !area.value.trim() && !shown().length);
+  const tell = (text) => { at("[role=status]").textContent = text; at("[role=status]").hidden = !text; };
+  const draw = () => {
+    at(".shots").innerHTML = shown().map((one) => `<span class="photo${one.lost ? " lost" : ""}" ${one.src ? "" : `data-photo="${one.id}"`}><img alt=""${one.src ? ` src="${one.src}"` : ""}><button type="button" class="drop" data-drop="${one.id}" aria-label="사진 빼기">✕</button></span>`).join("");
+    sheet.querySelectorAll("[data-photo]").forEach(develop);
+    ready();
+  };
+  // 자판이 올라오면 상자를 남은 화면에 맞춘다.
+  const room = () => Object.assign(sheet.style, { top: `${visualViewport.offsetTop}px`, height: `${visualViewport.height}px` });
+  const shut = () => {
+    quit();
+    sheet.remove();
+    signal.removeEventListener("abort", shut);
+    visualViewport.onresize = visualViewport.onscroll = null;
+  };
+  const leave = () => {
+    if (area.value.trim() === (saved || "") && !unsent().length && shown().length === shots.length) return shut();
+    quit = confirming("저장하지 않고 닫을까요?", "", shut);
+  };
+  // 보내거나 사진을 줄이는 동안(`work`) 닫기 단추만 누를 수 있다. 그사이 상자를 닫으면 남은 사진은 보내지 않는다.
+  const hold = (work) => { at("fieldset").disabled = true; return work().finally(() => { at("fieldset").disabled = false; if (sheet.isConnected) draw(); }); };
+  const send = (what, more) => act({ action: "note", do: what, id, ...more }).then((heard) => heard === true);
+  const failed = () => tell("저장하지 못했어요. 다시 눌러 주세요.");
+  const save = async () => {
+    const text = area.value.trim();
+    tell("저장하고 있어요.");
+    if (text !== saved) {
+      if (!await (saved === null ? send("add", { day, text }) : send("edit", { text }))) return failed();
+      saved = text;
+    }
+    for (const one of shots.filter(({ gone }) => gone)) {
+      if (!await send("detach", { photo: one.id })) return failed();
+      shots = shots.filter((other) => other !== one);
+    }
+    const left = unsent();
+    for (const [i, one] of left.entries()) {
+      if (!sheet.isConnected) return;
+      tell(`사진을 보내고 있어요. ${i + 1}/${left.length}`);
+      one.sent = await send("attach", { photo: one.id, data: one.src.split(",")[1] });
+      one.lost = !one.sent;
+      draw();
+    }
+    if (!unsent().length) return shut();
+    tell(`사진 ${unsent().length}장을 보내지 못했어요. 저장을 누르면 다시 보내요.`);
+  };
+  const pick = async (files) => {
+    let bad = 0;
+    tell("사진을 준비하고 있어요.");
+    for (const file of files) await shrink(file).then((src) => shots.push({ id: crypto.randomUUID(), src }), () => (bad += 1));
+    tell(bad ? `사진 ${bad}장은 열 수 없는 형식이에요.` : "");
+  };
+  area.value = saved || "";
+  area.addEventListener("input", ready);
+  sheet.addEventListener("change", ({ target }) => { if (target.files?.length) hold(() => pick([...target.files])).then(() => (target.value = "")); });
+  sheet.addEventListener("click", (event) => {
+    const hit = (selector) => event.target.closest(selector), drop = hit("[data-drop]");
+    if (event.target === sheet || hit(".close")) return leave();
+    if (!hit("button")) return;
+    feelPress();
+    if (drop) {
+      const one = shots.find((shot) => shot.id === drop.dataset.drop);
+      if (one.sent) one.gone = true; else shots = shots.filter((shot) => shot !== one);
+      return draw();
+    }
+    if (hit(".send")) return hold(save);
+    quit = confirming("이 메모를 지울까요?", note.photos.length ? `<p>사진 ${note.photos.length}장도 함께 지워요.</p>` : "", () => hold(() => send("remove").then((done) => (done ? shut() : tell("지우지 못했어요. 다시 눌러 주세요.")))));
+  });
+  signal.addEventListener("abort", shut);
+  visualViewport.onresize = visualViewport.onscroll = room;
+  document.body.append(sheet);
+  room();
+  draw();
+};
 export const seoulToday = () => seoul(new Date().toISOString()).slice(0, 10);
 const later = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
 const apart = (from, to) => (Date.parse(to) - Date.parse(from)) / 864e5;
@@ -166,9 +263,9 @@ const daysIn = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5),
 const before = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 2, 1)).toISOString().slice(0, 7);
 // 두 날짜를 "12월 24일 ~ 30일"로 쓴다. 달이 다르면 뒤 날짜에도 달을 쓴다.
 const stretch = (from, to) => `${+from.slice(5, 7)}월 ${+from.slice(8)}일 ~ ${from.slice(0, 7) === to.slice(0, 7) ? "" : `${+to.slice(5, 7)}월 `}${+to.slice(8)}일`;
-// 홈의 달력이 넘기는 주. 값이나 일정이 있는 가장 이른 날부터 가장 늦은 날까지의 주마다 첫날인 일요일을 낸다.
+// 홈의 달력이 넘기는 주. 값이나 일정, 메모가 있는 가장 이른 날부터 가장 늦은 날까지의 주마다 첫날인 일요일을 낸다.
 const weeksOf = (data, today) => {
-  const known = [today, ...Object.keys(data.days), ...data.events.map((e) => e.date), ...data.upcoming.map((u) => u.date)].sort(), first = weekOf(known[0]);
+  const known = [today, ...Object.keys(data.days), ...data.events.map((e) => e.date), ...data.notes.map((n) => n.day), ...data.upcoming.map((u) => u.date)].sort(), first = weekOf(known[0]);
   return Array.from({ length: apart(first, weekOf(known.at(-1))) / 7 + 1 }, (_, i) => later(first, i * 7));
 };
 // 달력의 날짜 칸. 날짜 아래에 표시를 둔다. 일요일과 공휴일(`holidays`, 대체공휴일 포함)의 날짜는 빨간색이다.
@@ -201,10 +298,10 @@ const living = ({ heard, goal, sleep, move }, today) => {
 const seat = { day: "", plan: "" };
 
 // 홈 페이지(`page`)를 그리는 함수를 돌려준다. `home.ts`가 홈 값(`data`), 계좌 요약(`stock`), 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다.
-// `feed.act(body)`는 제안의 결정, 분류, 메모, 체크를 서버에 보내고, 처리했으면 `true`를, 아니면 이유를 돌려준다. 400번대는 결정할 제안이나 고칠 줄이 그사이 바뀐 경우다.
+// `feed.act(body)`는 제안의 결정, 분류, 메모, 체크, 지운 브리핑을 서버에 보내고, 처리했으면 `true`를, 아니면 이유를 돌려준다. 400번대는 결정할 제안이나 고칠 줄이 그사이 바뀐 경우다.
 export function homePage(page, feed) {
-  // 고른 상태. 날짜(`day`), 내 자산의 항목을 펼쳤는지(`open`), 보이는 일정 제안 수(`plans`), 확인할 거래 수(`reviews`)는 기기에 남기지 않는다. 금액 단위(`unit`)와 카드 사용액 빼기(`minus`)는 기기에 남긴다.
-  const { unit, minus } = assetView(), view = { day: seat.day, open: false, unit, minus, plans: FEW, reviews: SOME };
+  // 고른 상태. 날짜(`day`), 내 자산의 항목을 펼쳤는지(`open`), 보이는 일정 제안 수(`plans`), 확인할 거래 수(`reviews`), 지우고 있는 브리핑(`closed`)은 기기에 남기지 않는다. 금액 단위(`unit`)와 카드 사용액 빼기(`minus`)는 기기에 남긴다.
+  const { unit, minus } = assetView(), view = { day: seat.day, open: false, unit, minus, plans: FEW, reviews: SOME, closed: false };
   let last = null, today = "", weeks = [], box = null, drawn = "";
   const send = sender(feed.act);
 
@@ -223,7 +320,20 @@ export function homePage(page, feed) {
   };
   document.addEventListener("visibilitychange", skyView, { signal: life.signal });
   beat(1, skyView, () => true, life.signal)();
-  // 고른 날짜의 제목, 날씨, 목록. 매일 하는 일의 체크리스트와 일정을 시각 순서로 쓴다. 시각을 모르는 일정은 맨 뒤에 둔다.
+  // 사진은 칸이 화면에 보일 때 받는다.
+  const watch = new IntersectionObserver((seen) => seen.filter((one) => one.isIntersecting).forEach(({ target }) => { watch.unobserve(target); develop(target); }));
+  life.signal.addEventListener("abort", () => { watch.disconnect(); photos.clear(); }, { once: true });
+  // 고른 날짜의 메모. 글과 사진 아래에 쓴 시각을 쓰고, 오른쪽 단추로 고친다. 메모가 그대로면 다시 그리지 않아 받은 사진이 깜빡이지 않는다.
+  const noteList = () => {
+    const node = page.querySelector(".home-notes"), list = last.data.notes.filter((one) => one.day === view.day), now = JSON.stringify([view.day, list]);
+    if (node.now === now) return;
+    node.now = now;
+    node.innerHTML = (list.length ? `<mark>메모</mark>${rows(list.map((one) => `<div class="note"><div>${one.text && `<p>${assetText(one.text)}</p>`}${one.photos.length ? `<div class="photos">${one.photos.map(({ id }) => `<button type="button" class="photo" data-photo="${id}" aria-label="사진 크게 보기"><img alt=""></button>`).join("")}</div>` : ""}`
+      + `${one.time && `<small>${one.time}</small>`}</div><button type="button" class="edit" data-note="${one.id}" aria-label="메모 고치기">${PENCIL}</button></div>`))}` : "") + '<button type="button" class="write">메모 쓰기</button>';
+    watch.disconnect();
+    node.querySelectorAll("[data-photo]").forEach((box) => watch.observe(box));
+  };
+  // 고른 날짜의 제목, 날씨, 목록, 메모. 매일 하는 일의 체크리스트와 일정을 시각 순서로 쓴다. 시각을 모르는 일정은 맨 뒤에 둔다.
   const dayView = () => {
     const { data } = last, day = view.day, node = page.querySelector(".home-day .list");
     const block = (name, kind) => {
@@ -233,6 +343,7 @@ export function homePage(page, feed) {
     page.querySelector(".home-day h3").textContent = longDay(day);
     skyView();
     node.innerHTML = block("체크리스트", "checks") + block("일정", "events") || '<div class="empty">할 일이 없어요</div>';
+    noteList();
   };
   // 거래 절. 고른 날짜의 거래와 그날의 거래 예정을 작은 제목으로 나눠 쓴다.
   const tradeList = () => {
@@ -242,6 +353,13 @@ export function homePage(page, feed) {
       + `<mark>거래 예정</mark>${dues.length ? rows(dues.map((u) => soon(data, u))) : '<div class="empty">예정된 거래가 없어요</div>'}`;
   };
   const daily = () => { dayView(); tradeList(); };
+  // 오늘 브리핑. 은행·카드 알림과 같은 카드로 내 자산 위에 둔다. 지우면 바로 감추고, 서버가 적지 못하면 다시 보인다.
+  const briefing = () => {
+    const node = page.querySelector(".home-brief"), { briefing: one } = last.data;
+    if (!node) return;
+    node.innerHTML = !one || view.closed ? "" : card("green", "오늘 브리핑", '<button type="button" class="close" aria-label="브리핑 지우기">✕</button>', one.lead,
+      `<dl>${one.parts.map(({ name, lines }) => `<div><dt>${assetText(name)}</dt>${lines.map((line) => `<dd>${assetText(line)}</dd>`).join("")}</div>`).join("")}</dl>`);
+  };
   // 내 자산(`holding`)과 은행·카드 알림.
   const assets = () => {
     const { data, stock } = last, notices = data.notices.map((n) => card(NOTICE[n.kind]?.[0] || "orange", NOTICE[n.kind]?.[1] || "알림", since(n), n.text));
@@ -290,8 +408,8 @@ export function homePage(page, feed) {
     weeks = weeksOf(data, today);
     // 열어 둔 동안 날짜가 바뀌면 오늘을 보던 달력을 새 오늘로 옮긴다.
     if (view.day === before || !weeks.includes(weekOf(view.day))) view.day = today;
-    const calendar = `<div class="notices"></div><div class="home-assets"></div><div class="month"><button type="button" class="prev" aria-label="앞 주">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 주">${CARET}</button></div>`
-      + `<div class="home-key"><button type="button" class="today" hidden>오늘 보기</button><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>거래 예정</span></p></div><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><div class="home-day"><h3></h3>${WEATHER}<div class="list"></div></div>`;
+    const calendar = `<div class="notices"></div><div class="home-brief"></div><div class="home-assets"></div><div class="month"><button type="button" class="prev" aria-label="앞 주">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 주">${CARET}</button></div>`
+      + `<div class="home-key"><button type="button" class="today" hidden>오늘 보기</button><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>거래 예정</span></p></div><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><div class="home-day"><h3></h3>${WEATHER}<div class="list"></div><div class="home-notes"></div></div>`;
     const below = `${data.plans.length ? '<div class="plans"></div>' : ""}<h2>라이프</h2><div class="home-life">${living(data.life, today)}</div><h2>거래</h2><div class="home-trades"></div><button type="button" class="asset-trades">자산 상세 내역${CHEVRON}</button>`
       + (data.reviews.length ? '<h2>확인할 거래</h2><div class="reviews"></div>' : "");
     const asked = data.plans.findIndex((p) => p.id === seat.plan);
@@ -307,6 +425,7 @@ export function homePage(page, feed) {
     } else page.innerHTML = calendar + below;
     drawn = span;
     page.querySelector(".notices").innerHTML = lost(failed, data.time);
+    briefing();
     assets();
     planList();
     reviewList();
@@ -344,6 +463,18 @@ export function homePage(page, feed) {
       view.day = today;
       mark();
       return daily();
+    }
+    if (hit(".home-brief .close")) {
+      feelPress();
+      view.closed = true;
+      briefing();
+      return send({ action: "briefing", day: last.data.briefing.day }).then(() => { view.closed = false; briefing(); });
+    }
+    const shot = hit("[data-photo]"), edit = hit("[data-note]");
+    if (shot) return shot.classList.contains("lost") ? develop(shot) : shot.firstElementChild.src && viewer(shot.firstElementChild);
+    if (edit || hit(".write")) {
+      feelPress();
+      return noteSheet(view.day, edit && last.data.notes.find((one) => one.id === edit.dataset.note), feed.act);
     }
     const total = hit(".asset-sum"), pick = hit("[data-unit]");
     if (total) return hush(total);

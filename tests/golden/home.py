@@ -13,6 +13,8 @@
 - 지수 밖 종목은 나스닥 화면의 상세 보유 종목에만 있고, 지수 금액에 들어가지 않는다.
 - 홈 서버가 500·503·504를 답하면 이유와 다시 시도 단추를 쓰고, 답을 되찾으면 홈을 그린다. 그린 뒤에 끊기면 그린 값 위에 그 사실과 값의 시각을 쓴다.
 - 홈의 달력은 주를 넘긴다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓰고, 그 아래에 일정 제안을 알림 카드로 둔다. 거래 절은 누른 날짜의 거래와 거래 예정만 보인다.
+- 오늘 브리핑은 내 자산 위의 카드다. 지우면 바로 사라지고, 서버가 적지 못하면 다시 보인다. 브리핑이 없으면 자리도 없다.
+- 고른 날짜의 할 일 아래에 메모를 둔다. 글과 사진, 쓴 시각을 보이고, 메모가 없는 날에는 쓰기 단추만 둔다. 사진은 칸이 화면에 보일 때 한 번만 받고 기기에 남기지 않으며, 누르면 크게 본다. 메모 상자는 사진을 방향에 맞게 긴 변 1600px 이하로 줄여 위치 정보 없이 한 장씩 보낸다. 일부만 보냈으면 남은 사진만 다시 보내고, 홈을 다시 그려도 쓰던 글이 남고, 자판이 올라와도 글 칸과 단추가 보인다.
 - 고른 날짜의 제목과 할 일 사이에 날씨 블록을 둔다. 오늘은 현재 날씨를, 앞날은 예보를 쓰고, 지난 날짜와 날씨 값이 없을 때는 두지 않는다. 배경은 해 뜨고 지는 시각으로 나눈 시간대 다섯과 날씨 종류 일곱을 따른다. 흰 글씨와 배경의 대비는 4.5:1을 넘는다. 새 값을 받아도 배경의 움직임은 끊기지 않고, 다른 페이지를 보거나 미니 앱을 떠나면 멈춘다.
 - 자산 상세 내역 화면의 달력 단추는 거래 내역 화면과 같은 달력 상자를 연다. 하루나 기간, 한 달 전체를 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
 - 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
@@ -21,6 +23,7 @@
 - 폭 360px와 390px에서 가로로 넘치는 요소, 접힌 단추 글씨, 잘린 금액이 없다.
 """
 import argparse
+import base64
 import datetime as dt
 import io
 import json
@@ -30,7 +33,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
 import capture
@@ -66,6 +69,10 @@ def tight(server):
                          {"id": "x2", "date": "2026-11-11", "time": "11:12", "kind": "income", "source": "a1", "name": "큰 입금", "category": "기타 수입", "item": "", "amount": 987654321, "group": "g-x2"}]
     value["events"].append({"date": fixtures.TODAY, "time": "20:15", "title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 일정", "place": "이름이 긴 모임 장소", "state": "open"})
     value["plans"][0] |= {"title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 일정 제안의 이름", "place": "이름이 아주 길어서 한 줄에 다 들어가지 않는 모임 장소"}
+    value["notes"][1]["text"] = "띄어 쓰지 않은 긴 주소 https://example.com/" + "a" * 90 + " 뒤에도 글이 이어지고, " + "여러 줄에 걸쳐 쓴 하루의 기록. " * 8
+    value["notes"][1]["photos"] = [{"id": f"p{n}", "width": 1200, "height": 900} for n in range(7)]
+    value["briefing"]["lead"] = "오전에 회의가 있고 저녁에는 모임이 있어 바쁜 날이에요. 서류를 미리 챙기고 겉옷도 가져가는 편이 좋아요."
+    value["briefing"]["parts"] = [{"id": id, "name": name, "lines": ["이름이 길어서 한 줄에 다 들어가지 않는 일정이 19:00에 모임 장소에서 있어요."] * 3} for id, name in (("plans", "일정과 할 일"), ("money", "나갈 돈"), ("know", "알아둘 것"), ("weather", "날씨"), ("advice", "제안"))]
     fixtures.home_sums(value)
 
 
@@ -135,7 +142,7 @@ def pages(t: Bench) -> None:
     capture.turn(page, "투자")
     t.check("투자 페이지의 큰 제목", "투자" in page.locator("header").first.inner_text() and "자산" not in names(page), page.locator("header").first.inner_text())
     memory = stored(page)
-    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600")), memory[:200])
+    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600", "새로 생긴 가게", "겉옷")), memory[:200])
     context.close()
 
     server, context, page = t.open(flag=False)
@@ -313,8 +320,8 @@ def calendar(t: Bench) -> None:
     t.check("일정은 시각 순서이고 시각 없는 일정이 맨 뒤", times == ["10:30", "19:00", "시각 미정"], times)
     t.check("날짜 칸에는 날짜와 표시만 있다", cell("2026-11-24").locator(".plan").count() == 1 and cell("2026-11-25").locator(".due").count() == 1
             and page.locator(".home-weeks small, .page.home .home-total").count() == 0 and cell("2026-11-02").inner_text().strip() == "2" and "지출" not in cell("2026-11-02").get_attribute("aria-label"), cell("2026-11-02").inner_text())
-    order = page.evaluate("[...document.querySelectorAll('.page.home > *')].slice(0, 7).map((n) => n.classList[0])")
-    t.check("내 자산이 맨 위에 있고 달력이 그다음이다. 표시의 뜻은 요일 줄 위에 있다", order == ["notices", "home-assets", "month", "home-key", "week", "carousel", "home-day"] and "일정" in page.locator(".home-key").inner_text() and "거래 예정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
+    order = page.evaluate("[...document.querySelectorAll('.page.home > *')].slice(0, 8).map((n) => n.classList[0])")
+    t.check("오늘 브리핑, 내 자산, 달력의 차례다. 표시의 뜻은 요일 줄 위에 있다", order == ["notices", "home-brief", "home-assets", "month", "home-key", "week", "carousel", "home-day"] and "일정" in page.locator(".home-key").inner_text() and "거래 예정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
     red = page.evaluate("[...document.querySelectorAll('.home [data-day] b')].filter((b) => getComputedStyle(b).color === 'rgb(255, 92, 92)').map((b) => b.parentNode.dataset.day)")
     dates = page.evaluate("[...document.querySelectorAll('.home [data-day]')].map((node) => node.dataset.day)")
     t.check("일요일과 공휴일의 날짜만 빨간색", red == [date for date in dates if dt.date.fromisoformat(date).weekday() == 6 or date in server.home["holidays"]] and "2026-10-05" in red
@@ -382,7 +389,7 @@ def weather(t: Bench) -> None:
     def renew():
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         capture.settle(page, 300)
-    t.check("날짜 제목, 날씨, 할 일 순서", page.evaluate("[...document.querySelector('.home-day').children].map((n) => n.className || n.tagName)") == ["H3", "weather night clear", "list"], look())
+    t.check("날짜 제목, 날씨, 할 일, 메모 순서", page.evaluate("[...document.querySelector('.home-day').children].map((n) => n.className || n.tagName)") == ["H3", "weather night clear", "list", "home-notes"], look())
     t.check("오늘은 장소, 기온, 습도, 최고와 최저", text() == "가람시 나래구 다온동 0° 습도 47% 최고 8° 최저 −4°", text())
     memory = stored(page)
     t.check("기기에 장소와 날씨가 남지 않는다", "다온동" not in memory and "weather" not in memory, memory[:200])
@@ -417,7 +424,7 @@ def weather(t: Bench) -> None:
         before = box.is_visible()
         change()
         renew()
-        t.check(f"날씨 값이 {name} 블록을 두지 않는다", before and not box.is_visible() and page.locator(".home-day .rows").count() == 2)
+        t.check(f"날씨 값이 {name} 블록을 두지 않는다", before and not box.is_visible() and page.locator(".home-day .list .rows").count() == 2)
     context.close()
 
 
@@ -632,6 +639,166 @@ def bell(page) -> None:
     capture.settle(page)
 
 
+def briefing(t: Bench) -> None:
+    """오늘 브리핑 카드와 지우기."""
+    server, context, page = t.open()
+    box, close = page.locator(".home-brief"), page.locator(".home-brief .close")
+    text = box.inner_text()
+    t.check("오늘 브리핑은 요약과 갈래를 보인다", all(word in text for word in ("오늘 브리핑", "서류를 챙겨야", "일정과 할 일", "19:00에 저녁 모임", "겉옷")), text)
+    t.check("내 자산 위에 있고 화면의 반을 넘지 않는다", box.bounding_box()["y"] < page.locator(".home-assets").bounding_box()["y"] and box.bounding_box()["height"] < 400, box.bounding_box())
+    t.shot(page, "briefing-390")
+    held = []
+    context.route(f"{capture.HOME_URL}/act", lambda route: held.append(route))
+    close.click()
+    page.wait_for_timeout(200)
+    t.check("누르면 답을 기다리지 않고 사라진다", len(held) == 1 and box.bounding_box()["height"] == 0, len(held))
+    held[0].fulfill(status=503, body="", headers=capture.JSON_HEAD)
+    capture.settle(page)
+    t.check("서버가 적지 못하면 다시 나타나고 알린다", close.count() == 1 and page.locator(".toast").count() == 1)
+    context.unroute(f"{capture.HOME_URL}/act")
+    close.click()
+    capture.settle(page)
+    t.check("지운 브리핑을 보내고 자리도 없다", ("/act", {"action": "briefing", "day": fixtures.TODAY}) in server.home_asked and box.bounding_box()["height"] == 0, server.home_asked[-1])
+    page.reload(wait_until="networkidle")
+    capture.settle(page)
+    t.check("새로 열어도 보이지 않는다", "오늘 브리핑" not in page.locator(".page.home").inner_text())
+    context.close()
+
+
+def picture(size: tuple, turned: bool = False) -> dict:
+    """기기에서 고를 사진. 보이는 모양의 왼쪽 위가 빨간색이다. `turned`면 눕혀 저장하고 방향과 촬영한 곳을 적는다."""
+    image = Image.new("RGB", size, (70, 110, 140))
+    ImageDraw.Draw(image).rectangle((0, 0, size[0] // 3, size[1] // 3), fill=(220, 40, 40))
+    exif = Image.Exif()
+    if turned:
+        image = image.transpose(Image.Transpose.ROTATE_90)
+        exif[0x0112] = 6
+        exif.get_ifd(0x8825).update({1: "N", 2: (12.0, 34.0, 56.0)})
+    out = io.BytesIO()
+    image.save(out, "JPEG", exif=exif)
+    return {"name": "shot.jpg", "mimeType": "image/jpeg", "buffer": out.getvalue()}
+
+
+def notes(t: Bench) -> None:
+    """고른 날짜의 메모와 사진 보기, 쓰기, 고치기, 지우기."""
+    server, context, page = t.open()
+    box, sheet, ask = page.locator(".home-notes"), page.locator(".home-note"), page.locator(".home-confirm")
+    asked = lambda what: [body for path, body in server.home_asked if path == "/act" and body.get("do") == what]
+    shown = "(node) => [...node.querySelectorAll('img')].filter((img) => img.naturalWidth).length"
+    t.check("메모가 화면에 보이기 전에는 사진을 받지 않는다", not asked("photo"), asked("photo"))
+    page.evaluate("scrollTo(0, document.querySelector('.home-notes').getBoundingClientRect().top + scrollY - 90)")
+    capture.settle(page)
+    t.check("메모는 글, 사진, 쓴 시각을 보인다", "새로 생긴 가게" in box.inner_text() and "12:40" in box.inner_text() and box.evaluate(shown) == 3 and page.locator(".home-weeks [data-day]").first.locator(".marks").count() == 1, box.inner_text())
+    t.shot(page, "notes-390")
+    server.home["notices"] = [{"id": "n", "kind": "stale", "text": "새 알림이에요.", "date": fixtures.TODAY, "at": "2026-11-19T23:46:00+09:00"}]
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    t.check("홈을 다시 그려도 사진은 한 번만 받는다", sorted(one["photo"] for one in asked("photo")) == ["p1", "p2", "p3"] and box.evaluate(shown) == 3, asked("photo"))
+    t.check("메모와 사진은 기기에 남지 않는다", "점심" not in stored(page) and "base64" not in stored(page))
+    box.locator(".photo").first.click()
+    t.check("사진을 누르면 크게 본다", page.locator(".viewer img").evaluate("(img) => img.naturalWidth") > 800)
+    page.locator(".viewer").click()
+
+    page.locator('.home [data-day="2026-11-17"]').click()
+    t.check("쓴 시각을 모르는 메모는 글만 보인다", box.locator(".note").inner_text() == "우산을 두고 나왔다.\n돌아오는 길에 비가 그쳤다.", box.inner_text())
+    page.locator('.home [data-day="2026-11-18"]').click()
+    t.check("메모가 없는 날에는 쓰기 단추만 있다", box.inner_text() == "메모 쓰기", box.inner_text())
+    t.shot(page, "notes-none-390")
+
+    box.locator(".write").click()
+    area, save, state = sheet.locator("textarea"), sheet.locator(".send"), sheet.locator("[role=status]")
+    t.check("비어 있으면 저장할 수 없다", save.is_disabled() and "11월 18일 (수) 메모" in sheet.inner_text(), sheet.inner_text())
+    area.fill("쓰던 글")
+    server.home["notices"] = []
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    t.check("홈을 다시 그려도 쓰던 글이 남는다", area.input_value() == "쓰던 글")
+    page.mouse.click(5, 5)
+    t.check("저장하지 않은 글이 있으면 닫기 전에 묻는다", "저장하지 않고 닫을까요?" in ask.inner_text())
+    ask.locator(".no").click()
+    sheet.locator("input").set_input_files([picture((1800, 2400), True), picture((800, 600)), {"name": "broken.heic", "mimeType": "image/heic", "buffer": b"none"}])
+    page.wait_for_function("document.querySelectorAll('.home-note .photo').length === 2")
+    t.check("열지 못한 사진을 알린다", state.inner_text() == "사진 1장은 열 수 없는 형식이에요.", state.inner_text())
+    t.shot(page, "note-sheet-390")
+
+    # 둘째 사진만 답을 받지 못한다.
+    count, seen = [0], []
+    def second(route):
+        if (route.request.post_data_json or {}).get("do") != "attach":
+            return route.fallback()
+        count[0] += 1
+        seen.append(state.inner_text())
+        return route.fulfill(status=504, body="", headers=capture.JSON_HEAD) if count[0] == 2 else route.fallback()
+    context.route(f"{capture.HOME_URL}/act", second)
+    save.click()
+    page.wait_for_function("document.querySelector('.home-note [role=status]').textContent.includes('보내지 못했어요')")
+    t.check("보내는 동안 몇째 사진인지 보인다", seen == ["사진을 보내고 있어요. 1/2", "사진을 보내고 있어요. 2/2"], seen)
+    t.check("일부만 보내면 상자를 열어 두고 남은 수를 쓴다", state.inner_text().startswith("사진 1장을 보내지 못했어요") and sheet.locator(".photo.lost").count() == 1 and area.is_enabled(), state.inner_text())
+    t.shot(page, "note-lost-390")
+    save.click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    added, sent = asked("add"), asked("attach")
+    t.check("다시 저장하면 남은 사진만 보낸다", len(added) == 1 and (added[0]["day"], added[0]["text"]) == ("2026-11-18", "쓰던 글") and len(sent) == 2 and {one["id"] for one in sent} == {added[0]["id"]} and count == [3], (added, len(sent), count))
+    first = Image.open(io.BytesIO(base64.b64decode(sent[0]["data"])))
+    t.check("세로 사진은 바로 세우고 긴 변을 1600px로 줄이며 위치 정보를 뺀다", first.size == (1200, 1600) and not first.getexif() and first.getpixel((60, 60))[0] > 180 and first.getpixel((60, 1500))[0] < 120, (first.size, dict(first.getexif())))
+    t.check("작은 사진은 키우지 않는다", Image.open(io.BytesIO(base64.b64decode(sent[1]["data"]))).size == (800, 600))
+    t.check("쓴 메모가 그 날짜에 있다", "쓰던 글" in box.inner_text() and box.locator(".photo").count() == 2, box.inner_text())
+
+    box.locator(".edit").click()
+    page.wait_for_function("[...document.querySelectorAll('.home-note img')].every((img) => img.naturalWidth)")
+    page.evaluate("Object.defineProperty(visualViewport, 'height', { value: 330, configurable: true }); visualViewport.dispatchEvent(new Event('resize'))")
+    ends = page.evaluate("['h3', 'textarea', '.photos', '.act'].map((name) => { const at = document.querySelector('.home-note ' + name).getBoundingClientRect(); return [at.top, at.bottom, at.height]; })")
+    t.check("자판이 올라와도 제목, 글 칸, 사진, 단추가 모두 보인다", all(top >= 0 and bottom <= 330 and height >= 20 for top, bottom, height in ends) and all(a[1] <= b[0] for a, b in zip(ends, ends[1:])), ends)
+    t.shot(page, "note-keyboard-390")
+    area.fill("고친 글")
+    sheet.locator(".drop").first.click()
+    save.click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("고친 글과 뺀 사진을 보낸다", [one["text"] for one in asked("edit")] == ["고친 글"] and [one["photo"] for one in asked("detach")] == [sent[0]["photo"]] and "고친 글" in box.inner_text() and box.locator(".photo").count() == 1, box.inner_text())
+
+    box.locator(".edit").click()
+    sheet.locator(".remove").click()
+    t.check("지우기 전에 한 번 묻는다", "이 메모를 지울까요?" in ask.inner_text() and "사진 1장도" in ask.inner_text() and not asked("remove"), ask.inner_text())
+    t.shot(page, "note-remove-390")
+    ask.locator(".yes").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("지우면 메모가 없다", len(asked("remove")) == 1 and box.inner_text() == "메모 쓰기", box.inner_text())
+    box.locator(".write").click()
+    page.mouse.click(5, 5)
+    t.check("쓴 것이 없으면 묻지 않고 닫는다", sheet.count() == 0 and ask.count() == 0)
+    context.close()
+
+    # 사진을 받지 못한 칸은 누르면 다시 받고, 글을 저장하지 못하면 상자에 쓰던 글이 남는다.
+    server, context, page = t.open(width=360, setup=tight)
+    box, sheet, ask, state = page.locator(".home-notes"), page.locator(".home-note"), page.locator(".home-confirm"), page.locator(".home-note [role=status]")
+    server.home_status = 503
+    page.evaluate("scrollTo(0, document.querySelector('.home-notes').getBoundingClientRect().top + scrollY - 90)")
+    capture.settle(page)
+    t.check("받지 못한 사진은 다시 받기로 보인다", box.locator(".photo.lost").count() == 8, box.locator(".photo.lost").count())
+    box.locator(".edit").first.click()
+    out = page.evaluate("[...document.querySelectorAll('.home-note .card, .home-note :is(h3, textarea, .photos, .act, button)')].filter((n) => !n.matches('.drop')).map((n) => [n.className || n.tagName, n.getBoundingClientRect()]).filter(([, at]) => at.left < 0 || at.right > 360 || at.top < 0 || at.bottom > 800).map(([name]) => name)")
+    t.check("사진과 글이 많아도 메모 상자가 360px 화면 안에 있다", not out, out)
+    t.shot(page, "note-many-360")
+    sheet.locator(".close").click()
+    box.locator(".write").click()
+    sheet.locator("textarea").fill("남을 글")
+    sheet.locator(".send").click()
+    capture.settle(page)
+    t.check("저장하지 못하면 알리고 글이 남는다", state.inner_text() == "저장하지 못했어요. 다시 눌러 주세요." and sheet.locator("textarea").input_value() == "남을 글", sheet.inner_text())
+    sheet.locator(".close").click()
+    ask.locator(".yes").click()
+    # 홈 값이 돌아와 메모를 다시 그리면 사진도 저절로 받으므로, 홈 값은 계속 막아 둔다.
+    context.route(f"{capture.HOME_URL}/", lambda route: route.fulfill(status=503, body="", headers=capture.JSON_HEAD))
+    server.home_status = None
+    box.locator(".photo").first.click()
+    capture.settle(page)
+    t.check("누르면 크게 보지 않고 다시 받는다", box.locator(".photo").first.locator("img").evaluate("(img) => img.naturalWidth > 0") and page.locator(".viewer").count() == 0)
+    context.close()
+
+
 def ledger(page) -> None:
     """홈의 자산 상세 내역 단추로 자산 상세 내역 화면을 연다."""
     page.locator(".home .asset-trades").dispatch_event("click")
@@ -663,7 +830,7 @@ def monthly(t: Bench) -> None:
     t.check("달력은 첫 거래가 있는 달에서 멈춘다", title.inner_text() == "8월 전체" and page.locator(".period-card .prev").is_disabled(), title.inner_text())
     page.locator(".period-card .close").click()
     memory = stored(page)
-    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600")), memory[:200])
+    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600", "새로 생긴 가게", "겉옷")), memory[:200])
     page.reload(wait_until="networkidle")
     capture.settle(page)
     t.check("새로 고쳐도 보던 달을 연다", title.inner_text() == "8월 전체", title.all_inner_texts())
@@ -1600,7 +1767,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, weather, skies, drift, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
 
 
 def main() -> int:

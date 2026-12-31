@@ -5,14 +5,18 @@
 계좌 값과 신호등 값은 손으로 지어낸 상수와 고정 시드의 난수로 만들고, 실시간 체결가는 `r/market.json` 지도의 공개 종가에 종목마다 고정한 비율을 곱해 만든다.
 실제 계좌, 토스, Worker, 소유자 ID는 읽지 않는다. 모든 시각은 `NOW` 하나에서 나온다.
 """
+import base64
 import datetime as dt
 import html
+import io
 import json
 import math
 import random
 import re
 import zlib
 from pathlib import Path
+
+from PIL import Image, ImageDraw
 
 KST = dt.timezone(dt.timedelta(hours=9))
 NEW_YORK = dt.timezone(dt.timedelta(hours=-5))
@@ -183,7 +187,27 @@ def home() -> dict:
         "worth": HOME_WORTH,
         "life": life(),
         "weather": weather(),
+        "notes": [{"id": "n1", "day": "2026-11-17", "time": "", "text": "우산을 두고 나왔다.\n돌아오는 길에 비가 그쳤다.", "photos": []},
+                  {"id": "n2", "day": TODAY, "time": "12:40", "text": "새로 생긴 가게에서 점심. 국물이 진하고 자리가 넓어서 다음에 또 와야지.", "photos": [{"id": "p1", "width": 1200, "height": 900}, {"id": "p2", "width": 900, "height": 1200}]},
+                  {"id": "n3", "day": TODAY, "time": "21:05", "text": "", "photos": [{"id": "p3", "width": 1600, "height": 1000}]}],
+        "briefing": {"day": TODAY, "lead": "저녁에 모임이 있고, 서류를 챙겨야 하는 날이에요.", "parts": [
+            {"id": "plans", "name": "일정과 할 일", "lines": ["10:30에 회의실에서 정기 회의가 있어요.", "19:00에 저녁 모임이 있어요."]},
+            {"id": "money", "name": "나갈 돈", "lines": ["오늘 나갈 돈은 정기 상대 둘 35,000원이에요."]},
+            {"id": "weather", "name": "날씨", "lines": ["맑고 낮 최고 8도예요."]},
+            {"id": "advice", "name": "제안", "lines": ["저녁에는 추우니 겉옷을 챙기면 좋아요."]}]},
     })
+
+
+def photo(id: str) -> str:
+    """메모 사진의 내용(JPEG base64). 번호마다 색이 다른 바탕에 도형을 그린다."""
+    seed = zlib.crc32(id.encode())
+    image = Image.new("RGB", (900, 900) if seed % 2 else (1200, 800), (60 + seed % 120, 70 + seed // 7 % 120, 90 + seed // 49 % 120))
+    pen = ImageDraw.Draw(image)
+    pen.ellipse((180, 160, 620, 600), fill=(235, 205, 140))
+    pen.polygon([(520, 760), (700, 330), (880, 760)], fill=(70, 120, 95))
+    out = io.BytesIO()
+    image.save(out, "JPEG")
+    return base64.b64encode(out.getvalue()).decode()
 
 
 def weather() -> dict:
@@ -346,7 +370,7 @@ def home_sums(value: dict) -> dict:
 
 
 def home_act(kept: dict, body: str) -> dict:
-    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다."""
+    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다. 날짜의 메모와 사진, 지운 브리핑도 서버처럼 적는다."""
     asked = json.loads(body)
     def sort(group, category):
         for e in kept["entries"]:
@@ -368,9 +392,29 @@ def home_act(kept: dict, body: str) -> dict:
         found["state"] = "done" if asked["done"] else "open" if asked["date"] == TODAY else "missed"
     elif asked["action"] == "memo":
         kept["memos"] = [m for m in kept["memos"] if m["target"] != asked["target"]] + [{"target": asked["target"], "text": asked["text"], "state": "reading", "reply": ""}]
+    elif asked["action"] == "briefing":
+        kept["briefing"] = None
+    elif asked["action"] == "note":
+        home_note(kept, asked)
     else:
         sort(asked["group"], asked["category"])
     return home_sums(kept)
+
+
+def home_note(kept: dict, asked: dict) -> None:
+    """날짜의 메모 요청 하나를 홈 값에 적는다. 시각은 오늘 쓴 메모에만 적는다."""
+    note = next((one for one in kept["notes"] if one["id"] == asked["id"]), None)
+    if asked["do"] == "add" and not note:
+        kept["notes"].append({"id": asked["id"], "day": asked["day"], "time": f"{NOW.astimezone(KST):%H:%M}" if asked["day"] == TODAY else "", "text": asked["text"], "photos": []})
+    elif asked["do"] == "edit":
+        note["text"] = asked["text"]
+    elif asked["do"] == "remove":
+        kept["notes"].remove(note)
+    elif asked["do"] == "detach":
+        note["photos"] = [one for one in note["photos"] if one["id"] != asked["photo"]]
+    elif asked["do"] == "attach" and asked["photo"] not in [one["id"] for one in note["photos"]]:
+        width, height = Image.open(io.BytesIO(base64.b64decode(asked["data"]))).size
+        note["photos"].append({"id": asked["photo"], "width": width, "height": height})
 
 
 def home_read(kept: dict) -> dict:
