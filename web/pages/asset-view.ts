@@ -68,10 +68,8 @@ const overruled = (data, index) => {
   const pressed = data.decisions?.date === request.date ? data.decisions.sectors?.[forced]?.decision : null;
   return (pressed ?? (request.sectors?.[forced]?.status === "approved" ? "approve" : null)) === "approve";
 };
-// 신호등 카드 한 장의 속. 신호등 색(`color`)과 이름(`name`), 한 문단(`text`)을 쓴다.
-const gateBody = (color, name, text) => `<div class="gate"><i class="lamp ${color}"></i><div><strong>${name}</strong><p>${assetText(text)}</p></div></div>`;
 // 수기 요청의 설명 한 문단. SGOV 매도액과 지수마다 투입 몫의 매수액을 고른 단위(`unit`)로 쓰고, 원 금액을 요약을 만든 시각의 환율(`rate`)로 달러로 바꾼다.
-// 알림 카드와 거래 내역 화면의 수기 요청 블록이 같은 문단을 쓴다.
+// 알림 화면과 거래 내역 화면의 수기 요청 블록이 같은 문단을 쓴다.
 const instructedText = (data, unit) => {
   const money = (krw) => assetMoney(unit === "KRW" ? krw : krw / data.rate, unit), orders = data.trades.instructed.orders;
   const sold = orders.filter((o) => o.symbol === "SGOV" && o.side === "SELL").reduce((sum, o) => sum + o.krw, 0);
@@ -80,48 +78,37 @@ const instructedText = (data, unit) => {
   return `대기자금(SGOV) ${money(sold)}을 팔아 ${shares.join(", ")}을 넣는다.`;
 };
 // 수기 리밸런싱 요청서의 설명 한 문단. 게이트에 막힌 지수(`index`)를 게이트와 관계없이 목표 배율 쪽으로 옮긴다는 것과 현재·목표 배율을 쓴다.
-// 알림 카드와 거래 내역 화면의 요청 블록이 같은 문단을 쓴다.
+// 알림 화면과 거래 내역 화면의 요청 블록이 같은 문단을 쓴다.
 const forcedText = (data, index) => {
   const { current, target } = data.trades.forced[index];
   const shift = current != null && target != null ? ` 배율을 ${current.toFixed(3)}배에서 목표 ${target.toFixed(3)}배 쪽으로` : "";
   return `게이트와 관계없이 ${INDEX_TITLE[index]}${shift} 옮긴다. 한 번에 옮기는 폭은 1회 이동 천장을 지킨다.`;
 };
-// 알림 카드 묶음. 내 투자 큰 값 아래에 카드 한 장씩을 옆으로 이어 놓고, 다음 카드가 오른쪽 끝에 조금 보이게 한다. 순서는 주문 요청, 집행 신호등이다.
-// 주문 요청 카드는 그날 승인 요청이 집행 시각(`run_at`) 전일 때만 두고, 초록 신호등과 "23:30 리밸런싱 주문 요청"처럼 집행 시각을 앞에 붙인 요청 이름 아래에
+// 지수 하나의 투자 알림 목록. 알림 화면(`home-view.ts` `alertsPage`)이 쓴다. 순서는 주문 요청, 집행 신호등이다.
+// 주문 요청 알림은 그날 승인 요청이 집행 시각(`run_at`) 전일 때만 두고, 초록 신호등과 "23:30 리밸런싱 주문 요청"처럼 집행 시각을 앞에 붙인 요청 이름 아래에
 // 거래 내역 화면의 그 요청 블록과 같은 설명 문단을 쓴다. 리밸런싱 요청은 블록의 이유(`reason`)를, 수기 요청은 `instructedText`를,
 // 사용자가 거래 내역 화면에서 [수기 요청]을 눌러 승인한 수기 리밸런싱 요청은 `forcedText`를 쓴다.
-// 집행 신호등 카드는 가장 늦은 날의 게이트 판정(`assetGate`)이 주황이나 빨강일 때만 둔다. 초록이면 주문 요청 카드가 그날 집행을 알리고,
-// 그날 그 지수의 수기 리밸런싱 요청을 승인했으면(`overruled`) 집행 시각 전에는 그 요청 카드가 게이트 판정을 대신하고, 집행 시각 뒤에는 다음 판정 전까지 카드를 두지 않는다.
-// 카드는 신호등 색과 관계없이 모두 지수색 테두리를 두른다.
-// 카드를 누르면 주문 요청 절을 맨 위에 둔 거래 내역 화면을 연다. 오른쪽 위 ✕는 결정을 바꾸지 않고 그 카드만 걷으며, 걷은 카드는 날짜와 함께 기기에 남긴다(`asset-asks`).
-// 알림 화면의 목록(`home-view.ts` `alertsPage`)도 같은 카드 값(`askCards`)을 쓰고, 걷은 카드까지 모두(`all`) 쓴다. 두 지수에 같은 카드로 두는 수기 요청은 `both`가 참이다.
-const ASKS = "asset-asks";
-export const askCards = (data, index, unit, all = false) => {
-  const trades = data.trades, request = trades?.request, cards = [];
+// 집행 신호등 알림은 가장 늦은 날의 게이트 판정(`assetGate`)이 주황이나 빨강일 때만 둔다. 초록이면 주문 요청 알림이 그날 집행을 알리고,
+// 그날 그 지수의 수기 리밸런싱 요청을 승인했으면(`overruled`) 집행 시각 전에는 그 요청 알림이 게이트 판정을 대신하고, 집행 시각 뒤에는 다음 판정 전까지 알림을 두지 않는다.
+// 두 지수에 같은 알림으로 두는 수기 요청은 `both`가 참이다.
+export const askList = (data, index) => {
+  const trades = data.trades, request = trades?.request, asks = [];
   if (request && Date.now() < Date.parse(`${request.run_at}:00+09:00`)) {
     const at = request.run_at.slice(11, 16);
     const block = request.sectors?.[index]?.order_count > 0 && (trades.sectors?.[index] || []).find((b) => b.date === request.date && b.source === "llm");
-    if (block) cards.push([request.date, index, "green", `${at} 리밸런싱 주문 요청`, block.reason || ""]);
-    if (trades.instructed && request.sectors?.instructed?.order_count > 0) cards.push([request.date, "instructed", "green", `${at} 수기 주문 요청`, instructedText(data, unit)]);
-    // 수기 리밸런싱 요청서는 사용자가 [수기 요청]을 눌러 승인한 뒤에만 카드로 둔다.
-    if (overruled(data, index)) cards.push([request.date, `forced-${index}`, "green", `${at} 수기 리밸런싱 주문 요청`, forcedText(data, index)]);
+    if (block) asks.push([request.date, index, "green", `${at} 리밸런싱 주문 요청`, block.reason || ""]);
+    if (trades.instructed && request.sectors?.instructed?.order_count > 0) asks.push([request.date, "instructed", "green", `${at} 수기 주문 요청`, instructedText(data, "KRW")]);
+    // 수기 리밸런싱 요청서는 사용자가 [수기 요청]을 눌러 승인한 뒤에만 알림으로 둔다.
+    if (overruled(data, index)) asks.push([request.date, `forced-${index}`, "green", `${at} 수기 리밸런싱 주문 요청`, forcedText(data, index)]);
   }
-  // 수기 리밸런싱 요청을 승인한 지수는 집행 시각 전에는 그 요청 카드가, 집행 시각이 지난 뒤에는 다음 판정 전까지 아무 카드도 게이트 판정을 대신한다.
+  // 수기 리밸런싱 요청을 승인한 지수는 집행 시각 전에는 그 요청 알림이, 집행 시각이 지난 뒤에는 다음 판정 전까지 아무 알림도 게이트 판정을 대신한다.
   const gate = assetGate(trades?.signal, index);
-  if (gate && gate.color !== "green" && !overruled(data, index)) cards.push([trades.signal.date, `gate-${index}`, gate.color, gate.name, gate.reason]);
-  const hidden = all ? [] : kept(ASKS) || [];
-  return cards.map(([date, key, color, name, text]) => ({ ask: `${date}:${key}`, index, both: key === "instructed", color, name, text })).filter(({ ask }) => !hidden.includes(ask));
+  if (gate && gate.color !== "green" && !overruled(data, index)) asks.push([trades.signal.date, `gate-${index}`, gate.color, gate.name, gate.reason]);
+  return asks.map(([date, key, color, name, text]) => ({ ask: `${date}:${key}`, index, both: key === "instructed", color, name, text }));
 };
-const askStrip = (cards) => (cards.length ? '<div class="carousel asks"><div class="track">' + cards.map(({ ask, color, name, text }) =>
-  `<div class="slide"><div class="signal" role="button" tabindex="0" data-ask="${ask}">`
-  + '<button type="button" class="hide" aria-label="이 알림 끄기"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">'
-    + '<path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>'
-  + `${gateBody(color, name, text)}</div></div>`).join("") + "</div></div>" : "");
-// 걷은 알림 카드(`날짜:카드`)를 기기의 목록에 더한다. 목록은 최근 30장만 남긴다.
-// 읽은 알림의 번호 목록. 알림 화면에서 누른 알림과, 투자 페이지에서 누르거나 걷은 알림을 적는다. 적으면 알림 단추의 빨간 점을 다시 그리게 한다(`READ`). 목록은 최근 100개만 남긴다.
+// 읽은 알림의 번호 목록. 알림 화면에서 누른 알림을 적는다. 적으면 알림 단추의 빨간 점을 다시 그리게 한다(`READ`). 목록은 최근 100개만 남긴다.
 export const wasRead = (id) => (kept(READ) || []).includes(id);
 export const read = (id) => { keep(READ, [...new Set([...(kept(READ) || []), id])].slice(-100)); document.dispatchEvent(new Event(READ)); };
-const hideAsk = (ask) => keep(ASKS, [...(kept(ASKS) || []), ask].slice(-30));
 // 시각 `time`의 기준 시각 글씨. 요약 절의 그림 카드처럼 "정규장, 2026.11.21. 23:43 KST"로 쓰고, 뉴욕 시각으로 세션을 정해 그 세션의 색으로 칠한다.
 // 04:00~09:30 ET는 프리마켓, 09:30~16:00 ET는 정규장이고, 그 밖은 애프터마켓이다.
 // 선물 시간대의 주간거래 체결가이면(`futures`) 종목 상세 주가 카드처럼 "주간거래, 2026.11.24. 13:05 KST"라고 회색으로 쓴다. 체결가가 멈춘 휴장이면(`stale`) "휴장"과 지금 시각을 쓴다.
@@ -335,7 +322,7 @@ export function assetPage(page) {
   const view = { ...assetView(), card: 0 }, remember = () => assetRemember({ unit: view.unit, judge: view.judge, money: view.money, since: view.since });
   let last = null;
   // 첫 절 내 투자는 보고 있는 리포트 지수의 종목(`sector`)만 모아 평가금 합계를 쓰고, 그 아래 회색 글씨로 그 합계가 총자산(`assetWhole`)에서 차지하는 비중을 쓴다. 홈 값이 없으면 비중 자리에 그 사실을 쓴다. `lost`는 홈 값을 받지 못했는지다.
-  // 그 아래에는 알림 카드 묶음(주문 요청과 집행 신호등)과 그림 카드를 둔다. 금액은 제목 오른쪽 단위 단추로 고른 단위로 쓰고, 계좌 요약과 홈 값을 새로 받을 때마다 다시 쓴다. 총자산의 항목은 자산 상세 내역 화면(`home-view.ts` `holding`)에 있다.
+  // 그 아래에는 그림 카드를 둔다. 금액은 제목 오른쪽 단위 단추로 고른 단위로 쓰고, 계좌 요약과 홈 값을 새로 받을 때마다 다시 쓴다. 총자산의 항목은 자산 상세 내역 화면(`home-view.ts` `holding`)에 있다.
   // 둘째 절 상세 보유 종목은 같은 지수의 종목을 쓰고, 그 아래 거래 내역 단추를 둔다.
   // 어느 지수에도 들지 않는 종목(`sector`가 없는 종목)은 나스닥 화면의 종목 줄 끝에만 보이고, 그림 카드의 배율과 수익률에 넣지 않는다.
   // 그림 카드에서 고른 날짜는 화면을 닫을 때까지 기억해, 새 계좌 요약을 받아 다시 그려도 그 날짜로 그린다.
@@ -356,7 +343,7 @@ export function assetPage(page) {
     const home = homeHeld(), whole = home ? assetWhole(home, data) : 0, value = mine.reduce((sum, it) => sum + it.value, 0);
     const share = home ? `총자산 대비 ${+(whole > 0 ? value / into(whole, "KRW") * 100 : 0).toFixed(1)}%` : lost ? "은행 값을 받지 못해 비중을 셈하지 못했다" : "은행 값을 불러오는 중이다";
     const item = (it, sub) => assetRow(assetText(it.name), sub, assetMoney(it.value, unit), change(it.profit, it.rate));
-    page.innerHTML = `<h2 class="asset-head">내 투자${assetUnits(unit)}</h2>${assetSum(`<b>${assetMoney(value, unit)}</b><span class="share">${share}</span>`)}${askStrip(askCards(data, index, unit))}<h2>상세 보유 종목</h2>`
+    page.innerHTML = `<h2 class="asset-head">내 투자${assetUnits(unit)}</h2>${assetSum(`<b>${assetMoney(value, unit)}</b><span class="share">${share}</span>`)}<h2>상세 보유 종목</h2>`
       + (mine.length ? mine.map((it) => item(it, assetShares(it.quantity))).join("") : `<p class="status">${INDEX_NAME[index]} 종목을 들고 있지 않다.</p>`)
       + apart.map((it) => item(it, `${assetShares(it.quantity)} · 배율 계산 제외`)).join("")
       + `<button type="button" class="asset-trades">거래 내역${CHEVRON}</button>`;
@@ -366,7 +353,7 @@ export function assetPage(page) {
     const current = capital > 0 && sector.every((item) => Number.isFinite(item.multiple)) ? sector.reduce((sum, item) => sum + item.value * item.multiple, 0) / capital : null;
     const base = data.performance?.sectors?.[index], perf = base?.leverage ? { ...base, leverage: { ...base.leverage, current } } : base;
     const cards = assetCards(perf, index, { live: data.live?.time || data.time, futures: data.live?.futures, rate }, pin, view, remember);
-    const above = page.querySelector(".asks") || page.querySelector(".asset-sum");
+    const above = page.querySelector(".asset-sum");
     if (!cards.length) return above.insertAdjacentHTML("afterend", '<p class="status">그림 값이 아직 없다.</p>');
     // 그림 카드 위에는 카드 이름 탭 줄을 둔다(`tabLine`). 탭을 누르면 그 카드로 넘기고, 넘기면 보고 있는 카드의 탭을 고른 탭으로 쓴다.
     // 카드마다의 맥락 글씨(세션 이름과 기준 시각)는 카드에서 빼 탭 줄 아래 줄(`meta`)에 모으고, 보고 있는 카드의 글씨만 보인다.
@@ -415,13 +402,8 @@ export function assetPage(page) {
   page.addEventListener("click", (event) => {
     const unit = event.target.closest("[data-unit]");
     if (unit && unit.dataset.unit !== view.unit) { feelSlide(); view.unit = unit.dataset.unit; remember(); fill(...last); }
-    const hide = event.target.closest(".asks .hide");
-    const ask = event.target.closest(".asks [data-ask]");
-    if (ask) read(ask.dataset.ask);
-    if (hide) { feelPress(); hideAsk(ask.dataset.ask); return fill(...last); }
-    if (ask || event.target.closest(".asset-trades")) { feelPress(); visit(key, { trades: key.split("-")[1] }); }
-    const sum = event.target.closest(".asset-sum");
-    if (sum) hush();
+    if (event.target.closest(".asset-trades")) { feelPress(); visit(key, { trades: key.split("-")[1] }); }
+    if (event.target.closest(".asset-sum")) hush();
   });
   // 홈에서 금액 단위를 바꾸면 같은 단위로 다시 쓴다.
   document.addEventListener(ASSET_LOOK, () => {
@@ -434,7 +416,7 @@ export function assetPage(page) {
 }
 
 // 거래 내역 화면의 주문 요청 절과 거래 내역 절. 주문 요청 절은 맨 위에 그 지수의 집행 신호등 카드를 주황이나 빨강일 때만 두고, 그 아래에 요청 블록을 둔다.
-// 주문 요청 절의 카드는 모두 알림 카드와 같은 머리(신호등, 제목, 오른쪽 날짜)와 같은 설명 상자를 쓴다. 블록의 출처(`source`)마다 카드 오른쪽 위 스티커 글씨를 두고, 출처가 없는 옛 블록은 스티커를 두지 않는다.
+// 주문 요청 절의 카드는 모두 같은 머리(신호등, 제목, 오른쪽 날짜)와 같은 설명 상자를 쓴다. 블록의 출처(`source`)마다 카드 오른쪽 위 스티커 글씨를 두고, 출처가 없는 옛 블록은 스티커를 두지 않는다.
 // 새 출처는 이 표와 서버의 출처 판정(`trades.py`)에만 더한다. 필터는 "전체"와 이 표의 출처 순서다.
 export const TRADE_SOURCE = { llm: "LLM 매수", manual: "일반 매수" };
 // 거래 내역 절 제목 오른쪽에 출처 필터 드롭다운과 금액 단위 단추를 둔다. 드롭다운은 고른 필터 이름과 아래 꺽쇠를 쓰고, 누르면 그 아래에 필터 목록을 펼친다.
@@ -620,7 +602,7 @@ export function tradesView(page, index) {
           || `${clock(asked.run_at)}까지 취소하지 않으면 그대로 집행한다.`}</p>`
         + `<div class="act"><button type="button" data-decision="cancel"${state === "rejected" ? ' class="on" disabled' : ""}>${state === "rejected" ? "취소함" : "취소"}</button>`
         + `<button type="button" data-decision="approve"${state === "approved" ? ' class="on" disabled' : ""}>${state === "approved" ? "승인함" : "승인"}</button></div>` : "";
-      // 주문 요청 절의 블록은 알림 카드와 같은 머리(신호등과 "23:30 리밸런싱 주문 요청" 같은 제목, 오른쪽 날짜)를 쓰고, 지난 블록은 날짜와 출처 스티커를 쓴다.
+      // 주문 요청 절의 블록은 집행 신호등 카드와 같은 머리(신호등과 "23:30 리밸런싱 주문 요청" 같은 제목, 오른쪽 날짜)를 쓰고, 지난 블록은 날짜와 출처 스티커를 쓴다.
       const top = live ? head(b.date, "green", `${clock(asked.run_at)} ${{ instructed: "수기", forced: "수기 리밸런싱" }[b.source] ?? "리밸런싱"} 주문 요청`)
         : `<div class="top"><b>${day(b.date)}</b>` + (TRADE_SOURCE[b.source] ? `<span class="badge ${b.source}">${TRADE_SOURCE[b.source]}</span>` : "") + "</div>";
       return `<div class="trade" data-date="${b.date}" data-sector="${key}">${top}`

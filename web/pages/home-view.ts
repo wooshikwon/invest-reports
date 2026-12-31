@@ -1,6 +1,6 @@
 // @ts-nocheck
 import "./home-view.css";
-import { ASSET_LOOK, CALENDAR, CARET, CHECK, CHEVRON, askCards, assetDay, assetMoney, assetRemember, assetRow, assetSum, assetText, assetUnits, assetView, assetWhole, dateSheet, hush, read, wasRead } from "./asset-view";
+import { ASSET_LOOK, CALENDAR, CARET, CHECK, CHEVRON, askList, assetDay, assetMoney, assetRemember, assetRow, assetSum, assetText, assetUnits, assetView, assetWhole, dateSheet, hush, read, wasRead } from "./asset-view";
 import { gaugeCard, indexInk } from "../shared/card";
 import { INDEX_NAME } from "../shared/chrome";
 import { weekday } from "../shared/format";
@@ -42,16 +42,18 @@ const more = (list, name, count) => (list.length > count ? `<div class="news-box
 // 거래 줄. 홈의 거래 절과 자산 상세 내역 화면이 함께 쓴다.
 const sourceName = ({ accounts, cards }, id) => [...accounts, ...cards].find((source) => source.id === id)?.name || "";
 const plus = (v, kind) => (kind === "income" ? `<span class="up">+${won(v)}</span>` : `−${won(v)}`);
-// 거래 한 줄. 이름 아래에 날짜와 시각, 산 물건(`item`)을, 금액 아래에 결제한 계좌나 카드를 쓴다. 분류는 거래 상자에만 쓴다. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다.
+// 거래 줄의 날짜. "MM/DD"로 쓴다.
+const slashDay = (day) => day.slice(5).replace("-", "/");
+// 거래 한 줄. 이름 아래에 날짜와 시각("MM/DD HH:MM"), 산 물건(`item`)을, 금액 아래에 결제한 계좌나 카드를 쓴다. 분류는 거래 상자에만 쓴다. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다.
 // 분류를 바꿀 수 있는 거래(`group`이 있는 거래)와 본인 이체, 카드 대금을 누르면 거래 상자를 연다. 날짜를 따로 쓴 목록에서는 날짜를 뺀다(`dated`).
 const entry = (data, e, dated = true) => {
   const aside = ASIDE[e.kind], unsorted = !aside && e.category === UNSORTED, name = assetText(e.name) + (unsorted ? `<span class="badge">${UNSORTED}</span>` : "");
-  const sub = join(dated && assetDay(e.date), e.time, assetText(e.item));
+  const sub = join([dated && slashDay(e.date), e.time].filter(Boolean).join(" "), assetText(e.item));
   const row = assetRow(name, sub, aside ? won(e.amount) : e.name === UNREAD && !e.amount ? "금액 모름" : plus(e.amount, e.kind), assetText(sourceName(data, e.source)));
   return row.replace('"asset-item"', `"asset-item${aside ? " aside" : ""}"${e.group || aside ? ` role="button" tabindex="0" data-entry="${data.entries.indexOf(e)}"` : ""}`);
 };
 // 거래 예정 한 줄. 금액 아래에 돈이 나갈 계좌나 카드를 쓴다.
-const soon = (data, u) => assetRow(assetText(u.name), assetDay(u.date), `−${won(u.amount)}`, assetText(sourceName(data, u.source)));
+const soon = (data, u) => assetRow(assetText(u.name), slashDay(u.date), `−${won(u.amount)}`, assetText(sourceName(data, u.source)));
 // 정기 지출 항목. 매월, 매주, 매년(`cycle`)마다 건수와 합계를 쓴 단추를 두고, 누르면 그 아래에 항목을 펼친다(`unfolded`). 항목마다 이름 아래에 결제일과 종료일을, 금액 아래에 결제한 계좌나 카드를 쓴다.
 const regulars = (data, unfolded) => [...new Set(data.regulars.map((r) => r.cycle))].map((cycle) => {
   const list = data.regulars.filter((r) => r.cycle === cycle), total = sum(list, (r) => r.amount), on = unfolded.includes(cycle);
@@ -498,11 +500,11 @@ const holding = (data, stock, view) => {
     + `<button type="button" class="asset-more" aria-expanded="${view.open}">${view.open ? "접기" : "자세히 보기"}${CARET}</button><div class="asset-parts"${view.open ? "" : " hidden"}>${part("은행 잔고", bank)}${part("출금 전 카드 사용액", owed, stock && view.minus)}${held}</div>`;
 };
 
-// 알림 목록. 은행·카드 알림(대금 미납, 잔고 부족), 두 지수의 투자 알림, 일정 제안, 오래된 값 알림 순서이고, 투자 페이지에서 걷은 알림도 넣는다.
+// 알림 목록. 은행·카드 알림(대금 미납, 잔고 부족), 두 지수의 투자 알림, 일정 제안, 오래된 값 알림 순서다.
 const alerts = (data, stock) => {
   const money = (late) => data.notices.filter((n) => (n.kind === "stale") === late).map((n) => ({ id: n.id, link: `data-month="${(n.date || seoulToday()).slice(0, 7)}"`,
     color: NOTICE[n.kind]?.[0] || "orange", name: NOTICE[n.kind]?.[1] || "알림", text: n.text, foot: join(n.date && assetDay(n.date), n.amount && won(n.amount)) }));
-  const asks = Object.keys(INDEX_NAME).flatMap((index) => (stock ? askCards(stock, index, "KRW", true) : [])).filter((c, i, list) => list.findIndex(({ ask }) => ask === c.ask) === i)
+  const asks = Object.keys(INDEX_NAME).flatMap((index) => (stock ? askList(stock, index) : [])).filter((c, i, list) => list.findIndex(({ ask }) => ask === c.ask) === i)
     .map((c) => ({ ...c, id: c.ask, link: `data-index="${c.index}"`, foot: assetDay(c.ask.slice(0, 10)) + (c.both ? Object.keys(INDEX_NAME) : [c.index]).map((index) => `<span class="ticker">${INDEX_NAME[index]}</span>`).join("") }));
   const plans = data.plans.map((p) => ({ id: `plan-${p.id}`, link: `data-plan="${p.id}" data-day="${p.date}"`, color: "orange", name: "일정 제안", text: planWords(p)[1], foot: planWords(p)[0] }));
   return [...money(false), ...asks, ...plans, ...money(true)];

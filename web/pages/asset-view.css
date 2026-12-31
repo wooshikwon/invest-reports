@@ -1,7 +1,7 @@
 /* 투자 페이지의 첫 절 내 투자는 제목 오른쪽에 달러·원화 표시 단추를 두고, 그 아래 고른 지수의 평가금 합계를 요약 절 그림 카드의 값과 같은 크기로 크게 쓰고, 총자산 대비 비중을 잇는다.
    홈의 내 자산 절은 같은 모양에 총자산을 쓰고, 제목 오른쪽에 카드 사용액 빼기 단추를 더하고, 큰 값 아래에 은행 잔고, 출금 전 카드 사용액, 증권 평가액, 증권 현금을 이름과 합계로 쓴다. 항목마다 왼쪽에 세부 이름, 오른쪽에 세부 금액을 작은 글씨로 쓴다.
    큰 값을 누르면 금액을 모두 가리고(`veil`) 그 자리에 같은 크기의 회색 글씨로 "평가 금액 보기"를 쓰고, 다시 누르면 보인다. 큰 값 아래 줄은 자리를 남긴 채 글씨만 숨겨, 가려도 절의 높이가 같다. 그 아래 배율·누적 수익률·초과 수익률 그림 카드 세 장을
-   넘기는 묶음과 집행 신호등 카드를 둔다. 옵티마이저 게이트가 초록이면 신호등 카드에 지수색 테두리를 두르고 누를 수 있게 한다(`go`).
+   넘기는 묶음을 둔다.
    둘째 절 상세 보유 종목은 종목마다 이름과 수량, 평가금과 수익·수익률을 쓰고, 종목 줄 아래 24px 띄워 거래 내역 화면을 여는 긴 단추를 둔다. 종목 줄은 둘째 줄이 한쪽에만 있어도 양쪽 첫 줄의 위를 맞춘다. 표시 단추는 옅은 바탕에 고른 칸을 밝게 칠한다. 손익과 매수는 빨간색, 손실과 매도는 파란색으로 쓴다.
    글씨는 다른 페이지와 같은 위계로 쓴다. 합계는 그림 카드의 값과 같은 30px 굵은 글씨, 거래 블록의 날짜는 그림 카드 이름과 같은 15.5px 굵은 글씨,
    수익·수익률 줄과 종목 줄의 이름·값은 본문과 같은 15px, 종목 줄의 둘째 줄은 13px 회색으로 쓴다. 종목 줄의 값은 이름보다 굵게 쓴다.
@@ -37,27 +37,10 @@ h2.asset-head { display: flex; justify-content: space-between; align-items: cent
 .asset-trades { display: flex; justify-content: space-between; align-items: center; width: 100%; height: 48px; margin: 24px 0 0; padding: 0 14px 0 16px; border: 0;
                 border-radius: 12px; background: rgba(255, 255, 255, .05); font: inherit; font-size: 15px; font-weight: 600; color: var(--text); cursor: pointer; }
 .asset-trades svg { color: var(--dim); }
-.signal { margin: 28px 0 8px; padding: 4px 16px; border-radius: 12px; background: rgba(255, 255, 255, .05); line-height: 1.4; letter-spacing: -.2px; }
-.signal.go { box-shadow: inset 0 0 0 1px var(--index); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.signal .gate { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; }
-.signal .gate .lamp { margin-top: 5px; }
-.signal .gate strong { display: block; font-size: 13px; font-weight: 600; color: var(--hint); }
-.signal .gate p { margin: 2px 0 0; font-size: 14px; color: var(--text); }
-/* 알림 카드 묶음은 다음 카드가 오른쪽 끝에 조금 보이게 카드 폭을 줄이고, 카드가 한 장이면 폭을 다 쓴다. 오른쪽 위 ✕ 자리만큼 글씨를 비운다.
-   본문은 두 줄 높이로 고정하고 넘치면 말줄임표로 끊어, 카드 높이가 늘 같다. 카드는 신호등 색과 관계없이 모두 지수색 테두리를 두른다. */
-.carousel.asks { margin: 22px 0 0; }
-.asks .slide { flex-basis: calc(100% - 28px); }
-.asks .slide:only-child { flex-basis: 100%; }
-.asks .signal { position: relative; height: 100%; margin: 0; box-sizing: border-box; box-shadow: inset 0 0 0 1px var(--index); cursor: pointer;
-                -webkit-tap-highlight-color: transparent; }
-.asks .gate { padding-right: 18px; }
-.asks .gate p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; height: 2.8em; }
-.asks .hide { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0;
-              background: none; color: var(--hint); cursor: pointer; }
-:is(.signal, .trade, .pick) .lamp { flex: none; width: 8px; height: 8px; border-radius: 50%; }
-:is(.signal, .trade, .pick) .lamp.green { background: #30d158; box-shadow: 0 0 8px rgba(48, 209, 88, .55); }
-:is(.signal, .trade, .pick) .lamp.orange { background: #ff9f0a; box-shadow: 0 0 8px rgba(255, 159, 10, .55); }
-:is(.signal, .trade, .pick) .lamp.red { background: #ff453a; box-shadow: 0 0 8px rgba(255, 69, 58, .55); }
+:is(.trade, .pick) .lamp { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+:is(.trade, .pick) .lamp.green { background: #30d158; box-shadow: 0 0 8px rgba(48, 209, 88, .55); }
+:is(.trade, .pick) .lamp.orange { background: #ff9f0a; box-shadow: 0 0 8px rgba(255, 159, 10, .55); }
+:is(.trade, .pick) .lamp.red { background: #ff453a; box-shadow: 0 0 8px rgba(255, 69, 58, .55); }
 /* 그림 카드의 이름 탭 줄은 절 사이 띠 없이 위 내용에서 32px 띄운다. */
 #report > .page > h2.asset-tabs { margin-top: 32px; }
 #report > .page > h2.asset-tabs::before { content: none; }
@@ -82,7 +65,7 @@ h2.asset-head { display: flex; justify-content: space-between; align-items: cent
 .trade { margin: 0 0 10px; padding: 14px 16px 6px; border-radius: 14px; background: rgba(255, 255, 255, .05); }
 .trade .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .trade .top b { font-size: 15.5px; font-weight: 700; color: var(--accent); }
-/* 주문 요청 절의 카드 머리는 알림 카드처럼 왼쪽에 신호등과 제목을, 오른쪽 끝에 날짜를 흐린 글씨로 쓴다. 집행 신호등 카드는 설명 상자에서 끝난다. */
+/* 주문 요청 절의 카드 머리는 왼쪽에 신호등과 제목을, 오른쪽 끝에 날짜를 흐린 글씨로 쓴다. 집행 신호등 카드는 설명 상자에서 끝난다. */
 .trade .top.ask > span:first-child { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .trade .top.ask .day { flex: none; font-size: 13px; font-weight: 600; color: var(--hint); }
 .trade.gate { padding-bottom: 14px; }

@@ -6,7 +6,7 @@
 - 투자 페이지의 내 투자는 고른 지수의 평가금 합계와 총자산 대비 비중을 쓴다. 홈 값을 받지 못하면 비중 대신 그 사실을 쓴다.
 - 홈의 내 자산은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다. 금액 단위와 가리기는 홈과 투자 페이지가 함께 바뀐다. 은행·카드 알림은 내 자산 아래에 있다.
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
-- 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림, 일정 제안을 한 목록에 쓴다. 누르면 자산 상세 내역 화면, 그 지수의 거래 내역 화면, 그 날짜를 고른 홈을 연다. 투자 페이지에서 끈 투자 알림도 목록에 남는다. 누른 알림은 흐려지고, 읽지 않은 알림이 있는 동안 알림 단추에 빨간 점이 있다. 본인이 아니면 알림 설정만 있다.
+- 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림, 일정 제안을 한 목록에 쓴다. 누르면 자산 상세 내역 화면, 그 지수의 거래 내역 화면, 그 날짜를 고른 홈을 연다. 투자 페이지에는 알림을 두지 않는다. 누른 알림은 흐려지고, 읽지 않은 알림이 있는 동안 알림 단추에 빨간 점이 있다. 본인이 아니면 알림 설정만 있다.
 - 거래 상자는 화면의 60%를 넘지 않고, 띄운 동안 뒤의 페이지는 움직이지 않는다.
 - 자산 상세 내역 단추는 보던 달의 자산 상세 내역 화면을 열고, 뒤로 가면 보던 달의 홈으로 돌아온다. 자산 상세 내역 화면은 고른 기간의 그림 카드 세 장과 거래를 보인다. 마지막 절의 정기 지출 항목은 어느 달에서나 같다.
 - 지수 밖 종목은 나스닥 화면의 상세 보유 종목에만 있고, 지수 금액에 들어가지 않는다.
@@ -355,9 +355,9 @@ def periods(t: Bench) -> None:
         total = {kind: sum(e["amount"] for e in own if e["kind"] == kind) for kind in ("spend", "income")}
         while page.locator(".home-entries .more").count():
             page.locator(".home-entries .more").click()
-        lines = sorted(text.split("\n")[0].split(" · ")[0] for text in page.locator(".home-entries .asset-item > :first-child small").all_inner_texts())
+        lines = sorted(text.split(" · ")[0] for text in page.locator(".home-entries .asset-item > :first-child small").all_inner_texts())
         got = (page.locator(".ledger .home-total").inner_text(), sum(kinds(page).values()), lines)
-        return got == (f"지출 {total['spend']:,}원 수입 {total['income']:,}원", total["spend"], sorted(f"{int(e['date'][5:7])}.{int(e['date'][8:])}" for e in own)), (got, total, len(own))
+        return got == (f"지출 {total['spend']:,}원 수입 {total['income']:,}원", total["spend"], sorted(f"{e['date'][5:7]}/{e['date'][8:]} {e['time']}".strip() for e in own)), (got, total, len(own))
     order = page.evaluate("[...document.querySelector('.ledger').children].slice(0, 4).map((n) => n.className.split(' ')[0] || n.tagName)")
     t.check("맨 위에 기간 이름과 달력 단추가 있고 펼친 달력은 없다", order[:3] == ["notices", "H3", "home-total"] and page.locator(".ledger h3 .period svg").count() == 1 and page.locator(".ledger .grid, .ledger .month").count() == 0, order)
     t.check("처음에는 그 달 전체다", name.inner_text() == "11월 전체", name.inner_text())
@@ -558,19 +558,17 @@ def monthly(t: Bench) -> None:
 
 
 def hiding(t: Bench) -> None:
-    """투자 페이지에서 끈 알림은 투자 페이지에만 없고 알림 화면에는 있다."""
+    """투자 알림은 투자 페이지에 없고 알림 화면에만 있다."""
     server, context, page = t.open()
     capture.turn(page, "투자")
-    mine = page.locator("#report > .page:not(.home) .asks .signal", has_text="옵티마이저 게이트")
-    before = mine.count()
-    mine.locator(".hide").click()
-    after = mine.count()
-    t.check("투자 페이지에서 끈 알림은 읽은 알림이다", "gate-nasdaq" in page.evaluate("localStorage.getItem('alerts-read')"))
+    mine = page.locator(INVEST).first.inner_text()
+    t.shot(page, "invest-390", True)
     bell(page)
-    t.check("투자 페이지에서 끈 알림도 알림 화면에는 있다", (before, after) == (1, 0) and page.locator(".alert-tabs .pick", has_text="옵티마이저 게이트").count() == 1, (before, after))
+    asks = page.locator(".alert-tabs .pick", has_text=re.compile("게이트|주문 요청"))
+    t.check("투자 알림은 알림 화면에만 있다", asks.count() >= 2 and not any(word in mine for word in ("게이트", "주문 요청")), (asks.all_inner_texts(), mine[:200]))
     page.locator("button.back").click()
     capture.settle(page)
-    t.check("투자에서 연 알림 화면은 투자로 돌아온다", page.locator("nav.jump button.on").inner_text().strip() == "투자" and mine.count() == 0, page.locator("nav.jump button.on").all_inner_texts())
+    t.check("투자에서 연 알림 화면은 투자로 돌아온다", page.locator("nav.jump button.on").inner_text().strip() == "투자", page.locator("nav.jump button.on").all_inner_texts())
     context.close()
 
     server, context, page = t.open()
@@ -603,7 +601,7 @@ def alerts(t: Bench) -> None:
     """알림 화면의 두 탭, 알림의 순서와 누른 알림이 여는 화면."""
     server, context, page = t.open(setup=tight)
     top = lambda selector: page.locator(selector).first.bounding_box()["y"]
-    t.check("홈에는 투자 알림이 없다", page.locator(".page.home .signal").count() == 0)
+    t.check("홈에는 투자 알림이 없다", "게이트" not in page.locator(".page.home").inner_text())
     order = [top(selector) for selector in (".home .asset-head", ".asset-more", ".home-assets .notices", ".home .month", ".home-day", ".home .plans", ".home-trades", ".home .asset-trades")]
     t.check("은행·카드 알림은 내 자산 아래에 있다", order == sorted(order) and page.locator(".home-assets .trade.gate").count() == 3 and "남은 금액은 120,000원이에요" in page.locator(".home-assets .notices").inner_text(), order)
     fresh = lambda: "new" in page.locator(".alert-bell").get_attribute("class").split()
