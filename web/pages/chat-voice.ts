@@ -33,7 +33,8 @@ export function voiceMode(core, page, signal, turn) {
   box.append(deck, dots, words);
 
   // `step`은 듣기나 말하기가 바뀔 때마다 하나 늘어, 앞 단계에서 기다리던 일이 늦게 끝나도 지금 단계를 바꾸지 않게 한다.
-  let on = false, phase = "rest", step = 0, ear = null, mouth = null, allowed = null, trouble = "";
+  // `starting`은 마이크를 켜고 있는 단계다.
+  let on = false, phase = "rest", step = 0, starting = -1, ear = null, mouth = null, allowed = null, trouble = "";
   const set = (name) => {
     phase = name;
     light.set(name);
@@ -47,11 +48,12 @@ export function voiceMode(core, page, signal, turn) {
   };
   const hear = async () => {
     hush();
-    const mine = step;
+    const mine = starting = step;
     if (trouble) { trouble = ""; draw(); }
     try {
       const found = await listen();
       if (mine !== step) return found.drop();
+      starting = -1;
       ear = found;
       set("hear");
       const sound = await ear.ended;
@@ -63,6 +65,7 @@ export function voiceMode(core, page, signal, turn) {
       if (mine === step) core.send({ kind: "hear", data, screen: seen === null ? null : core.shown(seen) });
     } catch (error) {
       if (mine !== step) return;
+      starting = -1;
       closeMic();
       trouble = TROUBLE[error.name] || TROUBLE.NotReadableError;
       set("rest");
@@ -76,7 +79,7 @@ export function voiceMode(core, page, signal, turn) {
     hear();
   };
   ball.addEventListener("click", () => {
-    if (phase === "think") return;
+    if (phase === "think" || starting === step) return;
     feelPress();
     if (phase === "hear") ear.send(); else tap();
   });
@@ -216,17 +219,17 @@ export function voiceMode(core, page, signal, turn) {
   signal.addEventListener("abort", light.free, { once: true });
   return {
     voice: true, nodes: [box, ball], tools: [el("span"), keys], draw,
-    // 대화를 열면 마이크 허용을 묻고, 대화를 여는 요청이 끝나면 듣는다. 글 모드에서 바꿨으면 바로 듣는다.
+    // 대화를 열면 마이크 허용을 묻고 바로 끈 뒤, 대화를 여는 요청이 끝나면 다시 켜서 듣는다. 글 모드에서 바꿨으면 바로 듣는다.
     enter: (first) => {
       on = true;
       light.play();
       page.classList.toggle("wide", seen === null);
-      if (first) allowed = openMic().then(() => {}, () => {}); else if (core.busy()) set("think"); else hear();
+      if (first) allowed = openMic().then(() => { if (!ear && starting !== step) closeMic(); }, () => {}); else if (core.busy()) set("think"); else hear();
     },
     leave: () => { on = false; light.rest(); hush(); quiet(); set("rest"); page.classList.remove("wide"); },
     hide: () => {
       if (phase === "speak") core.run.mute = true;
-      if (phase === "think") return;
+      if (phase === "think") return closeMic();
       hush();
       quiet();
       set("rest");

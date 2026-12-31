@@ -431,6 +431,8 @@ SCREENS = {
         {"id": "go", "component": "Button", "variant": "primary", "child": "go_text", "action": {"event": {"name": "ask"}}}, _text("go_text", "고른 상품 담기")], {"pick": ["a"]}),
     "search": ("성수 와인바", [{"id": "root", "component": "List", "children": ["a", "line", "b", "source"]}, _text("a", "**시험와인바**\n18:00~01:00, 월요일 휴무"), {"id": "line", "component": "Divider"}, _text("b", "**가짜와인집**\n17:00~24:00"),
         {"id": "source", "component": "Button", "variant": "borderless", "child": "source_text", "action": {"functionCall": {"@call": "openUrl", "args": {"url": "https://guide.example.com/wine"}}}}, _text("source_text", "성수 와인바 안내")], {}),
+    "remote": ("원격 화면", [{"id": "root", "component": "Column", "children": ["text", "remote"]}, _text("text", "원격 화면에서 직접 로그인해 주세요."), _text("remote_text", "원격 화면 열기"),
+                {"id": "remote", "component": "Button", "variant": "primary", "child": "remote_text", "action": {"functionCall": {"@call": "openUrl", "args": {"url": "http://sample-server/vnc.html"}}}}], {}),
     "booking": ("예약 확인", [{"id": "root", "component": "Column", "children": ["card", "note", "approve"]}, *_pairs(BOOKING), _text("note", "단추를 누르면 예약을 요청해요. 결제는 직접 해요.", variant="caption"),
         {"id": "approve", "component": "Button", "variant": "primary", "child": "approve_text", "action": {"event": {"name": "approve", "context": {"approval": "ab12cd34", "total": 20000}}}}, _text("approve_text", "예약 요청")], {}),
     "booked": ("예약 확인", [{"id": "root", "component": "Column", "children": ["card", "note", "pay"]}, *_pairs(BOOKING), _text("note", "예약을 요청했어요. 예약금은 링크에서 내 주세요.", variant="caption"),
@@ -458,6 +460,7 @@ SAYS = {
     "move": {"heard": "내일 치과 토요일로 미뤄 줘", "doing": "일정을 적고 있어요", "reply": "시험치과를 토요일 오후 3시로 옮겼어요.", "changes": [MOVED], "tones": [.5]},
     "goods": {"heard": "세탁 세제 골라 줘", "doing": "상품을 찾고 있어요", "reply": "두 가지를 찾았어요. 용량당 값은 시험세제가 더 싸요. 어느 것으로 담을까요?", "screen": "goods", "asks": True, "tones": [.6, .3, .45]},
     "search": {"heard": "지금 여는 와인바 있어?", "doing": "웹에서 찾고 있어요", "reply": "시험와인바는 새벽 한 시까지 해요. 다른 곳도 화면에 적어 뒀어요.", "screen": "search", "links": WINE, "tones": [.4]},
+    "remote": {"heard": "로그인할래", "doing": "", "reply": "원격 화면에서 로그인해 주세요.", "screen": "remote", "tones": [.3]},
     "booking": {"heard": "시험식당 토요일 저녁 일곱 시로 잡아 줘", "doing": "빈자리를 확인하고 있어요", "reply": "화면의 내용을 확인하고 단추를 눌러 주세요.", "screen": "booking", "tones": [.3]},
     "chart": {"heard": "외식비 석 달 비교해 줘", "doing": "거래를 더하고 있어요", "reply": "지난달 외식비는 이십삼만 원이고, 석 달 가운데 가장 적어요.", "screen": "chart", "tones": [.3]},
     "every": {"heard": "여행 준비 정리해 줘", "doing": "화면을 만들고 있어요", "reply": "챙길 것을 정리했어요.", "screen": "every", "tones": [.3]},
@@ -521,10 +524,11 @@ class Talk:
         return 200, self.state(body["id"], body["rev"], body.get("got", 0))
 
     def reply(self, id: str, choice: str) -> None:
-        """물음 `id`의 답을 적는다."""
+        """대화에 있는 물음 `id`의 답을 적는다."""
         self.rev += 1
-        turn = next(turn for turn in self.turns if (turn["question"] or {}).get("id") == id)
-        turn |= {"rev": self.rev, "question": turn["question"] | {"answer": choice}}
+        for turn in self.turns:
+            if (turn["question"] or {}).get("id") == id:
+                turn |= {"rev": self.rev, "question": turn["question"] | {"answer": choice}}
 
     def undo(self, turn: dict) -> None:
         self.rev += 1

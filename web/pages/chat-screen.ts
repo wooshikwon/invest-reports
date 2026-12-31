@@ -6,9 +6,9 @@ import { feelPress, feelSlide, tg } from "../shared/telegram";
 export const el = (tag, className = "", more = {}) => Object.assign(document.createElement(tag), { className, ...more });
 const button = (className, more = {}) => el("button", className, { type: "button", ...more });
 
-// https 주소만 연다. 텔레그램 안에서는 텔레그램이 정한 브라우저로, 밖에서는 새 창으로 연다.
+// 웹 주소만 연다. 텔레그램 안에서는 텔레그램이 정한 브라우저로, 밖에서는 새 창으로 연다.
 export const open = (url) => {
-  if (!/^https:\/\//.test(url)) return;
+  if (!/^https?:\/\//.test(url)) return;
   if (tg?.initData && tg.openLink) tg.openLink(url); else window.open(url, "_blank", "noopener,noreferrer");
 };
 
