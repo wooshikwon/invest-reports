@@ -1,6 +1,7 @@
 // @ts-nocheck
 import "./chat-view.css";
 import { conversation } from "./chat-core";
+import { jobsPanel } from "./chat-jobs";
 import { sidebar } from "./chat-side";
 import { textMode } from "./chat-text";
 import { voiceMode } from "./chat-voice";
@@ -34,7 +35,7 @@ export function chatPage(page, { signal, mode, id, state, deny }) {
     enter(name, false);
   };
   const modes = { voice: voiceMode(core, page, signal, () => turn("text")), text: textMode(core, signal, () => turn("voice")) };
-  const side = sidebar(page, bar, core, signal, () => view);
+  const side = sidebar(page, bar, core, signal, () => view, jobsPanel(page, bar, { ask: core.ask, open: core.open, signal }));
   // 대화가 부르는 화면. 모드의 화면을 그릴 때 목록 단추의 점도 함께 그린다.
   const seen = { get voice() { return view.voice; }, begin: (run) => view.begin(run), sound: (...given) => view.sound(...given), end: (run) => view.end(run), draw: () => { view.draw(); side.draw(); } };
   const room = () => {

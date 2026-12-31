@@ -53,6 +53,7 @@ export function conversation({ signal, feed, view, deny }) {
     return undone;
   };
   const once = (body) => homeAsk("/chat", body);
+  core.ask = once;
   const gone = (run) => signal.aborted || core.run !== run, moved = (was) => signal.aborted || age !== was;
   // 답을 받을 때까지 보낸다. `TRIES`번 받지 못하면 이유를 보이고 다시 보내기를 기다린다. 요청의 형식이 틀렸거나 미니 앱을 연 지 하루가 지났으면 다시 보내지 않는다.
   const reach = async (run, body) => {

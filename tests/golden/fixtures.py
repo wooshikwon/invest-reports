@@ -480,7 +480,7 @@ class Talk:
     말은 대화(`talk`)마다 따로 있고, `say`에 대화를 적지 않으면 그 요청의 대화나 첫 대화에 더한다."""
 
     def __init__(self):
-        self.titles = {}
+        self.titles, self.jobs = {}, []
         self.rev, self.turns, self.screens, self.deck, self.runs, self.asked, self.script, self.down, self.hold, self.stay = 0, [], {}, [], {}, [], [], 0, False, False
 
     def say(self, who: str, text: str, request: str, kind: str = "", at: str = "", **more) -> dict:
@@ -523,6 +523,15 @@ class Talk:
         if self.down and body["kind"] != "state":
             self.down -= 1
             return None
+        if body["kind"] == "jobs":
+            return 200, {"jobs": self.jobs}
+        if body["kind"] == "job":
+            job = next(one for one in self.jobs if one["id"] == body["job"])
+            if body["do"] == "remove":
+                self.jobs.remove(job)
+            else:
+                job |= {"state": "off" if body["do"] == "pause" else "on", "next": "" if body["do"] == "pause" else NOW.astimezone(KST).isoformat() if body["do"] == "run" else "2026-11-20T09:00:00+09:00"}
+            return 200, {"jobs": self.jobs}
         if body["kind"] == "talks":
             return 200, {"talks": self.talks()}
         if body["kind"] == "history":

@@ -1960,6 +1960,107 @@ def chat_side(t: Bench) -> None:
 
 
 @talking
+def chat_jobs(t: Bench) -> None:
+    """예약 작업 화면. 목록과 상세, 승인, 멈춤과 다시 시작, 바로 확인, 지우기, 그 작업의 대화 열기."""
+    booking = [{"label": "식당", "value": "시험 스시"}, {"label": "날짜", "value": "12/04~12/19 토요일"}, {"label": "시각", "value": "18:00~20:00"}, {"label": "인원", "value": "2명"}]
+    run = lambda id, day, state, text: {"id": id, "at": f"2026-11-{day}T09:00:12+09:00", "took": 64, "state": state, "text": text}
+    base = {"until": "", "booking": [], "mark": "", "talk": None, "next": ""}
+    def setup(server):
+        server.chat.say("user", "주말 등산 갈까?", "a", talk=1)
+        server.chat.say("agent", "토요일 오전이 비어 있어요.", "a", "answer")
+        server.chat.say("agent", "2월 자리가 열렸어요.", "j", "answer", talk=2, unread=False)
+        server.chat.jobs = [
+            {**base, "id": 3, "title": "시험 스시 토요일 예약", "task": "시험 스시에 토요일 저녁 자리가 나면 두 명으로 예약한다", "when": "매일 09:00", "state": "wait", "booking": booking, "mark": "m1", "runs": []},
+            {**base, "id": 2, "title": "바닷가 식당 예약 열림", "task": "바닷가 식당의 2월 25일 19:30 두 명 자리가 열렸는지 구글 예약 화면에서 확인하고, 열리면 알린다", "when": "매일 09:00", "until": "2027-02-24", "state": "on", "next": "2026-11-20T09:00:00+09:00", "talk": 2,
+             "runs": [run(9, "19", "none", "2월은 아직 고를 수 없어요. 1월 31일까지 열려 있어요."), run(8, "18", "failed", "확인을 끝내지 못했어요."), run(7, "17", "told", "2월 자리가 열렸어요.")]},
+            {**base, "id": 1, "title": "이름이 아주 길어서 한 줄에 다 들어가지 않는", "task": "가 " * 80, "when": "3시간마다, 7시부터 23시까지", "state": "done", "runs": []}]
+    server, context, page = chat_page(t, "text", [], setup, has_touch=True)
+    page.wait_for_selector(".turn.agent")
+    panel, does = page.locator(".chat-jobs"), lambda: page.locator(".job-does button").all_inner_texts()
+    def enter():
+        page.locator(".chat-menu").click()
+        page.wait_for_timeout(500)
+        page.locator(".chat-side .work").click()
+        page.wait_for_selector(".chat-jobs [data-job]")
+        page.wait_for_timeout(400)
+    page.locator(".chat-menu").click()
+    page.wait_for_timeout(500)
+    t.check("예약 작업 메뉴는 대화 목록 위에 있다", page.locator(".chat-side .work").bounding_box()["y"] < page.locator(".chat-side h2").bounding_box()["y"])
+    t.shot(page, "jobs-side")
+    page.locator(".chat-side .work").click()
+    page.wait_for_selector(".chat-jobs [data-job]")
+    page.wait_for_timeout(400)
+    lines = [[word for word in text.split("\n") if word] for text in page.locator(".chat-jobs [data-job]").all_inner_texts()]
+    t.check("목록은 제목, 실행 규칙, 상태와 다음 실행을 쓴다", lines[:2] == [["시험 스시 토요일 예약", "매일 09:00", "승인 대기"], ["바닷가 식당 예약 열림", "매일 09:00", "켜짐", "다음 11/20 09:00"]], lines)
+    t.check("제목 띠에 화면의 이름을 쓰고 목록 단추를 감춘다", page.locator("#issue-bar").inner_text().strip() == "예약 작업" and not page.locator(".chat-menu").is_visible(), page.locator("#issue-bar").inner_text())
+    t.check("가로로 넘치지 않는다", panel.evaluate("(node) => node.scrollWidth <= node.clientWidth"))
+    t.shot(page, "jobs-list")
+    page.locator("[data-job='2']").click()
+    text = page.locator(".chat-jobs").inner_text()
+    t.check("상세는 상태, 할 일, 기한, 실행 기록을 쓴다", all(word in text for word in ("켜짐", "다음 11/20 09:00", "구글 예약 화면에서", "02/24까지", "11/19 09:00", "변화 없음", "실패", "알림", "1월 31일까지")), text)
+    t.check("켜진 작업의 단추", does() == ["지금 확인", "멈추기", "대화 열기", "지우기"], does())
+    t.shot(page, "jobs-detail")
+    page.locator("[data-do=pause]").click()
+    page.wait_for_selector("[data-do=resume]")
+    t.check("멈추면 다시 시작할 수 있다", sent(server, "job")[-1] | {"initData": ""} == {"kind": "job", "job": 2, "do": "pause", "mark": "", "initData": ""} and "멈춤" in page.locator(".job-state").inner_text(), sent(server, "job"))
+    page.locator("[data-do=resume]").click()
+    page.wait_for_selector("[data-do=run]")
+    page.locator("[data-do=run]").click()
+    page.wait_for_function("document.querySelector('.job-state').innerText.includes('확인하고 있어요')")
+    finger(page, 60, 300, 200)
+    page.wait_for_timeout(300)
+    t.check("오른쪽으로 밀면 목록으로 돌아간다", page.locator(".chat-jobs [data-job]").count() == 3 and "chat=1" in page.url)
+    page.locator("[data-job='3']").click()
+    t.check("승인할 예약의 조건과 단추를 보인다", all(word in panel.inner_text() for word in ("시험 스시", "12/04~12/19 토요일", "18:00~20:00", "2명", "한 번 예약하고")) and does() == ["승인하고 시작", "지우기"], does())
+    t.shot(page, "jobs-wait")
+    page.locator("[data-do=allow]").click()
+    page.wait_for_selector("[data-do=pause]")
+    t.check("화면에 보인 조건의 번호와 함께 승인을 보낸다", (sent(server, "job")[-1]["do"], sent(server, "job")[-1]["mark"]) == ("allow", "m1"), sent(server, "job")[-1])
+    page.locator("[data-do=remove]").click()
+    page.wait_for_selector(".home-confirm")
+    t.shot(page, "jobs-remove")
+    page.locator(".home-confirm .no").click()
+    t.check("지우기는 확인한 뒤에만 보낸다", sent(server, "job")[-1]["do"] == "allow")
+    page.locator("[data-do=remove]").click()
+    page.locator(".home-confirm .yes").click()
+    page.wait_for_function("document.querySelectorAll('.chat-jobs [data-job]').length === 2")
+    t.check("지우면 목록으로 돌아간다", sent(server, "job")[-1]["do"] == "remove")
+    page.locator("[data-job='2']").click()
+    page.locator("[data-do=talk]").click()
+    page.wait_for_function("document.querySelector('.turn.agent .said')?.innerText === '2월 자리가 열렸어요.'")
+    t.check("대화 열기는 결과를 적은 대화를 연다", not panel.is_visible() and page.locator("#issue-bar").inner_text().strip() == "대화" and page.locator(".chat-menu").is_visible())
+    enter()
+    memory = stored(page)
+    t.check("예약 작업은 기기에 남지 않는다", not any(word in memory for word in ("스시", "바닷가")), memory[:200])
+    page.locator(".chat-jobs button.back").click()
+    t.check("뒤로가기 단추로 대화에 돌아온다", not panel.is_visible() and page.locator(".turn.agent").count() == 1 and "chat=1" in page.url)
+    server.home_status = 503
+    page.locator(".chat-menu").click()
+    page.wait_for_timeout(500)
+    page.locator(".chat-side .work").click()
+    page.wait_for_selector(".chat-jobs [role=status]")
+    t.check("받지 못하면 까닭을 알리고 받아 둔 목록을 남긴다", page.locator(".chat-jobs [data-job]").count() == 2, panel.inner_text())
+    server.home_status, server.chat.jobs = 0, []
+    page.wait_for_function("document.querySelector('.chat-jobs').innerText.includes('아직 예약 작업이 없어요')", timeout=9000)
+    t.check("작업이 없으면 만드는 방법을 알린다", page.locator(".chat-jobs [role=status]").count() == 0)
+    page.locator(".chat-jobs button.back").click()
+    page.locator(".chat-row button.back").click()
+    capture.settle(page)
+    t.check("화면을 떠나면 예약 작업 화면도 없다", panel.count() == 0 and page.locator(".page.home").is_visible())
+    context.close()
+    server, context, page = chat_page(t, "text", [], setup, width=360)
+    page.wait_for_selector(".turn.agent")
+    enter()
+    bad = page.evaluate(LAYOUT)
+    t.check("360px 목록에 넘침·접힘·잘림이 없다", not bad, bad)
+    for job in (2, 3):
+        page.locator(f"[data-job='{job}']").click()
+        bad = page.evaluate(LAYOUT)
+        t.check(f"360px 작업 {job}의 상세에 넘침·접힘·잘림이 없다", not bad, bad)
+        t.shot(page, f"jobs-360-{job}")
+        page.locator(".chat-jobs button.back").click()
+
+
 def chat_fit(t: Bench) -> None:
     """두 모드가 360px과 390px에서 넘치지 않는다."""
     for width in (360, 390):
@@ -3304,7 +3405,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, chat, chat_cards, chat_text, chat_side, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, living, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, living, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:
