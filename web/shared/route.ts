@@ -1,6 +1,7 @@
 // @ts-nocheck
 import * as alertsScreen from "../pages/alerts";
 import * as ledgerScreen from "../pages/ledger";
+import * as linksScreen from "../pages/links";
 import * as newsScreen from "../pages/news";
 import * as reportScreen from "../pages/report";
 import * as stockScreen from "../pages/stock";
@@ -25,6 +26,7 @@ export let query = new URLSearchParams(location.search);
 // 알림 단추로 연 화면은 그 지수의 최신 리포트 키를 `r`에, 지수를 `trades`에 적은 주소로 기록을 바꾼다.
 // 봇 대화창 알림의 단추가 `start_param`으로 지수 키(`nasdaq`, `biotech`)를 주면 그 지수의 가장 늦은 리포트를 연다.
 // 주소에 `alerts`가 있으면 같은 틀에 알림 화면을 그린다.
+// 주소에 `links`가 있으면 같은 틀에 연결된 서버 화면을 그린다.
 // 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 자산 상세 내역 화면을 그린다.
 export const opened = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || query.get("tgWebAppStartParam") || "";
 export const trades = ["nasdaq", "biotech"].find((index) => query.get("trades") === index || (!query.get("r") && opened === `trades-${index}`)) || "";
@@ -45,10 +47,10 @@ export function initHistory() {
 // 옮기기 직전의 화면 위치(`y`)도 자기 기록에 적는다. 브라우저는 리포트를 받아 그리기 전에 화면 위치를 되돌리려다 실패하므로, 되돌리기는 페이지가 맡는다.
   history.scrollRestoration = "manual";
 }
-// 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 화면(`alerts`), 자산 상세 내역 화면(`ledger`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
+// 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 화면(`alerts`), 연결된 서버 화면(`links`), 자산 상세 내역 화면(`ledger`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
 const address = (target, more) => {
   const params = new URLSearchParams(location.search);
-  ["issue", "at", "stock", "session", "trades", "news", "ticker", "page", "alerts", "ledger"].forEach((name) => params.delete(name));
+  ["issue", "at", "stock", "session", "trades", "news", "ticker", "page", "alerts", "links", "ledger"].forEach((name) => params.delete(name));
   Object.entries({ r: target, ...more }).forEach(([name, value]) => params.set(name, value));
   return params.toString();
 };
@@ -60,7 +62,7 @@ export const visit = (target, more = {}) => {
   sessionStorage.setItem("from", (query.get("issue") || query.get("news") || trades) && !more.stock ? "" : key);
   location.search = address(target, more);
 };
-// 알림 화면(`alerts`)과 자산 상세 내역 화면(`ledger`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
+// 알림 화면(`alerts`)과 연결된 서버 화면(`links`), 자산 상세 내역 화면(`ledger`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
 // 알림 화면의 일정 제안도 이 함수로 리포트 화면의 홈을 연다. 처음 보일 페이지는 `state`로 기록에 적는다.
 export const descend = (more, state = {}) => {
   history.replaceState({ ...history.state, y: scrollY }, "");
@@ -81,10 +83,10 @@ export const leave = () => {
   forget();
   unglos();
   unpress();
-  document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .back-edge, .back-ring, nav.jump, body > .bubble").forEach((node) => node.remove());
+  document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .link-button, .back-edge, .back-ring, nav.jump, body > .bubble").forEach((node) => node.remove());
   document.getElementById("index-ink")?.ownerSVGElement.remove();
   document.documentElement.classList.remove("edging");
-  masthead.classList.remove("stuck", "belled", "plain");
+  masthead.classList.remove("stuck", "belled", "linked", "plain");
   topGlass.classList.remove("off");
   report.classList.remove("flow");
   ticker.textContent = "";
@@ -108,7 +110,7 @@ const mount = (next, ctx) => {
   return next.mount(report, { signal: life.signal, ...ctx });
 };
 // 리포트 화면이 아닌 화면은 머리 상자 대신 제목 띠를 쓰는 틀(`issue`)에 그린다.
-const framed = () => !!(["issue", "stock", "news", "alerts", "ledger"].some((name) => query.get(name)) || trades);
+const framed = () => !!(["issue", "stock", "news", "alerts", "links", "ledger"].some((name) => query.get(name)) || trades);
 export function present() {
   const { signal } = life;
   const ledger = query.get("ledger");
@@ -145,6 +147,11 @@ export function present() {
       arrive();
       backward(["alerts"], "지수");
       return mount(alertsScreen, {});
+    }
+    if (query.get("links")) {
+      arrive();
+      backward(["links"], HOME);
+      return mount(linksScreen, {});
     }
     // 뉴스 상세는 리포트 대신 뉴스 Worker의 기사를 받아 그린다(`pages/news.ts`).
     if (query.get("news")) {

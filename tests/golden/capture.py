@@ -11,7 +11,7 @@
 모든 요청은 가짜 주소 `https://app.local/`과 아래 다섯 곳만 답하고, 나머지 외부 요청은 abort한 뒤 실패로 끝낸다.
 - `telegram.org`: 빈 스크립트. 텔레그램 WebApp은 init 스크립트가 흉내 낸다(사용자 ID는 1이나 2).
 - `invest-account`: initData의 사용자가 1이면 `fixtures.account()`의 지어낸 계좌 요약과 `/decide` 결정, 아니면 403. 그래서 사용자 1이 본인이고 사용자 2는 남이다. `/alerts`는 두 사용자 모두에게 알림 설정을 답한다.
-- `invest-home`: 사용자가 1이면 `Server.home`(`fixtures.home()`)과 `/act` 결정, 아니면 403. `Server.home_status`가 있으면 그 상태로 답하고(`/act`는 결정을 적용한 뒤 답한다), 받은 요청의 경로와 본문은 `Server.home_asked`에 차례로 적는다.
+- `invest-home`: 사용자가 1이면 `Server.home`(`fixtures.home()`)과 `/act` 결정, `/links`의 `Server.links`(`fixtures.links()`), 아니면 403. `Server.home_status`가 있으면 그 상태로 답하고(`/act`는 결정을 적용한 뒤 답한다), 받은 요청의 경로와 본문은 `Server.home_asked`에 차례로 적는다.
 - `invest-live`: `GET /`은 세 값을 묶은 객체, `GET /{이름}`은 그 값 하나(`fixtures.live()`).
 - `invest-news`: 공개 읽기 여섯 경로를 `fixtures.news_answer()`의 SAMPLE 기사와 `Server.moves`의 급등락 사유로 답한다. `Server.news_down`이 참이면 답하지 않고 abort한다. 받은 요청의 경로와 질의는 `Server.news_asked`에 차례로 적는다.
 소유자 해시 상수 `ASSET_OWNER`를 가진 앱 코드(v0.8)는 서빙할 때 그 상수를 sha256("1")로 바꾼다.
@@ -85,7 +85,7 @@ class Server:
         self.news_down = False
         self.moves = fixtures.moves()
         self.news_asked = []
-        self.home, self.home_status, self.home_asked, self.prefs = fixtures.home(), None, [], {}
+        self.home, self.links, self.home_status, self.home_asked, self.prefs = fixtures.home(), fixtures.links(), None, [], {}
 
     def file(self, path: str, overlay: dict) -> bytes | None:
         if path in overlay:
@@ -144,11 +144,11 @@ class Server:
                     return route.fulfill(status=403, body="", headers=JSON_HEAD)
                 if path == "/act":
                     self.home = fixtures.home_act(self.home, request.post_data)
-                elif not self.home_status:
+                elif path != "/links" and not self.home_status:
                     self.home = fixtures.home_read(self.home)
                 if self.home_status:
                     return route.fulfill(status=self.home_status, body="", headers=JSON_HEAD)
-                return route.fulfill(status=200, body=json.dumps(self.home), headers=JSON_HEAD)
+                return route.fulfill(status=200, body=json.dumps(self.links if path == "/links" else self.home), headers=JSON_HEAD)
             if url.startswith(NEWS_URL):
                 parsed = urlparse(url)
                 self.news_asked.append(f"{unquote(parsed.path)}?{unquote(parsed.query)}")

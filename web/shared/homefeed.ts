@@ -9,8 +9,9 @@ import { feelPress } from "./telegram";
 const WAIT = 3000;
 let held = null, acts = 0, asking = null, waiting = 0, last = Promise.resolve(), again = 0;
 export const homeHeld = () => held;
-// 홈 값을 받지 못한 이유.
+// 홈 서버의 값을 받지 못한 이유. 연결된 서버 화면(`pages/links.ts`)도 쓴다.
 const WHY = { 504: "홈 서버의 답이 늦어요.", stale: "미니 앱을 연 지 하루가 지났어요. 미니 앱을 다시 열면 새로 받아요." };
+export const why = (error) => WHY[error.message] || "홈 서버에 연결하지 못했어요.";
 // 홈 값을 듣는 화면들. 어느 화면이 부른 요청이든 받은 값은 모두에게 알린다.
 const ears = new Set();
 const take = (data) => {
@@ -23,7 +24,7 @@ const take = (data) => {
 const load = () => {
   if (asking) return asking;
   const begun = acts, sent = homeAsk().then((data) => { if (begun === acts && !waiting) take(data); },
-    (error) => { if (begun === acts && !waiting) ears.forEach((ear) => ear.lost(WHY[error.message] || "홈 서버에 연결하지 못했어요.", error)); }).finally(() => { if (asking === sent) asking = null; });
+    (error) => { if (begun === acts && !waiting) ears.forEach((ear) => ear.lost(why(error), error)); }).finally(() => { if (asking === sent) asking = null; });
   return (asking = sent);
 };
 // 제안의 결정, 분류, 메모, 체크를 보내고 바뀐 홈 값을 받는다.

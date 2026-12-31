@@ -82,6 +82,7 @@ SCREENS = {
     "asset": ("", f"?r={fixtures.BASE_KEY}", OTHER, "투자", 1, "base"),
     "ledger": (f"?r={fixtures.BASE_KEY}&ledger=2026-11", f"?r={fixtures.BASE_KEY}&ledger=2026-11", f"?r={fixtures.BASE_KEY}&ledger=2026-10", None, 1, "base"),
     "alerts": (f"?r={fixtures.BASE_KEY}&alerts=1", f"?r={fixtures.BASE_KEY}&alerts=1", OTHER, None, 1, "base"),
+    "links": (f"?r={fixtures.BASE_KEY}&links=1", f"?r={fixtures.BASE_KEY}&links=1", OTHER, None, 1, "base"),
     "stock": (f"?r={fixtures.BASE_KEY}&stock=NVDA", f"?r={fixtures.BASE_KEY}&stock=NVDA", f"?r={fixtures.BASE_KEY}&stock=NVDA", None, 1, "base"),
     "trades": (f"?r={fixtures.BASE_KEY}&trades=nasdaq", f"?r={fixtures.BASE_KEY}&trades=nasdaq", f"?r={fixtures.BASE_KEY}&trades=nasdaq", None, 1, "base"),
     "news": (f"?r={fixtures.BASE_KEY}&news={fixtures.news()[0]['id']}", f"?r={fixtures.BASE_KEY}&news={fixtures.news()[0]['id']}",
