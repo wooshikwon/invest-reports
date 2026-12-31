@@ -66,7 +66,7 @@ export function tabLine(head, names, choose) {
 // 슬라이드가 바뀔 때마다 그 번호로 `change`를 부른다. `start`번 슬라이드부터 보여 준다.
 // `home`을 받으면 `homing`으로 걸어, 처음 항목으로 돌릴 때 움직임 없이 `home`번 슬라이드로 옮긴다. `feel`이면 보고 있는 슬라이드가 바뀔 때마다 선택 변경 진동을 낸다. 상자의 `go(i)`는 i번 슬라이드로 넘기고, `go(i, true)`는 넘기는 움직임 없이 바로 옮긴다.
 // `lock(i)`이 알림 문구를 돌려주면 i번 슬라이드로 옮기지 못한다. 밀어서 넘기면 손을 뗀 뒤 보던 슬라이드로 튕겨 돌아오고, `go(i)`는 움직이지 않으며, 두 경우 모두 그 문구로 짧은 알림(`toast`)을 띄운다.
-export function slider(slides, after, { fit = false, start = 0, change = null, name = "", area = null, feel = false, lock = null, home = null } = {}) {
+export function slider(slides, after, { fit = false, start = 0, change = null, name = "", feel = false, lock = null, home = null } = {}) {
   const box = document.createElement("div");
   box.className = ["carousel", fit && "fit", name].filter(Boolean).join(" ");
   box.innerHTML = '<div class="track"></div>';
@@ -170,30 +170,6 @@ export function slider(slides, after, { fit = false, start = 0, change = null, n
     if (change && shown !== home) change((shown = home));
     fitHeight();
   });
-  // 절 제목 `area`를 받으면 그 제목부터 다음 절 제목 앞까지(마지막 절이면 문서 끝까지)를, `area`가 참이면 묶음 상자부터 다음 절 제목 앞까지를 넘기기 영역으로 쓴다. 넘기기 묶음과 날짜 띠 밖에서
-  // 가로로 40px 넘게, 세로 이동의 1.5배 넘게 밀고 손을 떼면 민 방향의 다음 장으로 넘긴다. 절이 가린 페이지나 가린 상자에 있으면 넘기지 않는다.
-  // 이 영역에서 시작한 손길에는 `paged`를 달아, 시장 페이지의 상단 탭(`news.ts` `marketTabs`)이 같은 손길로 넘어가지 않게 한다.
-  const zone = area === true ? box : area;
-  if (zone) {
-    let begin = null;
-    document.addEventListener("touchstart", (event) => {
-      begin = null;
-      const { target, touches } = event;
-      if (touches.length !== 1 || atEdge(touches[0].clientX) || zone.closest(".off") || track.contains(target) || target.closest(".viewer, .help-card, .days, .back-edge, .frozen, input")) return;
-      let next = zone.nextElementSibling;
-      while (next && next.tagName !== "H2") next = next.nextElementSibling;
-      const y = touches[0].clientY;
-      if (y < zone.getBoundingClientRect().top || (next && y >= next.getBoundingClientRect().top)) return;
-      begin = { x: touches[0].clientX, y };
-      event.paged = true;
-    }, { passive: true, signal: life.signal });
-    document.addEventListener("touchend", (event) => {
-      if (!begin) return;
-      const touch = event.changedTouches[0], dx = touch.clientX - begin.x, dy = touch.clientY - begin.y;
-      begin = null;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) box.go(current() - Math.sign(dx));
-    }, { passive: true, signal: life.signal });
-  }
   // 리포트를 짓는 동안(`settling`)에는 첫 위치와 높이를 바로 재지 않고 다 지은 뒤 `settle`이 한 번에 잰다.
   // 짓는 도중에 재면 새로 넣은 노드를 그때마다 처음부터 배치해야 한다.
   const init = () => { if (start) track.scrollLeft = start * step(); return fit ? track.children[current()].offsetHeight : null; };
@@ -203,9 +179,9 @@ export function slider(slides, after, { fit = false, start = 0, change = null, n
   if (change) later(() => change(start));
   return box;
 }
-// 이름 단추 줄을 위에 둔 넘기기 묶음(지수 탭의 그림 카드, 미국 거시 지표)을 만들어 `after` 뒤에 둔다. `names`는 슬라이드마다의 단추 이름이고, `name`과 `area`는 `slider`에 넘긴다.
+// 이름 단추 줄을 위에 둔 넘기기 묶음(지수 탭의 그림 카드, 미국 거시 지표)을 만들어 `after` 뒤에 둔다. `names`는 슬라이드마다의 단추 이름이고, `name`은 `slider`에 넘긴다.
 // 단추를 누르면 그 장으로 넘기고, 장을 넘기면 보고 있는 장의 단추를 밝힌다. 단추 줄이 화면 폭을 넘으면 보고 있는 장의 단추가 문단 왼쪽 끝에 오도록 줄을 옆으로 민다.
-export function buttonSlider(slides, names, after, { name, area }) {
+export function buttonSlider(slides, names, after, { name }) {
   const bar = Object.assign(document.createElement("div"), { className: "tabs glide" });
   const strip = bar.appendChild(Object.assign(document.createElement("div"), { className: "strip" }));
   names.forEach((text, i) => {
@@ -218,8 +194,19 @@ export function buttonSlider(slides, names, after, { name, area }) {
     const room = Math.max(0, strip.scrollWidth - (bar.clientWidth - 2 * parseFloat(getComputedStyle(bar).paddingLeft)));
     strip.style.transform = `translateX(${-Math.min(room, strip.children[(seen = i)].offsetLeft)}px)`;
   };
-  const box = slider(slides, after, { fit: true, change, name, area, feel: true, home: 0 });
+  const box = slider(slides, after, { fit: true, change, name, feel: true, home: 0 });
   box.prepend(bar);
+  // 단추 줄과 단추 줄 아래 여백을 가로로 40px 넘게, 세로 이동의 1.5배 넘게 밀고 손을 떼면 민 방향의 다음 장으로 넘긴다. 장은 브라우저의 스크롤이 넘긴다.
+  let begin = null;
+  box.addEventListener("touchstart", ({ target, touches }) => {
+    begin = touches.length === 1 && !atEdge(touches[0].clientX) && !target.closest(".track") ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+  }, { passive: true });
+  box.addEventListener("touchend", ({ changedTouches: [touch] }) => {
+    if (!begin) return;
+    const dx = touch.clientX - begin.x, dy = touch.clientY - begin.y;
+    begin = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) box.go(seen - Math.sign(dx));
+  }, { passive: true });
   const resize = new ResizeObserver(() => {
     strip.style.transition = "none";
     change(seen);

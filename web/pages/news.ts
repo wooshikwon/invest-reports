@@ -113,7 +113,7 @@ function newsBlock(item, open, full) {
 // 기사는 Worker가 준 순서(늦은 회차부터, 같은 회차 안에서는 첫 종목의 회차 구간 변동률이 큰 순서)로 놓는다.
 // 날짜 슬라이드로 지난 리포트를 열어도 지금 기준 기사를 보인다.
 // 탭 줄부터 페이지 끝까지에서 가로로 40px 넘게, 세로 이동의 1.5배 넘게 밀고 손을 떼면 옆 탭으로 넘긴다. 왼쪽으로 밀면 오른쪽 탭, 오른쪽으로 밀면 왼쪽 탭이다.
-// 화면 좌우 끝 띠(`atEdge`)에서 시작한 밀기, 지도가 아닌 넘기기 묶음과 그 묶음의 넘기기 영역(`motion.ts` `slider`), 그림 화면, 설명 상자 안에서 민 것, 시장 페이지를 가렸을 때는 넘기지 않는다.
+// 화면 좌우 끝 띠(`atEdge`)에서 시작한 밀기, 지도가 아닌 넘기기 묶음(단추 줄이나 날짜 띠와 그 아래 상자), 그림 화면, 설명 상자 안에서 민 것, 시장 페이지를 가렸을 때는 넘기지 않는다.
 // 사용자가 누르거나 밀어서 고른 탭은 이름을 기기의 `market-view`에 남기고(`keep.ts`), 다른 페이지나 화면으로 갔다 오거나 미니 앱을 다시 열어도 그 탭으로 연다.
 // 남긴 탭이 없으면 지수 탭으로 연다. 바로가기 탭을 옮기거나 화면이 가려져도 처음 탭으로 돌리지 않는다.
 // 뉴스 탭의 마지막 업데이트 시각은 최신 회차의 시작 시각이다. 목록은 이슈 목록과 같은 모양이되 그림을 싣지 않고, 기사마다 제목, 머리 줄(요약),
@@ -209,11 +209,12 @@ export function marketTabs(index, outlook, glance) {
       body.replaceChildren(empty("종목 뉴스를 불러오지 못했다."));
     });
   };
+  // 그림 카드 상자 아래의 설명 절(`data-note`)은 넘기기 묶음 안에 있어도 탭을 넘긴다.
   let begin = null;
   document.addEventListener("touchstart", (event) => {
     begin = null;
     const { target, touches } = event;
-    if (event.paged || touches.length !== 1 || atEdge(touches[0].clientX) || head.closest(".page.off") || target.closest(".carousel:not(.indexmap), .viewer, .help-card, .back-edge, input")) return;
+    if (touches.length !== 1 || atEdge(touches[0].clientX) || head.closest(".page.off") || target.closest(".viewer, .help-card, .back-edge, input") || (target.closest(".carousel:not(.indexmap)") && !target.closest("[data-note]"))) return;
     const y = touches[0].clientY;
     if (y < head.getBoundingClientRect().top) return;
     begin = { x: touches[0].clientX, y };
