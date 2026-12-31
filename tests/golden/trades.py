@@ -169,7 +169,7 @@ def main():
         check("e 원 단위: 보낼 주문은 원화 금액 아래 달러 어림값", all(v in order for v in KRW["order"]) and order.index("원") < order.index("$"), order)
         kept = page.evaluate("JSON.parse(localStorage.getItem('asset-view'))")
         check("e 단위를 기기에 적고 총 자산·판단 보기·금액가중 단추, 수익률 기준일, 필터와 조회 기간은 지킨다",
-              kept == {"unit": "KRW", "minus": False, "judge": True, "money": False, "since": None, "filter": "all", "period": None}, kept)
+              kept == {"unit": "KRW", "minus": False, "hide": False, "judge": True, "money": False, "since": None, "filter": "all", "period": None}, kept)
         page.screenshot(path=str(shots / "trades-krw.png"))
         page.locator(".trade-head [data-unit='USD']").click()
         capture.settle(page, 300)
