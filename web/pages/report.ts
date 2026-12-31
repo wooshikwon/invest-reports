@@ -217,10 +217,10 @@ function owned(market, place, name) {
   lay(name, false);
 }
 // 바로가기 단추의 아이콘이다. 홈은 모서리와 지붕 꼭대기가 둥글고 아래 가운데에 문이 파인 채운 집이고, 나머지는 선 아이콘이다. 목표는 비스듬히 선 과녁에 화살이 꽂힌 그림이다. 라이프는 아래 끝이 뾰족한 하트다. 투자는 오른쪽 변에 여밈 단추가 붙은 지갑이다. 시장은 고리를 두른 행성이다. 행성은 앞쪽 고리 둘레를 마스크로 비워 고리가 행성 앞을 지나게 그리고, 뒤쪽 고리는 행성 원판 자리를 비운 마스크로 가려 행성 뒤를 지나게 그린다.
-// 행성은 다른 아이콘보다 작아 보여 1.05배로 키우고, 선 굵기는 다른 아이콘과 같게 둔다.
+// 과녁은 맨 아래를 집의 바닥과 같은 높이에 두고, 화살만 24칸 밖으로 나가게 한다. 행성은 다른 아이콘보다 작아 보여 1.05배로 키우고, 선 굵기는 다른 아이콘과 같게 둔다.
 export const PAGE_ICONS = {
   홈: '<path class="house" d="M10.34 4.73Q12 3.35 13.66 4.73L18.62 8.96Q19.82 9.98 19.82 11.54V17.43Q19.82 19.82 17.43 19.82H14.85V16.23Q14.85 13.47 12 13.47Q9.15 13.47 9.15 16.23V19.82H6.57Q4.18 19.82 4.18 17.43V11.54Q4.18 9.98 5.38 8.96Z"/>',
-  목표: '<g class="board"><g transform="rotate(-24 10 14)"><ellipse cx="10" cy="14" rx="6.4" ry="8"/><ellipse cx="10" cy="14" rx="2.9" ry="3.7"/></g></g><path class="arrow" d="M10.2 13.8L17.4 7.6M17.4 7.6L17.1 4.6L20 2.2L20.4 5.1L23.2 5.6L20.3 8.1Z"/>',
+  목표: '<g class="board"><g transform="rotate(-24 10.4 11.3)"><ellipse cx="10.4" cy="11.3" rx="7.4" ry="8.7"/><ellipse cx="10.4" cy="11.3" rx="3.3" ry="4"/></g></g><path class="arrow" d="M10.6 11.1L17.8 4.9M17.8 4.9L17.5 1.9L20.4 -0.5L20.8 2.4L23.6 2.9L20.7 5.4Z"/>',
   라이프: '<path class="heart" d="M12 20S3.5 15 3.5 9.2A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.4C20.5 15 12 20 12 20Z"/>',
   투자: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path class="clasp" d="M21 9.5h-3.5a2.5 2.5 0 0 0 0 5H21"/>',
   시장: '<g transform="translate(12 12) scale(1.05) rotate(-28)"><mask id="market-ring" maskUnits="userSpaceOnUse" x="-12" y="-12" width="24" height="24"><rect x="-12" y="-12" width="24" height="24" fill="#fff" stroke="none"/><path class="ring" d="M10.6 0A10.6 4.2 0 0 1 -10.6 0" stroke="#000" stroke-width="3.2"/></mask><mask id="market-body" maskUnits="userSpaceOnUse" x="-30" y="-30" width="60" height="60"><rect x="-30" y="-30" width="60" height="60" fill="#fff" stroke="none"/><circle r="7.5" fill="#000" stroke="none"/></mask><circle r="6.8" mask="url(#market-ring)" vector-effect="non-scaling-stroke"/><g mask="url(#market-body)"><path class="ring" vector-effect="non-scaling-stroke" d="M-10.6 0A10.6 4.2 0 0 1 10.6 0"/></g><path class="ring" vector-effect="non-scaling-stroke" d="M10.6 0A10.6 4.2 0 0 1 -10.6 0"/></g>',
