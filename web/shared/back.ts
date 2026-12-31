@@ -30,7 +30,7 @@ export function backward(names, page, tab = null) {
   let swipe = null;
   document.addEventListener("touchstart", (event) => {
     const { target, touches } = event;
-    swipe = touches.length === 1 && !target.closest(".viewer, .help-card, .chat-page, .chat-side, .chat-jobs, input[type=range], .carousel:not(.alert-tabs)") && !target.closest(".track")?.scrollLeft ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+    swipe = touches.length === 1 && !target.closest(".viewer, .help-card, .chat-page, .chat-side, .chat-jobs, input[type=range], .carousel:not(.alert-tabs)") && !target.closest(".track, .photos")?.scrollLeft ? { x: touches[0].clientX, y: touches[0].clientY } : null;
   }, { passive: true, signal });
   document.addEventListener("touchend", (event) => {
     if (!swipe) return;

@@ -54,13 +54,13 @@ import runtime
 PAGES = ["홈", "목표", "라이프", "투자", "시장"]
 # 홈 값에 `goals`가 있는지 아직 모르는 기기의 탭.
 WITHOUT_GOALS = [name for name in PAGES if name != "목표"]
-# 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대, 상자 안에서 잘라 쓰는 날씨 배경은 보지 않는다.
+# 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대와 사진, 상자 안에서 잘라 쓰는 날씨 배경은 보지 않는다.
 LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .goals, .life):not(.off), .ledger, .links-page, .chat-page");
   if (document.documentElement.scrollWidth > wide) bad.push("문서 폭 " + document.documentElement.scrollWidth);
   for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("nav.jump *")]) {
     const box = node.getBoundingClientRect(); if (!box.width || node.closest("svg")) continue;
     const slide = node.closest(".slide"); if (slide && Math.abs(slide.getBoundingClientRect().left - slide.parentNode.getBoundingClientRect().left) > 2) continue;
-    if (node.matches(".track, .slide") || node.closest(".bars > *, .sky")) continue;
+    if (node.matches(".track, .slide") || node.closest(".bars > *, .photos > *, .sky")) continue;
     if (box.left < -0.5 || box.right > wide + 0.5) bad.push(node.className + " 밖으로 " + Math.round(box.right));
     if (node.matches("button:not(.kind), .asset-item > :last-child *, h2, h4, .cycle, .badge, .day, .home-sum b") && !node.children.length && node.textContent.trim()) {
       const range = document.createRange(); range.selectNodeContents(node);
@@ -1122,7 +1122,7 @@ def notes(t: Bench) -> None:
     server.home_status = 503
     page.evaluate("scrollTo(0, document.querySelector('.home-notes').getBoundingClientRect().top + scrollY - 90)")
     capture.settle(page)
-    t.check("받지 못한 사진은 다시 받기로 보인다", box.locator(".photo.lost").count() == 7, box.locator(".photo.lost").count())
+    t.check("받지 못한 사진은 다시 받기로 보인다", box.locator(".photo.lost").count() == 4, box.locator(".photo.lost").count())
     box.locator(".write").click()
     out = page.evaluate("[...document.querySelectorAll('.home-note .card, .home-note :is(h3, textarea, .photos, .act, button)')].filter((n) => !n.matches('.drop')).map((n) => [n.className || n.tagName, n.getBoundingClientRect()]).filter(([, at]) => at.left < 0 || at.right > 360 || at.top < 0 || at.bottom > 800).map(([name]) => name)")
     t.check("사진과 글이 많아도 메모 상자가 360px 화면 안에 있다", not out, out)
@@ -1139,6 +1139,29 @@ def notes(t: Bench) -> None:
     box.locator(".photo").first.click()
     capture.settle(page)
     t.check("누르면 크게 보지 않고 다시 받는다", box.locator(".photo").first.locator("img").evaluate("(img) => img.naturalWidth > 0") and page.locator(".viewer").count() == 0)
+    context.close()
+
+    # 사진은 한 줄에 세 장을 보이고, 네 장째부터는 옆으로 밀어 본다.
+    server, context, page = t.open(setup=tight, has_touch=True)
+    row, asked = page.locator(".home-notes .photos"), lambda: sorted(body["photo"] for path, body in server.home_asked if path == "/act" and body.get("do") == "photo")
+    page.evaluate("scrollTo(0, document.querySelector('.home-notes .photos').getBoundingClientRect().top + scrollY - 300)")
+    capture.settle(page)
+    seen = "(node) => { const line = document.querySelector('.home-notes mark').getBoundingClientRect().left; return [...node.children].map((one) => one.getBoundingClientRect()).map((at) => [at.left >= line - 1 && at.right <= innerWidth - line + 1, Math.round(at.top), Math.round(at.width)]); }"
+    boxes = row.evaluate(seen)
+    t.check("사진이 많아도 한 줄이고, 세 장이 다 보이고 네 장째는 화면 오른쪽 끝에 걸친다", [whole for whole, *_ in boxes] == [True] * 3 + [False] * 4 and len({(top, width) for _, top, width in boxes}) == 1 and row.evaluate("(node) => node.children[3].getBoundingClientRect().left < innerWidth")
+            and page.evaluate("document.documentElement.scrollWidth <= innerWidth"), boxes)
+    t.check("보이지 않는 사진은 아직 받지 않는다", asked() == ["p0", "p1", "p2", "p3"], asked())
+    t.shot(page, "notes-many-390")
+    y = int(row.evaluate("(node) => node.getBoundingClientRect().top")) + 50
+    finger(page, 330, y, -250)
+    page.wait_for_timeout(600)
+    capture.settle(page)
+    moved, boxes = row.evaluate("(node) => node.scrollLeft"), row.evaluate(seen)
+    t.check("왼쪽으로 밀면 다음 사진이 칸에 맞춰 멈추고, 그 사진을 받는다", moved > 100 and sum(whole for whole, *_ in boxes) == 3 and "p4" in asked(), (moved, boxes, asked()))
+    t.shot(page, "notes-many-moved-390")
+    finger(page, 60, y, 250)
+    page.wait_for_timeout(600)
+    t.check("오른쪽으로 밀면 홈에 남아 앞 사진을 보인다", row.evaluate("(node) => node.scrollLeft") < moved and page.locator(".page.home").is_visible(), row.evaluate("(node) => node.scrollLeft"))
     context.close()
 
 
