@@ -440,19 +440,20 @@ export const TRADE_SOURCE = { llm: "LLM 매수", manual: "일반 매수" };
 // 거래 내역 절 제목 오른쪽에 출처 필터 드롭다운과 금액 단위 단추를 둔다. 드롭다운은 고른 필터 이름과 아래 꺽쇠를 쓰고, 누르면 그 아래에 필터 목록을 펼친다.
 // 목록에서 필터를 고르거나 목록 밖을 누르면 목록을 접는다. 체결 금액은 달러로만 받으므로, 원 단위에서는 계좌 요약을 만든 시각의 환율로 바꿔 쓴다.
 // 거래 내역은 조회 기간 안의 블록만 쓰고, 기간 투자액도 그 블록만 더한다. 조회 기간은 처음에 오늘(서울 날짜)까지 최근 3개월이다.
-// 달력 아이콘. 거래 내역의 기간 단추와 투자 그림 카드의 기준일 단추가 쓴다.
-const CALENDAR = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+// 달력 아이콘. 거래 내역과 자산 상세 내역의 기간 단추, 투자 그림 카드의 기준일 단추가 쓴다.
+export const CALENDAR = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/>'
   + '<path d="M2 6.5h12M5.5 1.8v2.6M10.5 1.8v2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 const WEEK = "일월화수목금토";
 export const CARET = '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 // 날짜를 고르는 달력 상자. 날짜(`first`)의 달부터 이번 달(서울 날짜)까지를 한 달씩 옆으로 놓고, 고른 끝 날짜(없으면 시작 날짜)의 달을 보이며 연다.
 // 달은 좌우로 밀거나 달 이름 양옆의 꺽쇠를 눌러 넘기고, 날짜 판의 높이는 보이는 달의 줄 수에 맞춘다. 오늘 뒤의 날짜와 `can`이 거짓인 날짜는 누르지 못한다.
 // `single`이면 날짜 하나를 고르고, 아니면 기간을 고른다. 기간은 날짜를 처음 누르면 시작 날짜로 두고, 다음에 누른 날짜가 시작 날짜와 같거나 뒤면 끝 날짜로 둔다.
-// 시작 날짜보다 앞을 누르면 시작 날짜를 다시 고른다. 제목(`title`) 옆의 되돌리기 단추(`resets`: [이름, 되돌릴 {start, end}] 목록)는 고른 값을 그 값으로 바꾼다.
+// 시작 날짜보다 앞을 누르면 시작 날짜를 다시 고른다. 제목(`title`) 옆의 되돌리기 단추(`resets`: [이름, 되돌릴 {start, end}] 목록)는 고른 값을 그 값으로 바꾼다. 되돌릴 값은 보고 있는 달(YYYY-MM)을 받아 정한다.
+// `one`이면 시작 날짜만 고르고 확인 단추를 눌러 그 하루를 기간으로 넘길 수 있다.
 // `menu`를 주면 되돌리기 단추를 그 이름의 알약 단추 하나로 묶고, 누르면 아래로 펼치는 메뉴에 항목마다 이름과 되돌릴 날짜·요일을 쓴다. 고른 값과 같은 날짜의 항목에는 체크를 단다.
 // 항목을 누르거나 메뉴 밖을 누르면 메뉴를 닫는다.
 // `hint`를 주면 제목 아래 줄에 고른 값의 글씨를 쓴다. 고른 값은 아래 확인 단추를 눌러야 `done({start, end})`로 넘어가고, 닫기 단추나 상자 밖을 누르거나 `signal`이 끊기면 버린다.
-function dateSheet({ title, first, start, end = null, single = false, can = () => true, hint = null, menu = null, resets, done }, signal) {
+export function dateSheet({ title, first, start, end = null, single = false, one = false, can = () => true, hint = null, menu = null, resets, done }, signal) {
   const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
   if (single) end = start;
   const months = [], names = [];
@@ -494,7 +495,7 @@ function dateSheet({ title, first, start, end = null, single = false, can = () =
   const paint = () => {
     if (hint) box.querySelector(".hint").textContent = hint({ start, end });
     box.querySelectorAll(".preset-menu .item").forEach((item) => item.classList.toggle("on", !!end && item.dataset.at === start && start === end));
-    box.querySelector(".ok").disabled = !end;
+    box.querySelector(".ok").disabled = !end && !one;
     box.querySelector(".months").classList.toggle("ranged", !!end && end > start);
     box.querySelectorAll("[data-day]").forEach((cell) => {
       const day = cell.dataset.day;
@@ -519,14 +520,14 @@ function dateSheet({ title, first, start, end = null, single = false, can = () =
     }
     if (event.target.closest(".ok")) {
       feelPress();
-      done({ start, end });
+      done({ start, end: end || start });
       return shut();
     }
     const reset = event.target.closest("[data-reset]");
     if (reset) {
       feelSlide();
       if (list) list.hidden = true;
-      ({ start, end } = resets[+reset.dataset.reset][1]());
+      ({ start, end } = resets[+reset.dataset.reset][1](track.children[at()].dataset.month));
       go((end || start).slice(0, 7), true);
       return paint();
     }

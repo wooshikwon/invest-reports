@@ -1,5 +1,5 @@
 /* 홈은 위에서부터 내 자산, 달력, 거래, 확인할 거래를 둔다. 내 자산 절에는 총자산과 그 항목, 은행·카드 알림을, 달력 아래에는 고른 날짜의 체크리스트와 일정, 일정 제안 카드를, 거래 절에는 고른 날짜의 거래와 거래 예정, 자산 상세 내역 화면을 여는 긴 단추를 둔다.
-   자산 상세 내역 화면(`.ledger`)은 맨 위에 월간 달력을 두고, 그 아래에 고른 기간의 합계, 탭으로 넘기는 그림 카드 세 장, 거래, 정기 지출 항목 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과,
+   자산 상세 내역 화면(`.ledger`)은 맨 위에 고른 기간의 이름과 달력 단추를 두고, 그 아래에 기간의 합계, 탭으로 넘기는 그림 카드 세 장, 거래, 정기 지출 항목 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과,
    긴 단추는 거래 내역 단추와, 알림과 제안은 거래 내역 화면의 신호등 카드·주문 요청 블록과, 달 이름 줄과 요일 줄은 조회 기간 달력과, 그림 카드와 탭 줄은 투자 페이지의 그림 카드 묶음과 같은 모양이다(`asset-view.css`). */
 .home .notices:empty { display: none; }
 .page.home > .notices { margin-top: 14px; }
@@ -13,38 +13,30 @@
 /* 합계에 들지 않는 카드 대금과 본인 이체는 이름과 금액을 보조 글씨의 회색으로 쓴다. */
 .home .asset-item.aside strong, .home .asset-item.aside > :last-child strong { font-weight: 500; color: var(--dim); }
 .home .asset-item .badge { display: inline-block; margin-left: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, .08); font-size: 12px; font-weight: 700; color: var(--hint); white-space: nowrap; }
-/* 달력은 본문 폭을 일곱 칸으로 나누고, 칸마다 날짜, 지출액, 수입액을 한 줄씩 쓴다. 홈의 주간 달력은 날짜 아래에 별 표시도 둔다. 줄 높이를 고정해 값이 없는 칸도 높이가 같다.
-   월간 달력의 높이는 여섯 주(한 주 61.5px)로 고정하고, 주가 적은 달은 주 사이를 고르게 벌린다. 그래서 달을 넘겨도 달력 아래의 내용이 위아래로 움직이지 않는다.
-   고른 날짜는 이벤트 캘린더의 날짜 띠처럼 밝은 바탕의 둥근 상자에 담고, 기간의 처음과 끝 사이는 옅은 바탕으로 잇는다. 오늘은 날짜에 밑줄을 긋고, 오늘 뒤의 날짜는 흐리게 쓴다. 일요일과 공휴일의 날짜는 빨간색이다. */
-.home-total { margin: 16px 0 24px; color: var(--hint); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
-.home-total b { margin-right: 10px; color: var(--accent); }
-.home-total b:last-child { margin-right: 0; }
-.home .carousel:is(.home-weeks, .home-months) { margin: 6px 0 0; }
-.home-months .grid { height: 369px; align-content: space-between; }
-.home-months .grid b { margin-bottom: 4px; }
+/* 주간 달력은 본문 폭을 일곱 칸으로 나누고, 칸마다 날짜와 별 표시를 한 줄씩 쓴다. 줄 높이를 고정해 표시가 없는 칸도 높이가 같다.
+   고른 날짜는 이벤트 캘린더의 날짜 띠처럼 밝은 바탕의 둥근 상자에 담는다. 오늘은 날짜에 밑줄을 긋는다. 일요일과 공휴일의 날짜는 빨간색이다. */
+.home .carousel.home-weeks { margin: 6px 0 0; }
 .home .grid button { display: flex; flex-direction: column; align-items: center; min-width: 0; margin: 2px 0; padding: 4px 0; border: 0; border-radius: 8px; background: none; color: var(--text);
                      font: inherit; line-height: 1.25; font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .home .grid button.on { background: rgba(255, 255, 255, .16); }
-.home .grid button.in { border-radius: 0; background: rgba(255, 255, 255, .07); }
-.home .grid button.start { border-radius: 8px 0 0 8px; }
-.home .grid button.end { border-radius: 0 8px 8px 0; }
-.home .grid button:disabled { opacity: .3; cursor: default; }
 .home .grid b { font-size: 14px; font-weight: 600; }
 .home .grid .rest b { color: #ff5c5c; }
 .home .grid .today b { text-decoration: underline 2px; text-underline-offset: 4px; }
-.home .grid small { height: 14px; color: var(--hint); font-size: 10.5px; line-height: 14px; letter-spacing: -.2px; white-space: nowrap; }
 .home .grid .marks { display: flex; justify-content: center; align-items: center; gap: 2px; height: 8px; margin: 4px 0 2px; }
 .home :is(.marks, .home-legend) i { width: 6px; height: 6px; background: var(--hint); -webkit-mask: var(--star) center / contain no-repeat; mask: var(--star) center / contain no-repeat; }
 .home :is(.marks, .home-legend) i.plan { background: var(--index-ink); }
-/* 요일 줄 위에는 왼쪽에 단추를, 오른쪽에 설명을 둔다. 홈은 오늘이 아닌 날짜를 볼 때의 오늘 보기 단추와 별 표시의 뜻이고, 자산 상세 내역 화면은 기간 선택 단추와 다음에 누를 날짜다. */
-.home-key { display: flex; justify-content: space-between; align-items: center; height: 28px; margin-bottom: 14px; }
+/* 요일 줄 위에는 왼쪽에 오늘이 아닌 날짜를 볼 때의 오늘 보기 단추를, 오른쪽에 별 표시의 뜻을 둔다. */
+.home-key { display: flex; justify-content: space-between; align-items: center; height: 28px; margin: 16px 0 14px; }
 .home-key p { margin: 0 0 0 auto; color: var(--dim); font-size: 12px; }
 .home-legend { display: flex; gap: 10px; }
 .home-legend span { display: flex; align-items: center; gap: 5px; }
-/* 고른 날짜의 체크리스트와 일정, 거래와 거래 예정은 말머리 아래에 쓴다. */
+/* 고른 날짜의 체크리스트와 일정, 거래와 거래 예정은 말머리 아래에 쓴다. 정기 지출 항목은 매월, 매년 단추를 소제목(`h3`)과 같은 글씨로 두고, 누르면 그 아래에 펼친다. */
 .home-day { margin-top: 32px; }
-:is(.home-day, .home-trades, .home-regulars) mark { margin-top: 14px; }
-:is(.home-trades, .home-regulars) :is(.rows, .empty) + mark { margin-top: 24px; }
+:is(.home-day, .home-trades) mark { margin-top: 14px; }
+.home-trades :is(.rows, .empty) + mark { margin-top: 24px; }
+.home-regulars .cycle { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15.5px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.home-regulars .cycle svg { color: var(--hint); }
+.home-regulars .cycle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .home-trades .empty { margin-top: 10px; }
 .plans { margin-top: 18px; }
 .plans .act { margin-bottom: 0; }
@@ -58,12 +50,14 @@
 .home .task.on circle { fill: var(--index); stroke: none; }
 .home .task.on path { opacity: 1; stroke: var(--bg); stroke-width: 1.6; }
 .home .task.on > :first-child strong { color: var(--hint); }
-/* 자산 상세 내역 화면의 달력 아래에는 고른 기간의 이름과 합계를 쓰고, 날짜나 기간을 골랐으면 오른쪽 끝에 한 달 보기 단추를 둔다. */
-.ledger-body { margin-top: 28px; }
-.ledger-body h3 { margin: 0 0 4px; }
-.ledger .home-total { margin: 0; text-align: left; }
-.ledger-body > h2.asset-tabs { margin-top: 24px; }
-.ledger-body > h2.asset-tabs::before { content: none; }
+/* 자산 상세 내역 화면의 맨 위에는 고른 기간의 이름을 쓰고, 오른쪽 끝에 거래 내역 화면의 기간 단추와 같은 색의 달력 단추를 둔다. */
+.ledger h3 { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 4px; }
+.ledger .period { display: flex; align-items: center; justify-content: center; width: 36px; height: 32px; padding: 0; border: 0; border-radius: 9px; background: rgba(255, 255, 255, .06); color: var(--text); cursor: pointer; }
+.ledger .period svg { width: 16px; height: 16px; }
+.home-total { margin: 0; color: var(--hint); font-size: 13px; font-variant-numeric: tabular-nums; }
+.home-total b { margin-right: 10px; color: var(--accent); }
+.ledger > h2.asset-tabs { margin-top: 24px; }
+.ledger > h2.asset-tabs::before { content: none; }
 .home-charts { margin-top: 14px; }
 .home-charts .gauge .foot { display: none; }
 .home-charts .gauge.summary { padding-bottom: 14px; }

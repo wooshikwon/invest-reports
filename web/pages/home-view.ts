@@ -1,6 +1,6 @@
 // @ts-nocheck
 import "./home-view.css";
-import { ASSET_LOOK, CARET, CHECK, CHEVRON, askCards, assetDay, assetMoney, assetRemember, assetRow, assetSum, assetText, assetUnits, assetView, assetWhole, hush, read, wasRead } from "./asset-view";
+import { ASSET_LOOK, CALENDAR, CARET, CHECK, CHEVRON, askCards, assetDay, assetMoney, assetRemember, assetRow, assetSum, assetText, assetUnits, assetView, assetWhole, dateSheet, hush, read, wasRead } from "./asset-view";
 import { gaugeCard, indexInk } from "../shared/card";
 import { INDEX_NAME } from "../shared/chrome";
 import { weekday } from "../shared/format";
@@ -11,16 +11,15 @@ import { DIMS, legend, nearest, onTap, shape } from "../shared/svg";
 import { feelPress, feelSlide } from "../shared/telegram";
 // 홈 조각. 홈의 글씨와 그림은 모두 이 파일에 있고, 공개 화면(`home.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 빌드는 이 파일과 `home-view.css`를 `assets/home-view-*.js`·`assets/home-view-*.css`로 따로 낸다. 금액·날짜 글씨와 종목 줄은 투자 조각(`asset-view.ts`)의 것을 쓴다.
-// 홈 값의 뜻(거래, 분류, 잔고, 카드 미결제액, 거래 예정)은 claude-svr의 home-agent가 정하고, 이 파일은 고른 주나 기간의 합계와 그림에 쓰는 누적 지출, 지금 총자산만 셈한다.
-// 홈 페이지(`homePage`)는 내 자산, 한 주씩 넘기는 달력과 고른 날짜의 할 일, 일정 제안, 고른 날짜의 거래와 거래 예정, 확인할 거래를 보이고, 월간 달력과 고른 날짜나 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
+// 홈 값의 뜻(거래, 분류, 잔고, 카드 미결제액, 거래 예정)은 claude-svr의 home-agent가 정하고, 이 파일은 고른 기간의 합계와 그림에 쓰는 누적 지출, 지금 총자산만 셈한다.
+// 홈 페이지(`homePage`)는 내 자산, 한 주씩 넘기는 달력과 고른 날짜의 할 일, 일정 제안, 고른 날짜의 거래와 거래 예정, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
 const won = (v) => `${v < 0 ? "−" : ""}${assetMoney(v, "KRW")}`;
-// 날짜 칸의 짧은 금액. 만 원부터는 만 단위, 억 원부터는 억 단위로 쓰고, 백만 원 미만과 억 단위는 소수 첫째 자리까지 쓰며 그 아래는 버린다.
+// 막대 위의 짧은 금액. 만 원부터는 만 단위, 억 원부터는 억 단위로 쓰고, 백만 원 미만과 억 단위는 소수 첫째 자리까지 쓰며 그 아래는 버린다.
 const brief = (v) => v < 1e4 ? v.toLocaleString("ko-KR") : v < 1e6 ? `${Math.floor(v / 1e3) / 10}만` : v < 1e8 ? `${Math.floor(v / 1e4).toLocaleString("ko-KR")}만` : `${Math.floor(v / 1e7) / 10}억`;
 // 시각의 서울 날짜와 시각을 "12.30 17:09 기준"으로 쓴다.
 const seoul = (time) => new Date(Date.parse(time) + 9 * 36e5).toISOString();
 const asOf = (time) => time ? `${assetDay(seoul(time).slice(0, 10))} ${seoul(time).slice(11, 16)} 기준` : "";
 const longDay = (day) => `${+day.slice(5, 7)}월 ${+day.slice(8, 10)}일 (${weekday(day)})`;
-const monthName = (month) => `${+month.slice(0, 4)}년 ${+month.slice(5)}월`;
 const join = (...words) => words.filter(Boolean).join(" · ");
 const sum = (list, value) => list.reduce((total, item) => total + value(item), 0);
 const rows = (list) => `<div class="rows">${list.join("")}</div>`;
@@ -53,10 +52,10 @@ const entry = (data, e, dated = true) => {
 };
 // 거래 예정 한 줄. 금액 아래에 돈이 나갈 계좌나 카드를 쓴다.
 const soon = (data, u) => assetRow(assetText(u.name), assetDay(u.date), `−${won(u.amount)}`, assetText(sourceName(data, u.source)));
-// 정기 지출 항목. 매월, 매주, 매년(`cycle`)마다 말머리에 건수와 합계를 쓰고, 항목마다 이름 아래에 결제일과 종료일을, 금액 아래에 결제한 계좌나 카드를 쓴다.
-const regulars = (data) => [...new Set(data.regulars.map((r) => r.cycle))].map((cycle) => {
-  const list = data.regulars.filter((r) => r.cycle === cycle), total = sum(list, (r) => r.amount);
-  return `<mark>${join(`${cycle} ${list.length}건`, total && won(total))}</mark>${rows(list.map((r) => assetRow(assetText(r.name), join(assetText(r.rule), r.until && `${r.until.slice(0, 4)}.${assetDay(r.until)}까지`), r.amount ? `−${won(r.amount)}` : "금액 모름", assetText(sourceName(data, r.source)))))}`;
+// 정기 지출 항목. 매월, 매주, 매년(`cycle`)마다 건수와 합계를 쓴 단추를 두고, 누르면 그 아래에 항목을 펼친다(`unfolded`). 항목마다 이름 아래에 결제일과 종료일을, 금액 아래에 결제한 계좌나 카드를 쓴다.
+const regulars = (data, unfolded) => [...new Set(data.regulars.map((r) => r.cycle))].map((cycle) => {
+  const list = data.regulars.filter((r) => r.cycle === cycle), total = sum(list, (r) => r.amount), on = unfolded.includes(cycle);
+  return `<button type="button" class="cycle" data-cycle="${cycle}" aria-expanded="${on}">${join(`${cycle} ${list.length}건`, total && won(total))}${CARET}</button>${!on ? "" : rows(list.map((r) => assetRow(assetText(r.name), join(assetText(r.rule), r.until && `${r.until.slice(0, 4)}.${assetDay(r.until)}까지`), r.amount ? `−${won(r.amount)}` : "금액 모름", assetText(sourceName(data, r.source)))))}`;
 }).join("") || '<div class="empty">정기 지출 항목이 없어요</div>';
 const late = (a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`);
 // 홈 값을 받지 못했을 때 맨 위에 두는 카드. 받지 못한 이유와 그린 값의 시각을 쓴다.
@@ -165,32 +164,16 @@ const weeksOf = (data, today) => {
   const known = [today, ...Object.keys(data.days), ...data.events.map((e) => e.date), ...data.upcoming.map((u) => u.date)].sort(), first = weekOf(known[0]);
   return Array.from({ length: apart(first, weekOf(known.at(-1))) / 7 + 1 }, (_, i) => later(first, i * 7));
 };
-// 자산 상세 내역 화면의 달력이 넘기는 달(YYYY-MM). 첫 거래가 있는 달부터 이번 달까지다.
-const monthsOf = (data, today) => {
-  const months = [today.slice(0, 7)], first = Object.keys(data.months).sort()[0];
-  while (first < months[0]) months.unshift(before(months[0]));
-  return months;
-};
-// 달력의 날짜 칸. 날짜, 표시, 지출액, 수입액을 위에서 아래로 쓴다. 일요일과 공휴일(`holidays`, 대체공휴일 포함)의 날짜는 빨간색이다.
-// 표시는 이벤트 캘린더의 별이고, 일정이 있으면 지수색, 거래 예정이 있으면 회색이다. 자산 상세 내역 화면의 칸(`plain`)에는 표시를 두지 않고, 오늘 뒤의 날짜를 누르지 못한다.
-const dayCell = (day, { days, events, upcoming, holidays }, today, plain) => {
-  const { spend = 0, income = 0 } = days[day] || {}, plans = plain ? 0 : events.filter((e) => e.date === day).length, dues = plain ? 0 : upcoming.filter((u) => u.date === day).length;
+// 달력의 날짜 칸. 날짜 아래에 표시를 둔다. 일요일과 공휴일(`holidays`, 대체공휴일 포함)의 날짜는 빨간색이다.
+// 표시는 이벤트 캘린더의 별이고, 일정이 있으면 지수색, 거래 예정이 있으면 회색이다.
+const dayCell = (day, { events, upcoming, holidays }, today) => {
+  const plans = events.filter((e) => e.date === day).length, dues = upcoming.filter((u) => u.date === day).length;
   const names = [day === today && "today", (!dayOf(day) || holidays.includes(day)) && "rest"].filter(Boolean).join(" ");
-  const label = [longDay(day), holidays.includes(day) && "공휴일", plans && `일정 ${plans}건`, dues && `거래 예정 ${dues}건`, spend && `지출 ${won(spend)}`, income && `수입 ${won(income)}`].filter(Boolean).join(", ");
-  return `<button type="button" data-day="${day}"${names && ` class="${names}"`} aria-label="${label}"${plain && day > today ? " disabled" : ""}><b>${+day.slice(8)}</b>`
-    + (plain ? "" : `<span class="marks">${plans ? '<i class="plan"></i>' : ""}${dues ? '<i class="due"></i>' : ""}</span>`)
-    + `<small>${spend ? `−${brief(spend)}` : ""}</small><small class="up">${income ? `+${brief(income)}` : ""}</small></button>`;
+  const label = [longDay(day), holidays.includes(day) && "공휴일", plans && `일정 ${plans}건`, dues && `거래 예정 ${dues}건`].filter(Boolean).join(", ");
+  return `<button type="button" data-day="${day}"${names && ` class="${names}"`} aria-label="${label}"><b>${+day.slice(8)}</b>`
+    + `<span class="marks">${plans ? '<i class="plan"></i>' : ""}${dues ? '<i class="due"></i>' : ""}</span></button>`;
 };
-const cells = (first, count, data, today, plain) => Array.from({ length: count }, (_, i) => dayCell(later(first, i), data, today, plain)).join("");
-const board = (html) => [Object.assign(document.createElement("div"), { className: "grid", innerHTML: html })];
-// 달력 위의 줄. 양옆 꺽쇠로 앞뒤 주나 달로 넘긴다.
-const stepper = (unit) => `<div class="month"><button type="button" class="prev" aria-label="앞 ${unit}">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 ${unit}">${CARET}</button></div>`;
-const heading = (page, title, at, count) => {
-  page.querySelector(".month h4").textContent = title;
-  page.querySelector(".month .prev").disabled = at === 0;
-  page.querySelector(".month .next").disabled = at === count - 1;
-};
-const WEEKDAYS = `<div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div>`;
+const cells = (week, data, today) => Array.from({ length: 7 }, (_, i) => dayCell(later(week, i), data, today)).join("");
 const totals = (days) => `지출 <b>${won(sum(days, (d) => d.spend))}</b> 수입 <b class="up">${won(sum(days, (d) => d.income))}</b>`;
 const daysFrom = ({ days }, from, to) => Object.keys(days).filter((day) => day >= from && day <= to).map((day) => days[day]);
 // 홈의 달력에서 고른 날짜. 자산 상세 내역 화면에서 돌아온 홈은 이 날짜로 연다. 알림 화면에서 누른 일정 제안(`plan`)이 있으면 홈을 그 카드가 보이는 자리에서 연다. 문서가 열려 있는 동안만 기억한다.
@@ -251,12 +234,13 @@ export function homePage(page, feed) {
         .replace('"asset-item"', `"asset-item" role="button" tabindex="0" data-review="${i}"`);
     })) + more(list, "reviews", view.reviews);
   };
-  // 고른 날짜와 그 주의 기간, 합계를 달력에 표시한다. 올해가 아닌 주에는 해를 함께 쓴다.
+  // 고른 날짜와 그 주의 기간을 달력에 표시한다. 올해가 아닌 주에는 해를 함께 쓴다.
   const mark = () => {
     seat.day = view.day;
-    const week = weekOf(view.day), end = later(week, 6);
-    heading(page, (week.slice(0, 4) === today.slice(0, 4) ? "" : `${week.slice(0, 4)}년 `) + stretch(week, end), weeks.indexOf(week), weeks.length);
-    page.querySelector(".home-total").innerHTML = totals(daysFrom(last.data, week, end));
+    const week = weekOf(view.day), end = later(week, 6), at = weeks.indexOf(week);
+    page.querySelector(".month h4").textContent = (week.slice(0, 4) === today.slice(0, 4) ? "" : `${week.slice(0, 4)}년 `) + stretch(week, end);
+    page.querySelector(".month .prev").disabled = at === 0;
+    page.querySelector(".month .next").disabled = at === weeks.length - 1;
     page.querySelectorAll("[data-day]").forEach((cell) => cell.classList.toggle("on", cell.dataset.day === view.day));
     page.querySelector(".home-key .today").hidden = view.day === today;
   };
@@ -274,8 +258,8 @@ export function homePage(page, feed) {
     weeks = weeksOf(data, today);
     // 열어 둔 동안 날짜가 바뀌면 오늘을 보던 달력을 새 오늘로 옮긴다.
     if (view.day === before || !weeks.includes(weekOf(view.day))) view.day = today;
-    const calendar = `<div class="notices"></div><div class="home-assets"></div>${stepper("주")}<p class="home-total"></p>`
-      + `<div class="home-key"><button type="button" class="today" hidden>오늘 보기</button><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>거래 예정</span></p></div>${WEEKDAYS}<div class="home-day"></div>`;
+    const calendar = `<div class="notices"></div><div class="home-assets"></div><div class="month"><button type="button" class="prev" aria-label="앞 주">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 주">${CARET}</button></div>`
+      + `<div class="home-key"><button type="button" class="today" hidden>오늘 보기</button><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>거래 예정</span></p></div><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><div class="home-day"></div>`;
     const below = `${data.plans.length ? '<div class="plans"></div>' : ""}<h2>거래</h2><div class="home-trades"></div><button type="button" class="asset-trades">자산 상세 내역${CHEVRON}</button>`
       + (data.reviews.length ? '<h2>확인할 거래</h2><div class="reviews"></div>' : "");
     const asked = data.plans.findIndex((p) => p.id === seat.plan);
@@ -286,7 +270,7 @@ export function homePage(page, feed) {
       const day = page.querySelector(".home-day");
       while (day.nextSibling) day.nextSibling.remove();
       day.insertAdjacentHTML("afterend", below);
-      box.querySelectorAll(".grid").forEach((node, i) => (node.innerHTML = cells(weeks[i], 7, data, today)));
+      box.querySelectorAll(".grid").forEach((node, i) => (node.innerHTML = cells(weeks[i], data, today)));
       turn(weeks.indexOf(weekOf(view.day)));
     } else page.innerHTML = calendar + below;
     drawn = span;
@@ -294,7 +278,7 @@ export function homePage(page, feed) {
     assets();
     planList();
     reviewList();
-    if (!same) box = slider(weeks.map((week) => board(cells(week, 7, data, today))), page.querySelector(".week"),
+    if (!same) box = slider(weeks.map((week) => [Object.assign(document.createElement("div"), { className: "grid", innerHTML: cells(week, data, today) })]), page.querySelector(".week"),
       { start: weeks.indexOf(weekOf(view.day)), change: turn, name: "home-weeks", feel: true, home: weeks.indexOf(weekOf(today)) });
     opened?.(data);
     if (page.classList.contains("off")) return;
@@ -551,92 +535,67 @@ export function alertsPage(page) {
 }
 
 // 자산 상세 내역 화면(`page`)을 그리는 함수를 돌려준다. `ledger.ts`가 홈 값(`data`), 계좌 요약(`stock`), 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다. `month`는 처음 보일 달이다. `feed`는 `homePage`와 같다.
-// 맨 위에 월간 달력을 두고, 그 아래에 고른 기간의 합계, 탭으로 넘기는 그림 카드 세 장, 거래를 둔다. 기간은 보고 있는 달 전체이고, 날짜를 누르면 그날 하루, 기간 선택을 누르고 두 날짜를 누르면 그 사이다. 기간과 관계없이 같은 정기 지출 항목 절이 그 뒤를 잇는다.
+// 맨 위에 고른 기간의 이름과 달력 단추를 두고, 그 아래에 기간의 합계, 탭으로 넘기는 그림 카드 세 장, 거래를 둔다. 기간은 처음에는 그 달 전체이고, 달력 단추를 누르면 거래 내역 화면과 같은 달력 상자(`dateSheet`)에서
+// 하루나 기간, 보고 있는 달 전체를 고른다. 기간과 관계없이 같은 정기 지출 항목 절이 그 뒤를 잇는다.
 export function ledgerPage(page, feed, month) {
-  // 고른 날짜(`from`)와 기간의 끝 날짜(`to`), 기간을 고르는 중인지(`picking`)는 달 전체를 볼 때 비어 있다. 거래를 거르는 항목(`category`), 보이는 거래 수(`count`), 막대 그림을 옆으로 민 거리(`left`)는 기간을 바꾸면 처음으로 돌린다.
-  // 보고 있는 그림 카드(`card`)는 그대로 둔다. 모두 기기에 남기지 않아 화면을 열 때마다 처음 상태로 연다.
-  const FRESH = { category: null, count: STEP, left: 0 }, view = { month, from: null, to: null, picking: false, card: 0, ...FRESH };
-  let last = null, months = [], today = "", box = null, drawn = "";
-  const scope = () => (view.from ? { kind: view.to ? "range" : "day", from: view.from, to: view.to || view.from } : { kind: "month", from: `${view.month}-01`, to: `${view.month}-${daysIn(view.month)}` });
-  const sheetOf = (name) => "<i></i>".repeat(dayOf(`${name}-01`)) + cells(`${name}-01`, daysIn(name), last.data, today, true);
-  // 고른 기간을 달력에 표시한다.
-  const mark = () => {
-    heading(page, monthName(view.month), months.indexOf(view.month), months.length);
-    page.querySelectorAll("[data-day]").forEach((cell) => {
-      const { day } = cell.dataset;
-      cell.classList.toggle("on", day === view.from || day === view.to);
-      cell.classList.toggle("start", !!view.to && day === view.from);
-      cell.classList.toggle("end", !!view.to && day === view.to);
-      cell.classList.toggle("in", !!view.to && day > view.from && day < view.to);
-    });
-    page.querySelector(".home-key button").textContent = view.picking ? "선택 취소" : "기간 선택";
-    page.querySelector(".home-key p").textContent = !view.picking ? "날짜를 누르면 그날만 봐요" : view.from ? "끝 날짜를 눌러요" : "시작 날짜를 눌러요";
-  };
+  // 고른 기간의 첫 날짜(`from`)와 끝 날짜(`to`). 달 전체는 그 달의 1일부터 말일까지다. 거래를 거르는 항목(`category`), 보이는 거래 수(`count`), 막대 그림을 옆으로 민 거리(`left`)는 기간을 바꾸면 처음으로 돌린다.
+  // 보고 있는 그림 카드(`card`)와 펼친 정기 지출 항목의 주기(`cycles`)는 그대로 둔다. 모두 기기에 남기지 않아 화면을 열 때마다 처음 상태로 연다.
+  const whole = (name) => ({ from: `${name}-01`, to: `${name}-${daysIn(name)}` });
+  const FRESH = { category: null, count: STEP, left: 0 }, view = { ...whole(month), card: 0, cycles: [], ...FRESH };
+  let last = null, today = "";
+  const kindOf = (from, to) => (from === to ? "day" : from.slice(8) === "01" && to === whole(from.slice(0, 7)).to ? "month" : "range");
+  // 올해가 아닌 기간에는 해를 함께 쓴다.
+  const nameOf = (from, to) => (from.slice(0, 4) === today.slice(0, 4) ? "" : `${from.slice(0, 4)}년 `) + { month: `${+from.slice(5, 7)}월 전체`, day: longDay(from), range: `${stretch(from, to)} · ${apart(from, to) + 1}일` }[kindOf(from, to)];
+  // 이번 달 전체는 1일부터 오늘까지로 고른다.
+  const upTo = (to) => (to > today ? today : to), full = (from, to) => (from.slice(8) === "01" && to === upTo(whole(from.slice(0, 7)).to) ? whole(from.slice(0, 7)).to : to);
   // 고른 기간의 합계, 그림, 거래.
   const body = () => {
-    const { data, stock } = last, y = scrollY, span = scope(), { kind, from, to } = span, own = data.entries.filter((e) => e.date >= from && e.date <= to), spent = own.filter((e) => e.kind === "spend");
+    const { data, stock, failed } = last, y = scrollY, { from, to } = view, span = { kind: kindOf(from, to), from, to }, own = data.entries.filter((e) => e.date >= from && e.date <= to), spent = own.filter((e) => e.kind === "spend");
     const list = (view.category ? spent.filter((e) => e.category === view.category) : [...own]).sort(late);
-    const name = { month: `${+from.slice(5, 7)}월 전체`, day: longDay(from), range: `${stretch(from, to)} · ${apart(from, to) + 1}일` }[kind];
-    page.querySelector(".ledger-body").innerHTML = `<h3>${name}${kind === "month" ? "" : '<button type="button" class="whole">한 달 보기</button>'}</h3><p class="home-total">${totals(daysFrom(data, from, to))}</p>`
+    page.innerHTML = `<div class="notices">${lost(failed, data.time)}</div><h3>${nameOf(from, to)}<button type="button" class="period" aria-label="기간 바꾸기">${CALENDAR}</button></h3><p class="home-total">${totals(daysFrom(data, from, to))}</p>`
       + `<h2 class="asset-tabs"></h2>`
       + `<h2>거래</h2><div class="home-entries">${list.length ? `<p class="issue-asof">${view.category ? `${assetText(view.category)} ${list.length}건만 보여줘요` : "누르면 분류를 바꾸거나 메모를 적어요"}</p>`
         + rows(list.slice(0, view.count).map((e) => entry(data, e))) + more(list, "count", view.count) : '<div class="empty">거래가 없어요</div>'}</div>`
-      + `<h2>정기 지출 항목</h2><div class="home-regulars">${regulars(data)}</div>`;
-    const cards = [["항목별 지출", kindCard(spent, view)], [kind === "range" ? "앞 기간 비교" : "지난달 비교", paceCard(data, span, today)], ["총자산 변화", wealthCard(data, span, today, stock)]];
+      + `<h2>정기 지출 항목</h2><div class="home-regulars">${regulars(data, view.cycles)}</div>`;
+    const cards = [["항목별 지출", kindCard(spent, view)], [span.kind === "range" ? "앞 기간 비교" : "지난달 비교", paceCard(data, span, today)], ["총자산 변화", wealthCard(data, span, today, stock)]];
     const head = page.querySelector("h2.asset-tabs"), tab = tabLine(head, cards.map(([label]) => label), (i) => charts.go(i)), { left } = view;
     let shown = false;
     const charts = slider(cards.map(([, node]) => [node]), head, { start: view.card, change: (i) => { tab(i, shown); shown = true; view.card = i; }, name: "home-charts", feel: true });
     charts.querySelector(".bars").scrollLeft = left;
     if (scrollY !== y) scrollTo(0, y);
   };
-  const choose = (change) => {
-    Object.assign(view, FRESH, change);
-    mark();
-    body();
-  };
-  // 달을 넘기면 고른 기간이 그 달에 걸치거나 기간을 고르는 중일 때만 기간을 그대로 두고, 아니면 그 달 전체를 본다. 보는 달을 주소에 적어, 새로 고쳐도 그 달을 연다.
-  const turn = (i) => {
-    view.month = months[i];
-    const { from, to } = scope(), kept = view.picking || (from.slice(0, 7) <= view.month && to.slice(0, 7) >= view.month);
-    choose(kept ? {} : { from: null, to: null });
-    const params = new URLSearchParams(location.search);
-    params.set("ledger", view.month);
-    history.replaceState(history.state, "", `?${params}`);
+  // 달력 상자는 첫 거래가 있는 달부터 이번 달까지를 보인다. 고른 기간이 끝나는 달을 주소에 적어, 새로 고쳐도 그 달을 연다.
+  const calendar = () => {
+    const first = Object.keys(last.data.months).sort()[0] || today;
+    dateSheet({ title: "조회 기간", first, start: view.from, end: upTo(view.to), one: true,
+      hint: ({ start, end }) => (end ? nameOf(start, full(start, end)) : `${longDay(start)} · 끝 날짜를 누르면 기간`),
+      resets: [["한 달 전체", (name) => ({ start: whole(name).from, end: upTo(whole(name).to) })]],
+      done: ({ start, end }) => {
+        Object.assign(view, FRESH, { from: start, to: full(start, end) });
+        body();
+        const params = new URLSearchParams(location.search);
+        params.set("ledger", view.to.slice(0, 7));
+        history.replaceState(history.state, "", `?${params}`);
+      } }, life.signal);
   };
   const fill = (given) => {
     last = given;
-    const { data, failed } = given;
     today = seoulToday();
-    months = monthsOf(data, today);
-    if (!months.includes(view.month)) view.month = today.slice(0, 7);
-    // 달력은 달의 범위가 바뀔 때만 새로 만들고, 다시 그릴 때는 칸만 바꾼다.
-    const span = `${months[0]} ${months.at(-1)}`, same = drawn === span && page.contains(box);
-    if (same) box.querySelectorAll(".grid").forEach((node, i) => (node.innerHTML = sheetOf(months[i])));
-    else {
-      page.innerHTML = `<div class="notices"></div>${stepper("달")}<div class="home-key"><button type="button"></button><p></p></div>${WEEKDAYS}<div class="ledger-body"></div>`;
-      box = slider(months.map((name) => board(sheetOf(name))), page.querySelector(".week"), { start: months.indexOf(view.month), change: turn, name: "home-months", feel: true });
-    }
-    drawn = span;
-    page.querySelector(".notices").innerHTML = lost(failed, data.time);
-    mark();
+    if (view.from > today || view.to.slice(0, 7) < (Object.keys(given.data.months).sort()[0] || today).slice(0, 7)) Object.assign(view, whole(today.slice(0, 7)));
     body();
-    opened?.(data);
+    opened?.(given.data);
   };
   page.addEventListener("click", (event) => {
-    const hit = (selector) => event.target.closest(selector), step = hit(".month button"), day = hit("[data-day]")?.dataset.day, kind = hit("[data-kind-name]"), row = hit("[data-entry]");
-    if (step) return box.go(months.indexOf(view.month) + (step.classList.contains("next") ? 1 : -1));
-    if (day) {
-      feelSlide();
-      if (!view.picking) return choose({ from: view.from === day && !view.to ? null : day, to: null });
-      return choose(!view.from || day < view.from ? { from: day } : { to: day > view.from ? day : null, picking: false });
-    }
-    if (hit(".home-key button")) {
+    const hit = (selector) => event.target.closest(selector), kind = hit("[data-kind-name]"), row = hit("[data-entry]");
+    const cycle = hit("[data-cycle]")?.dataset.cycle;
+    if (cycle) {
       feelPress();
-      return choose(view.picking ? { picking: false } : { picking: true, from: view.to ? null : view.from, to: null });
+      view.cycles = view.cycles.includes(cycle) ? view.cycles.filter((name) => name !== cycle) : [...view.cycles, cycle];
+      return body();
     }
-    if (hit(".whole")) {
+    if (hit(".period")) {
       feelPress();
-      return choose({ from: null, to: null, picking: false });
+      return calendar();
     }
     if (kind) {
       feelSlide();
