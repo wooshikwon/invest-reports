@@ -160,7 +160,7 @@ const detail = (given, { id, group, ids }, act) => {
   draw();
 };
 const detailOf = (data, e, act) => detail(data, { id: data.reviews.find((one) => one.entries.includes(e.id))?.id, group: e.group, ids: data.entries.filter((o) => (e.group ? o.group === e.group : o === e)).map((o) => o.id) }, act);
-// 날짜의 메모. 거래에 붙이는 메모(`memos`)와 달리 홈 값의 `notes`에 있고, 사진의 내용은 따로 받는다.
+// 날짜마다 하나인 메모. 거래에 붙이는 메모(`memos`)와 달리 홈 값의 `notes`에 있고, 사진의 내용은 따로 받는다.
 const PENCIL = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 3.2l2.2 2.2M3 13l.7-2.9 7.4-7.4a1.1 1.1 0 0 1 1.6 0l.6.6a1.1 1.1 0 0 1 0 1.6L5.9 12.3Z"/></svg>';
 // 받은 사진의 번호와 data 주소. 홈을 떠나면 비운다.
 const photos = new Map();
@@ -323,13 +323,12 @@ export function homePage(page, feed) {
   // 사진은 칸이 화면에 보일 때 받는다.
   const watch = new IntersectionObserver((seen) => seen.filter((one) => one.isIntersecting).forEach(({ target }) => { watch.unobserve(target); develop(target); }));
   life.signal.addEventListener("abort", () => { watch.disconnect(); photos.clear(); }, { once: true });
-  // 고른 날짜의 메모. 글과 사진 아래에 쓴 시각을 쓰고, 오른쪽 단추로 고친다. 메모가 그대로면 다시 그리지 않아 받은 사진이 깜빡이지 않는다.
+  // 고른 날짜의 메모. 제목 오른쪽의 연필 단추로 쓰고 고친다. 메모가 그대로면 다시 그리지 않아 받은 사진이 깜빡이지 않는다.
   const noteList = () => {
-    const node = page.querySelector(".home-notes"), list = last.data.notes.filter((one) => one.day === view.day), now = JSON.stringify([view.day, list]);
+    const node = page.querySelector(".home-notes"), one = last.data.notes.find((note) => note.day === view.day), now = JSON.stringify([view.day, one]);
     if (node.now === now) return;
     node.now = now;
-    node.innerHTML = (list.length ? `<mark>메모</mark>${rows(list.map((one) => `<div class="note"><div>${one.text && `<p>${assetText(one.text)}</p>`}${one.photos.length ? `<div class="photos">${one.photos.map(({ id }) => `<button type="button" class="photo" data-photo="${id}" aria-label="사진 크게 보기"><img alt=""></button>`).join("")}</div>` : ""}`
-      + `${one.time && `<small>${one.time}</small>`}</div><button type="button" class="edit" data-note="${one.id}" aria-label="메모 고치기">${PENCIL}</button></div>`))}` : "") + '<button type="button" class="write">메모 쓰기</button>';
+    node.innerHTML = `<div class="head"><mark>메모</mark><button type="button" class="write" aria-label="메모 ${one ? "고치기" : "쓰기"}">${PENCIL}</button></div>` + (one ? `${one.text && `<p>${assetText(one.text)}</p>`}${one.photos.length ? `<div class="photos">${one.photos.map(({ id }) => `<button type="button" class="photo" data-photo="${id}" aria-label="사진 크게 보기"><img alt=""></button>`).join("")}</div>` : ""}` : "");
     watch.disconnect();
     node.querySelectorAll("[data-photo]").forEach((box) => watch.observe(box));
   };
@@ -353,12 +352,12 @@ export function homePage(page, feed) {
       + `<mark>거래 예정</mark>${dues.length ? rows(dues.map((u) => soon(data, u))) : '<div class="empty">예정된 거래가 없어요</div>'}`;
   };
   const daily = () => { dayView(); tradeList(); };
-  // 오늘 브리핑. 은행·카드 알림과 같은 카드로 달력 위에 둔다. 지우면 바로 감추고, 서버가 적지 못하면 다시 보인다.
+  // 오늘 브리핑. 색이 번지는 카드로 달력 위에 둔다. 지우면 바로 감추고, 서버가 적지 못하면 다시 보인다.
   const briefing = () => {
     const node = page.querySelector(".home-brief"), { briefing: one } = last.data;
     if (!node) return;
-    node.innerHTML = !one || view.closed ? "" : card("green", "오늘 브리핑", '<button type="button" class="close" aria-label="브리핑 지우기">✕</button>', one.lead,
-      `<dl>${one.parts.map(({ name, lines }) => `<div><dt>${assetText(name)}</dt>${lines.map((line) => `<dd>${assetText(line)}</dd>`).join("")}</div>`).join("")}</dl>`);
+    node.innerHTML = !one || view.closed ? "" : `<div class="brief"><h3>오늘 브리핑<button type="button" class="close" aria-label="브리핑 지우기">✕</button></h3><p>${assetText(one.lead)}</p>`
+      + `<dl>${one.parts.map(({ name, lines }) => `<div><dt>${assetText(name)}</dt>${lines.map((line) => `<dd>${assetText(line)}</dd>`).join("")}</div>`).join("")}</dl></div>`;
   };
   // 내 자산(`holding`)과 은행·카드 알림.
   const assets = () => {
@@ -470,11 +469,11 @@ export function homePage(page, feed) {
       briefing();
       return send({ action: "briefing", day: last.data.briefing.day }).then(() => { view.closed = false; briefing(); });
     }
-    const shot = hit("[data-photo]"), edit = hit("[data-note]");
+    const shot = hit("[data-photo]");
     if (shot) return shot.classList.contains("lost") ? develop(shot) : shot.firstElementChild.src && viewer(shot.firstElementChild);
-    if (edit || hit(".write")) {
+    if (hit(".write")) {
       feelPress();
-      return noteSheet(view.day, edit && last.data.notes.find((one) => one.id === edit.dataset.note), feed.act);
+      return noteSheet(view.day, last.data.notes.find((one) => one.day === view.day), feed.act);
     }
     const total = hit(".asset-sum"), pick = hit("[data-unit]");
     if (total) return hush(total);

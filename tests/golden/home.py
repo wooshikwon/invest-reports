@@ -14,7 +14,7 @@
 - 홈 서버가 500·503·504를 답하면 이유와 다시 시도 단추를 쓰고, 답을 되찾으면 홈을 그린다. 그린 뒤에 끊기면 그린 값 위에 그 사실과 값의 시각을 쓴다.
 - 홈의 달력은 주를 넘긴다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓰고, 그 아래에 일정 제안을 알림 카드로 둔다. 거래 절은 누른 날짜의 거래와 거래 예정만 보인다.
 - 오늘 브리핑은 달력 위의 카드다. 지우면 바로 사라지고, 서버가 적지 못하면 다시 보인다. 브리핑이 없으면 자리도 없다.
-- 고른 날짜의 할 일 아래에 메모를 둔다. 글과 사진, 쓴 시각을 보이고, 메모가 없는 날에는 쓰기 단추만 둔다. 사진은 칸이 화면에 보일 때 한 번만 받고 기기에 남기지 않으며, 누르면 크게 본다. 메모 상자는 사진을 방향에 맞게 긴 변 1600px 이하로 줄여 위치 정보 없이 한 장씩 보낸다. 일부만 보냈으면 남은 사진만 다시 보내고, 홈을 다시 그려도 쓰던 글이 남고, 자판이 올라와도 글 칸과 단추가 보인다.
+- 고른 날짜의 할 일 아래에 날짜마다 하나인 메모를 둔다. 글과 사진을 보이고, 제목 오른쪽의 연필 단추로 쓰고 고친다. 사진은 칸이 화면에 보일 때 한 번만 받고 기기에 남기지 않으며, 누르면 크게 본다. 메모 상자는 사진을 방향에 맞게 긴 변 1600px 이하로 줄여 위치 정보 없이 한 장씩 보낸다. 일부만 보냈으면 남은 사진만 다시 보내고, 홈을 다시 그려도 쓰던 글이 남고, 자판이 올라와도 글 칸과 단추가 보인다.
 - 고른 날짜의 제목과 할 일 사이에 날씨 블록을 둔다. 오늘은 현재 날씨를, 앞날은 예보를 쓰고, 지난 날짜와 날씨 값이 없을 때는 두지 않는다. 배경은 해 뜨고 지는 시각으로 나눈 시간대 다섯과 날씨 종류 일곱을 따른다. 흰 글씨와 배경의 대비는 4.5:1을 넘는다. 새 값을 받아도 배경의 움직임은 끊기지 않고, 다른 페이지를 보거나 미니 앱을 떠나면 멈춘다.
 - 자산 상세 내역 화면의 달력 단추는 거래 내역 화면과 같은 달력 상자를 연다. 하루나 기간, 한 달 전체를 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
 - 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
@@ -682,13 +682,13 @@ def picture(size: tuple, turned: bool = False) -> dict:
 def notes(t: Bench) -> None:
     """고른 날짜의 메모와 사진 보기, 쓰기, 고치기, 지우기."""
     server, context, page = t.open()
-    box, sheet, ask = page.locator(".home-notes"), page.locator(".home-note"), page.locator(".home-confirm")
+    box, sheet, ask, pen = page.locator(".home-notes"), page.locator(".home-note"), page.locator(".home-confirm"), page.locator(".home-notes .write")
     asked = lambda what: [body for path, body in server.home_asked if path == "/act" and body.get("do") == what]
     shown = "(node) => [...node.querySelectorAll('img')].filter((img) => img.naturalWidth).length"
     t.check("메모가 화면에 보이기 전에는 사진을 받지 않는다", not asked("photo"), asked("photo"))
     page.evaluate("scrollTo(0, document.querySelector('.home-notes').getBoundingClientRect().top + scrollY - 90)")
     capture.settle(page)
-    t.check("메모는 글, 사진, 쓴 시각을 보인다", "새로 생긴 가게" in box.inner_text() and "12:40" in box.inner_text() and box.evaluate(shown) == 3 and page.locator(".home-weeks [data-day]").first.locator(".marks").count() == 1, box.inner_text())
+    t.check("메모는 글과 사진을 보인다", "새로 생긴 가게" in box.inner_text() and box.evaluate(shown) == 3 and page.locator(".home-weeks [data-day]").first.locator(".marks").count() == 1, box.inner_text())
     t.shot(page, "notes-390")
     server.home["notices"] = [{"id": "n", "kind": "stale", "text": "새 알림이에요.", "date": fixtures.TODAY, "at": "2026-11-19T23:46:00+09:00"}]
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
@@ -700,9 +700,9 @@ def notes(t: Bench) -> None:
     page.locator(".viewer").click()
 
     page.locator('.home [data-day="2026-11-17"]').click()
-    t.check("쓴 시각을 모르는 메모는 글만 보인다", box.locator(".note").inner_text() == "우산을 두고 나왔다.\n돌아오는 길에 비가 그쳤다.", box.inner_text())
+    t.check("글만 있는 메모는 글만 보인다", box.locator("p").inner_text() == "우산을 두고 나왔다.\n돌아오는 길에 비가 그쳤다.", box.inner_text())
     page.locator('.home [data-day="2026-11-18"]').click()
-    t.check("메모가 없는 날에는 쓰기 단추만 있다", box.inner_text() == "메모 쓰기", box.inner_text())
+    t.check("메모가 없는 날에는 제목과 연필 단추만 있다", box.inner_text() == "메모" and pen.get_attribute("aria-label") == "메모 쓰기", box.inner_text())
     t.shot(page, "notes-none-390")
 
     box.locator(".write").click()
@@ -743,9 +743,9 @@ def notes(t: Bench) -> None:
     first = Image.open(io.BytesIO(base64.b64decode(sent[0]["data"])))
     t.check("세로 사진은 바로 세우고 긴 변을 1600px로 줄이며 위치 정보를 뺀다", first.size == (1200, 1600) and not first.getexif() and first.getpixel((60, 60))[0] > 180 and first.getpixel((60, 1500))[0] < 120, (first.size, dict(first.getexif())))
     t.check("작은 사진은 키우지 않는다", Image.open(io.BytesIO(base64.b64decode(sent[1]["data"]))).size == (800, 600))
-    t.check("쓴 메모가 그 날짜에 있다", "쓰던 글" in box.inner_text() and box.locator(".photo").count() == 2, box.inner_text())
+    t.check("쓴 메모가 그 날짜에 있고, 연필 단추는 고치기가 된다", "쓰던 글" in box.inner_text() and pen.count() == 1 and pen.get_attribute("aria-label") == "메모 고치기" and box.locator(".photo").count() == 2, box.inner_text())
 
-    box.locator(".edit").click()
+    pen.click()
     page.wait_for_function("[...document.querySelectorAll('.home-note img')].every((img) => img.naturalWidth)")
     page.evaluate("Object.defineProperty(visualViewport, 'height', { value: 330, configurable: true }); visualViewport.dispatchEvent(new Event('resize'))")
     ends = page.evaluate("['h3', 'textarea', '.photos', '.act'].map((name) => { const at = document.querySelector('.home-note ' + name).getBoundingClientRect(); return [at.top, at.bottom, at.height]; })")
@@ -758,14 +758,14 @@ def notes(t: Bench) -> None:
     capture.settle(page)
     t.check("고친 글과 뺀 사진을 보낸다", [one["text"] for one in asked("edit")] == ["고친 글"] and [one["photo"] for one in asked("detach")] == [sent[0]["photo"]] and "고친 글" in box.inner_text() and box.locator(".photo").count() == 1, box.inner_text())
 
-    box.locator(".edit").click()
+    pen.click()
     sheet.locator(".remove").click()
     t.check("지우기 전에 한 번 묻는다", "이 메모를 지울까요?" in ask.inner_text() and "사진 1장도" in ask.inner_text() and not asked("remove"), ask.inner_text())
     t.shot(page, "note-remove-390")
     ask.locator(".yes").click()
     sheet.wait_for(state="detached")
     capture.settle(page)
-    t.check("지우면 메모가 없다", len(asked("remove")) == 1 and box.inner_text() == "메모 쓰기", box.inner_text())
+    t.check("지우면 메모가 없다", len(asked("remove")) == 1 and box.inner_text() == "메모", box.inner_text())
     box.locator(".write").click()
     page.mouse.click(5, 5)
     t.check("쓴 것이 없으면 묻지 않고 닫는다", sheet.count() == 0 and ask.count() == 0)
@@ -777,13 +777,11 @@ def notes(t: Bench) -> None:
     server.home_status = 503
     page.evaluate("scrollTo(0, document.querySelector('.home-notes').getBoundingClientRect().top + scrollY - 90)")
     capture.settle(page)
-    t.check("받지 못한 사진은 다시 받기로 보인다", box.locator(".photo.lost").count() == 8, box.locator(".photo.lost").count())
-    box.locator(".edit").first.click()
+    t.check("받지 못한 사진은 다시 받기로 보인다", box.locator(".photo.lost").count() == 7, box.locator(".photo.lost").count())
+    box.locator(".write").click()
     out = page.evaluate("[...document.querySelectorAll('.home-note .card, .home-note :is(h3, textarea, .photos, .act, button)')].filter((n) => !n.matches('.drop')).map((n) => [n.className || n.tagName, n.getBoundingClientRect()]).filter(([, at]) => at.left < 0 || at.right > 360 || at.top < 0 || at.bottom > 800).map(([name]) => name)")
     t.check("사진과 글이 많아도 메모 상자가 360px 화면 안에 있다", not out, out)
     t.shot(page, "note-many-360")
-    sheet.locator(".close").click()
-    box.locator(".write").click()
     sheet.locator("textarea").fill("남을 글")
     sheet.locator(".send").click()
     capture.settle(page)

@@ -4,21 +4,23 @@
 .home .notices:empty { display: none; }
 .page.home > .notices { margin-top: 14px; }
 .home-assets .notices, .ledger > .notices { margin-top: 18px; }
-/* 오늘 브리핑은 알림과 같은 카드에 요약과 갈래를 쓴다. 갈래는 왼쪽에 이름을, 오른쪽에 줄을 쌓는다. */
-.home-brief:not(:empty) { margin-top: 14px; }
-.home-brief .trade { margin-bottom: 0; }
-.home-brief .close { margin: -10px -12px -10px 0; padding: 10px 12px; border: 0; background: none; color: var(--dim); font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
-.home-brief .trade .why { color: var(--text); }
-.home-brief dl { margin: 12px 0 0; font-size: 13.5px; line-height: 1.5; }
-.home-brief dl div { display: grid; grid-template-columns: 76px 1fr; }
-.home-brief dl div + div { margin-top: 8px; }
-.home-brief dd + dd { margin-top: 3px; }
-.home-brief dt { grid-row: span 3; font-size: 12.5px; line-height: 20px; color: var(--dim); }
-.home-brief dd { grid-column: 2; margin: 0; color: var(--hint); overflow-wrap: anywhere; word-break: keep-all; }
+/* 오늘 브리핑은 남색 바탕에 보라와 청록이 번지는 카드다. 요약을 크게 쓰고, 갈래는 왼쪽에 이름을, 오른쪽에 줄을 쌓는다. */
+.home-brief:not(:empty) { margin: 14px 0 40px; }
+.brief { padding: 18px 18px 20px; border-radius: 22px; background: radial-gradient(120% 100% at 100% 0, rgba(132, 92, 246, .55), transparent 62%), radial-gradient(120% 110% at 0 100%, rgba(20, 140, 160, .42), transparent 60%), linear-gradient(160deg, #262a5e, #1a1d3a);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); color: #fff; }
+.brief h3 { display: flex; justify-content: space-between; align-items: center; margin: 0; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .78); }
+.brief .close { margin: -12px -14px -12px 0; padding: 12px 14px; border: 0; background: none; color: rgba(255, 255, 255, .7); font: inherit; font-size: 15px; line-height: 1; cursor: pointer; }
+.brief p { margin: 10px 0 0; font-size: 18px; font-weight: 700; line-height: 1.45; letter-spacing: -.01em; word-break: keep-all; overflow-wrap: anywhere; }
+.brief dl { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .13); font-size: 13.5px; line-height: 1.5; }
+.brief dl div { display: grid; grid-template-columns: 76px 1fr; }
+.brief dl div + div { margin-top: 9px; }
+.brief dd + dd { margin-top: 3px; }
+.brief dt { grid-row: span 3; font-size: 12.5px; line-height: 20px; color: rgba(255, 255, 255, .7); }
+.brief dd { grid-column: 2; margin: 0; color: rgba(255, 255, 255, .94); overflow-wrap: anywhere; word-break: keep-all; }
 /* 내 자산 절은 값을 받을 때마다 따로 다시 쓰므로 묶음(`.home-assets`)에 담고, 거래 절과의 사이 띠는 묶음 위에 둔다. */
 .home-assets::before { content: ""; display: block; height: 12px; margin: 40px calc(50% - 50vw) 36px; background: var(--band); }
 .home-assets > h2 { margin-top: 0; }
-.home-brief + .month { margin-top: 22px; }
+.home-brief:empty + .month { margin-top: 22px; }
 .home .trade .top.ask .day { font-variant-numeric: tabular-nums; }
 .home .asset-item > :first-child { min-width: 0; }
 .home .asset-item[role="button"] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -50,17 +52,14 @@
 :is(.home-regulars, .links-page) .cycle small { display: block; margin-top: 2px; color: var(--dim); font-size: 13px; font-weight: 400; }
 :is(.home-regulars, .links-page) .cycle svg { color: var(--hint); }
 :is(.home-regulars, .links-page) .cycle[aria-expanded="true"] svg { transform: rotate(180deg); }
-/* 메모는 글, 사진, 쓴 시각을 쌓고 오른쪽 끝에 고치기 단추를 둔다. 사진은 정사각형으로 잘라 세 칸씩 두고, 누르면 전체를 보인다. */
+/* 메모는 글 아래에 사진을 쌓고, 제목 오른쪽 끝에 쓰고 고치는 연필 단추를 둔다. 사진은 정사각형으로 잘라 세 칸씩 두고, 누르면 전체를 보인다. */
 .home-notes { margin-top: 24px; }
-.home-notes .note { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; }
-.home-notes .note > div { flex: 1; min-width: 0; }
-.home-notes p { margin: 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-.home-notes p + .photos { margin-top: 8px; }
-.home-notes .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.home-notes small { display: block; margin-top: 4px; font-size: 13px; color: var(--dim); }
-.home-notes .edit { flex: none; margin: -6px -8px -6px 0; padding: 8px; border: 0; background: none; color: var(--dim); cursor: pointer; }
-.home-notes .edit svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-.home-notes .write { margin-top: 6px; padding: 6px 13px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+.home-notes .head { display: flex; align-items: center; justify-content: space-between; }
+.home-notes mark { margin: 0; }
+.home-notes .write { margin: -8px -8px -8px 0; padding: 10px 8px; border: 0; background: none; color: var(--hint); cursor: pointer; }
+.home-notes .write svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.home-notes p { margin: 8px 0 0; font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.home-notes .photos { margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .photo { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; overflow: hidden; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .06); color: var(--hint); font: inherit; }
 .photo img { width: 100%; height: 100%; margin: 0; border-radius: 0; background: none; object-fit: cover; }
 .photo img:not([src]) { visibility: hidden; }

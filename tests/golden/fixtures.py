@@ -188,8 +188,7 @@ def home() -> dict:
         "life": life(),
         "weather": weather(),
         "notes": [{"id": "n1", "day": "2026-11-17", "time": "", "text": "우산을 두고 나왔다.\n돌아오는 길에 비가 그쳤다.", "photos": []},
-                  {"id": "n2", "day": TODAY, "time": "12:40", "text": "새로 생긴 가게에서 점심. 국물이 진하고 자리가 넓어서 다음에 또 와야지.", "photos": [{"id": "p1", "width": 1200, "height": 900}, {"id": "p2", "width": 900, "height": 1200}]},
-                  {"id": "n3", "day": TODAY, "time": "21:05", "text": "", "photos": [{"id": "p3", "width": 1600, "height": 1000}]}],
+                  {"id": "n2", "day": TODAY, "time": "12:40", "text": "새로 생긴 가게에서 점심. 국물이 진하고 자리가 넓어서 다음에 또 와야지.", "photos": [{"id": "p1", "width": 1200, "height": 900}, {"id": "p2", "width": 900, "height": 1200}, {"id": "p3", "width": 1600, "height": 1000}]}],
         "briefing": {"day": TODAY, "lead": "저녁에 모임이 있고, 서류를 챙겨야 하는 날이에요.", "parts": [
             {"id": "plans", "name": "일정과 할 일", "lines": ["10:30에 회의실에서 정기 회의가 있어요.", "19:00에 저녁 모임이 있어요."]},
             {"id": "money", "name": "나갈 돈", "lines": ["오늘 나갈 돈은 정기 상대 둘 35,000원이에요."]},
@@ -402,7 +401,7 @@ def home_act(kept: dict, body: str) -> dict:
 
 
 def home_note(kept: dict, asked: dict) -> None:
-    """날짜의 메모 요청 하나를 홈 값에 적는다. 시각은 오늘 쓴 메모에만 적는다."""
+    """날짜의 메모 요청 하나를 홈 값에 적는다. 메모는 날짜마다 하나이고, 시각은 오늘 쓴 메모에만 적는다."""
     note = next((one for one in kept["notes"] if one["id"] == asked["id"]), None)
     if asked["do"] == "add" and not note:
         kept["notes"].append({"id": asked["id"], "day": asked["day"], "time": f"{NOW.astimezone(KST):%H:%M}" if asked["day"] == TODAY else "", "text": asked["text"], "photos": []})
