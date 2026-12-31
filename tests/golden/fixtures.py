@@ -596,7 +596,7 @@ def home_act(kept: dict, body: str) -> dict:
         kept["briefing"] = None
     elif asked["action"] == "note":
         home_note(kept, asked)
-    elif asked["action"] == "schedule":
+    elif asked["action"] == "schedule" and asked["do"] != "check":
         home_schedule(kept, asked)
     elif asked["action"] == "meal":
         home_meal(kept["life"]["meals"], asked)

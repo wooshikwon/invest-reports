@@ -445,7 +445,7 @@ def weather(t: Bench) -> None:
     def renew():
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         capture.settle(page, 300)
-    t.check("날짜 제목, 날씨, 할 일, 메모 순서", page.evaluate("[...document.querySelector('.home-day').children].map((n) => n.className || n.tagName)") == ["H3", "weather night clear", "list", "home-notes"], look())
+    t.check("날짜 제목, 날씨, 할 일, 메모, 식사 순서", page.evaluate("[...document.querySelector('.home-day').children].map((n) => n.className || n.tagName)") == ["H3", "weather night clear", "list", "home-notes", "home-meals"], look())
     t.check("오늘은 장소, 기온, 습도, 최고와 최저", text() == "가람시 나래구 다온동 0° 습도 47% 최고 8° 최저 −4°", text())
     memory = stored(page)
     t.check("기기에 장소와 날씨가 남지 않는다", "다온동" not in memory and "weather" not in memory, memory[:200])
@@ -2332,7 +2332,7 @@ def meals(t: Bench) -> None:
     t.check("더 보기를 누르면 나머지 물음을 보인다", page.locator(".asks .trade").count() == 3 and page.locator(".meals [data-meal]").count() == 5)
     high = page.locator(".meals time").evaluate_all("(list) => list.map((n) => Math.round(n.getBoundingClientRect().height))")
     t.check("날짜와 시각은 접히지 않는다", len(set(high)) == 1, high)
-    page.locator("[data-meal]").nth(2).click()
+    page.locator(".meals [data-meal]").nth(2).click()
     capture.settle(page)
     sheet = page.locator(".meal-sheet")
     out = "(high) => [...document.querySelectorAll('.meal-sheet .card, .meal-sheet :is(h3, .facts, .facts > *, .pours *, .tabs button, .photos, .act)')].filter((n) => n.getClientRects().length).map((n) => [n.className || n.tagName, n.getBoundingClientRect(), !!n.closest('.facts > *')]).filter(([, at, inner]) => at.left < 0 || at.right > 360 || !inner && (at.top < 0 || at.bottom > high)).map(([name]) => name)"
