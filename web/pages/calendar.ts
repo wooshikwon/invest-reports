@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { EVENT_HELP, explain } from "../shared/help";
 import { glide, homing, slider } from "../shared/motion";
 import { life, report, visit } from "../shared/route";
 import { feelPress } from "../shared/telegram";
@@ -63,11 +64,11 @@ export function events(date, listing) {
     else sliding = glide(bar.scrollLeft, left, (x) => (bar.scrollLeft = x), () => (sliding = null));
   };
   bar.addEventListener("touchstart", () => { sliding?.(); sliding = null; }, { passive: true });
-  // 절 제목 줄 오른쪽 끝의 "오늘 보기" 단추는 리포트 날짜를 고르고, 리포트 날짜를 보는 동안에는 숨긴다. 절 제목의 글자는 `data-title`에 남긴다.
+  // 절 제목 줄 오른쪽 끝의 "오늘 보기" 단추는 리포트 날짜를 고르고, 리포트 날짜를 보는 동안에는 숨긴다. 절 제목 글자 뒤에는 물음표 단추를 둔다. 절 제목의 글자는 `data-title`에 남긴다.
   const today = Object.assign(document.createElement("button"), { type: "button", className: "today", textContent: "오늘 보기" });
   today.addEventListener("click", () => { feelPress(); choose(first); });
   head.dataset.title = head.textContent.trim();
-  head.append(today);
+  head.append(today, explain("이벤트 캘린더", EVENT_HELP));
   const change = (i) => {
     today.hidden = i === first;
     [...strip.children].forEach((button, j) => button.classList.toggle("on", i === j));

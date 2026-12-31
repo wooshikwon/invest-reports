@@ -145,7 +145,7 @@ export function present() {
     }
     if (query.get("alerts")) {
       arrive();
-      backward(["alerts"], "지수");
+      backward(["alerts"], "시장", "지수");
       return mount(alertsScreen, {});
     }
     if (query.get("links")) {

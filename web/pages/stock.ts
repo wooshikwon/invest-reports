@@ -5,7 +5,7 @@ import { INDEX, INDEX_NAME } from "../shared/chrome";
 import { marketed } from "../shared/data";
 import { ago, price, signed, tone } from "../shared/format";
 import { GAUGES, dailyTaps, gauge } from "../shared/gauge";
-import { MOVES_HELP, question } from "../shared/help";
+import { MOVES_HELP, explain, question } from "../shared/help";
 import { chain, subscribe } from "../shared/live";
 import { moveShown } from "../shared/moves";
 import { slider } from "../shared/motion";
@@ -61,14 +61,7 @@ function moveBlock(symbol) {
     if (ink) box.style.cssText = `--index: ${ink}; --index-to: ${to}`;
     const top = box.appendChild(Object.assign(document.createElement("div"), { className: "move-top" }));
     age = Object.assign(document.createElement("span"), { className: "move-age" });
-    top.append(Object.assign(document.createElement("mark"), { textContent: "급등락 분석" }), age, question("급등락 분석", () => {
-      const list = document.createElement("ul");
-      MOVES_HELP.forEach(([name, text]) => {
-        const li = list.appendChild(document.createElement("li"));
-        li.append(Object.assign(document.createElement("b"), { textContent: name }), text);
-      });
-      return [list];
-    }));
+    top.append(Object.assign(document.createElement("mark"), { textContent: "급등락 분석" }), age, explain("급등락 분석", MOVES_HELP));
     const change = box.appendChild(Object.assign(document.createElement("div"), { className: "move-change", textContent: "지난 12시간 등락 " }));
     change.append(Object.assign(document.createElement("b"), { className: tone(value.change), textContent: `${signed(value.change)}%` }));
     const lines = box.appendChild(Object.assign(document.createElement("ul"), { className: "move-lines" }));
@@ -98,7 +91,7 @@ function stockDetail(data) {
     head.before(figure);
     gallery(figure);
   }
-  backward(["stock", "session"], "시장", 0);
+  backward(["stock", "session"], "시장", "한눈에 보기");
   const moves = moveBlock(data.symbol);
   moves.judge(data.closes.at(-1)?.[1] ?? null);
   // 주가 카드는 종가 목록(`closes`)으로 만들고, 카드의 `live(shown)`에 정규장 다음 값을 건넨다. 실시간 사슬이 정규장을 마친 날을 더 담으면 그 종가를 붙인 목록으로 카드를 다시 만든다.

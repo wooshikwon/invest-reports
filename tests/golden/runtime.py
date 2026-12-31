@@ -205,13 +205,13 @@ def beat(browser, server, every: int, minutes: int) -> bool:
     good = 3 <= len(polled) <= 4 and on_beat(polled, 1)
     ok &= good
     print(f"invest-account 투자 3분: {len(polled)}번 {[stamp(t) for t in polled]} {'통과' if good else '실패'}")
-    page.locator("nav.jump button", has_text="지수").first.click()
+    page.locator("nav.jump button", has_text="시장").first.click()
     page.wait_for_timeout(300)
     seen = len(calls(page, capture.ASSET_URL, "POST"))
     advance(page, 180)
     away = calls(page, capture.ASSET_URL, "POST", seen)
     ok &= not away
-    print(f"invest-account 지수 페이지 3분: {len(away)}번 {'통과' if not away else '실패'}")
+    print(f"invest-account 시장 페이지 3분: {len(away)}번 {'통과' if not away else '실패'}")
     page_context.close()
 
     return ok

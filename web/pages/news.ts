@@ -5,7 +5,7 @@ import { EASE, GLIDE, atEdge, glide, motion, slider, tabLine } from "../shared/m
 import { TURNED, key, life, query, report, visit } from "../shared/route";
 import { feelPress, feelSlide } from "../shared/telegram";
 import { gallery, viewer } from "../shared/viewer";
-import { NEWS_HELP, question } from "../shared/help";
+import { ISSUE_HELP, NEWS_HELP, explain } from "../shared/help";
 import { marketed } from "../shared/data";
 import { linkStocks, stockNames } from "../shared/stocklink";
 import { ago, updated, weekday } from "../shared/format";
@@ -15,11 +15,11 @@ import { keep as store, kept } from "../shared/keep";
 // `GET /articles/{ID}`는 기사 한 편의 소제목 세 줄(`subheads`), 본문 HTML(`html`), 그림 주소와 사진 설명(`images`)을 더 준다. 목록의 머리 줄은 기사의 요약이고, 요약 없이 올린 기사는 첫 소제목이다. 본문 HTML은 build.py `issue_articles`가 만든 이슈 본문과 같은 조각이라
 // 본문 소제목(`h5`), 이슈 그래프 카드(`figure.issue-chart`), 단어표 용어 단추(`button.term`)가 들어 있다.
 // `GET /moves?ticker={티커}`는 최신 회차 시작 시각 앞 12시간 안에 시작한 회차 가운데 그 종목을 단 가장 늦은 급등락 사유이고, 종목 상세의 급등락 분석 블록(`pages/stock.ts`)만 쓴다.
-// `GET /moves?index={지수}`는 같은 기간 종목마다 가장 늦은 사유의 그 지수 종목 값이고, 한 눈에 보기 지도의 테두리(`pages/market.ts`)만 쓴다.
-// 리포트 화면의 시장 페이지는 "한 눈에 보기", "주요 이슈 해설", "종목별 뉴스" 세 탭을 두고(`marketTabs`), 종목 상세는 공시 상세 위에 주요 뉴스 절을 둔다(`headlines`).
+// `GET /moves?index={지수}`는 같은 기간 종목마다 가장 늦은 사유의 그 지수 종목 값이고, 한눈에 보기 지도의 테두리(`pages/market.ts`)만 쓴다.
+// 리포트 화면의 시장 페이지는 "지수", "한눈에 보기", "이슈", "뉴스" 네 탭을 두고(`marketTabs`), 종목 상세는 공시 상세 위에 주요 뉴스 절을 둔다(`headlines`).
 // 기사를 누르면 주소의 `news`에 기사 ID를 적어 뉴스 상세를 연다. 종목 상세에서 열면 `ticker`에 그 티커도 적는다.
 // 뉴스 상세 본문은 종목마다 처음 나오는 이름을 종목 상세로 가는 단추로 감싼다(`shared/stocklink.ts`). 이름은 `r/market.json` 지도 종목의 부르는 이름과 별칭이다.
-// Worker가 답하지 않으면 종목 뉴스 탭과 주요 뉴스 절에 빈 상태 문구를 쓰고, 상세 이슈 해설 탭은 그대로 둔다.
+// Worker가 답하지 않으면 뉴스 탭과 주요 뉴스 절에 빈 상태 문구를 쓰고, 나머지 탭은 그대로 둔다.
 export const NEWS_URL = "https://invest-news.wonwooshik.workers.dev";
 // 종목 상세 주요 뉴스 절이 받는 기사 수, 한 장에 담는 기사 수, 번호 줄에 한 번에 보이는 번호 수.
 const STOCK_NEWS = 50, PAGE = 5, NUMBERS = 5;
@@ -83,7 +83,7 @@ function pager(count, go) {
 }
 
 // 종목 뉴스 목록 블록. 회차 시각은 "5시간 전"처럼 회차 시작 뒤 지난 시간으로 쓰고(`ago`), 목록을 그릴 때의 시각으로 센다.
-// 종목별 뉴스 목록(`full`)은 제목, 머리 줄(요약), 회차 시각을 위에서 아래로 쓰고, 회차 시각 오른쪽에 기사가 다룬 종목마다 티커 스티커를 붙이며,
+// 뉴스 탭의 목록(`full`)은 제목, 머리 줄(요약), 회차 시각을 위에서 아래로 쓰고, 회차 시각 오른쪽에 기사가 다룬 종목마다 티커 스티커를 붙이며,
 // 같은 줄 오른쪽 끝에 첫 종목의 회차 구간 변동률을 "변동률 지수 : N%"로 회색 글씨로 쓴다. 변동률이 없는 기사는 변동률을 쓰지 않는다.
 // 종목 상세 주요 뉴스 절은 제목과 회차 시각만 쓴다. 블록을 누르면 진동을 내고 `open`을 부른다.
 function newsBlock(item, open, full) {
@@ -106,61 +106,53 @@ function newsBlock(item, open, full) {
   return node;
 }
 
-// 시장 페이지의 한 눈에 보기 절 제목을 "한 눈에 보기 | 주요 이슈 해설 | 종목별 뉴스" 탭 줄로 바꾸고, 상세 이슈 해설 절 제목은 지운다. 한 눈에 보기 탭은 지도와 미국 거시 지표를 담은 상자(`.glance`)를 보이고, 다른 탭을 보는 동안에는 가린 페이지처럼 높이만 0으로 줄인다.
-// 나머지 두 탭은 탭 줄 아래 줄 왼쪽에 "마지막 업데이트 MM/DD (요일) HH:MM KST"를, 오른쪽에 물음표 단추를 둔다. 상세 이슈 해설 탭은 분석 완료 시각과 이슈 목록을, 종목 뉴스 탭은 보고 있는 리포트 지수(`index`)의 종목 기사 목록을 보인다.
-// 한 눈에 보기 절의 물음표 단추를 돌려준다. 지도(`indexMap`)가 위 줄 오른쪽 끝에 둔다. 고른 탭 아래 막대는 다른 탭을 고르면 그 탭 아래로 옮겨 간다.
-// 기사 목록은 종목 뉴스 탭을 처음 고를 때 지금까지 올라온 지수 기사의 첫 장(Worker가 정한 열 편)을 받아 보이고, "더 보기"를 누를 때마다 다음 장을 아래에 잇는다.
+// 시장 페이지 맨 위에 "지수 | 한눈에 보기 | 이슈 | 뉴스" 탭 줄을 두고, 상세 이슈 해설 절 제목은 지운다. 지수 탭은 그림 카드와 이벤트 캘린더를 담은 상자(`outlook`)를, 한눈에 보기 탭은 지도와 미국 거시 지표를 담은 상자(`glance`)를 보이고,
+// 다른 탭을 보는 동안에는 두 상자를 가린 페이지처럼 높이만 0으로 줄인다. 이슈 탭은 분석 완료 시각과 이슈 목록을, 뉴스 탭은 보고 있는 리포트 지수(`index`)의 종목 기사 목록을 보인다.
+// 이슈 탭과 뉴스 탭은 탭 줄 아래 줄 왼쪽에 "마지막 업데이트 MM/DD (요일) HH:MM KST"를, 오른쪽에 물음표 단추를 둔다. 고른 탭 아래 막대는 다른 탭을 고르면 그 탭 아래로 옮겨 간다.
+// 기사 목록은 뉴스 탭을 처음 고를 때 지금까지 올라온 지수 기사의 첫 장(Worker가 정한 열 편)을 받아 보이고, "더 보기"를 누를 때마다 다음 장을 아래에 잇는다.
 // 기사는 Worker가 준 순서(늦은 회차부터, 같은 회차 안에서는 첫 종목의 회차 구간 변동률이 큰 순서)로 놓는다.
 // 날짜 슬라이드로 지난 리포트를 열어도 지금 기준 기사를 보인다.
 // 탭 줄부터 페이지 끝까지에서 가로로 40px 넘게, 세로 이동의 1.5배 넘게 밀고 손을 떼면 옆 탭으로 넘긴다. 왼쪽으로 밀면 오른쪽 탭, 오른쪽으로 밀면 왼쪽 탭이다.
-// 화면 좌우 끝 띠(`atEdge`)에서 시작한 밀기, 지도가 아닌 넘기기 묶음과 그림 화면, 설명 상자 안에서 민 것, 시장 페이지를 가렸을 때는 넘기지 않는다.
-// 사용자가 누르거나 밀어서 고른 탭은 기기의 `market-tab`에 남기고(`keep.ts`), 다른 페이지나 화면으로 갔다 오거나 미니 앱을 다시 열어도 그 탭으로 연다.
-// 남긴 탭이 없으면 한 눈에 보기 탭으로 연다. 바로가기 탭을 옮기거나 화면이 가려져도 처음 탭으로 돌리지 않는다.
-// 종목 뉴스 탭의 마지막 업데이트 시각은 최신 회차의 시작 시각이다. 목록은 상세 이슈 해설 목록과 같은 모양이되 그림을 싣지 않고, 기사마다 제목, 머리 줄(요약),
+// 화면 좌우 끝 띠(`atEdge`)에서 시작한 밀기, 지도가 아닌 넘기기 묶음과 그 묶음의 넘기기 영역(`motion.ts` `slider`), 그림 화면, 설명 상자 안에서 민 것, 시장 페이지를 가렸을 때는 넘기지 않는다.
+// 사용자가 누르거나 밀어서 고른 탭은 이름을 기기의 `market-view`에 남기고(`keep.ts`), 다른 페이지나 화면으로 갔다 오거나 미니 앱을 다시 열어도 그 탭으로 연다.
+// 남긴 탭이 없으면 지수 탭으로 연다. 바로가기 탭을 옮기거나 화면이 가려져도 처음 탭으로 돌리지 않는다.
+// 뉴스 탭의 마지막 업데이트 시각은 최신 회차의 시작 시각이다. 목록은 이슈 목록과 같은 모양이되 그림을 싣지 않고, 기사마다 제목, 머리 줄(요약),
 // 회차 시각을 위에서 아래로 쓴다. 회차 시각 오른쪽에는 기사가 다룬 종목마다 티커 스티커를 붙이고, 같은 줄 오른쪽 끝에 목록 순서를 정한 첫 종목의 회차 구간 변동률을
 // "변동률 지수 : N%"로 회색 글씨로 쓴다. 변동률이 없는 기사는 쓰지 않는다.
-export function marketTabs(index) {
+const TABS = ["지수", "한눈에 보기", "이슈", "뉴스"];
+export function marketTabs(index, outlook, glance) {
   const { signal } = life;
-  const [head, issues] = ["한 눈에 보기", "상세 이슈 해설"].map((title) => [...report.querySelectorAll("h2")].find((h) => h.textContent.trim() === title));
-  const glance = head.nextElementSibling, own = [];
+  const issues = [...report.querySelectorAll("h2")].find((h) => h.textContent.trim() === "상세 이슈 해설"), own = [];
   for (let node = issues.nextElementSibling; node; node = node.nextElementSibling) own.push(node);
   const box = Object.assign(document.createElement("div"), { className: "news-box", hidden: true });
-  // 종목 뉴스 탭의 첫 줄. 왼쪽에 마지막 업데이트 시각을, 오른쪽에 설명 물음표 단추를 둔다.
+  // 뉴스 탭의 첫 줄. 왼쪽에 마지막 업데이트 시각을, 오른쪽에 설명 물음표 단추를 둔다.
   const stamp = document.createElement("span");
   const meta = Object.assign(document.createElement("p"), { className: "issue-asof meta" });
-  meta.append(stamp, question("종목별 뉴스", () => {
-    const list = document.createElement("ul");
-    NEWS_HELP(index).forEach(([name, text]) => {
-      const li = list.appendChild(document.createElement("li"));
-      li.append(Object.assign(document.createElement("b"), { textContent: name }), text);
-    });
-    return [list];
-  }));
+  meta.append(stamp, explain("뉴스", NEWS_HELP(index)));
   const body = document.createElement("div");
   box.append(meta, body);
   (own.at(-1) || issues).after(box);
-  const [hint, tip] = [head, issues].map((h) => h.querySelector(":scope > .help"));
-  const mark = tabLine(head, ["한 눈에 보기", "주요 이슈 해설", "종목별 뉴스"], (i) => { if (i !== shown) { feelPress(); store("market-tab", i); pick(i, true); } });
-  // 상세 이슈 해설 탭의 아래 줄. `section`이 만든 분석 완료 시각 줄에 물음표 단추를 오른쪽에 붙인다.
+  const head = Object.assign(document.createElement("h2"), { textContent: "시장" });
+  outlook.before(head);
+  const mark = tabLine(head, TABS, (i) => { if (i !== shown) { feelPress(); store("market-view", TABS[i]); pick(i, true); } });
+  // 이슈 탭의 첫 줄. `section`이 만든 분석 완료 시각 줄에 물음표 단추를 오른쪽에 붙인다.
   let asof = own.find((node) => node.classList?.contains("issue-asof"));
-  if (!asof && tip) {
+  if (!asof) {
     asof = Object.assign(document.createElement("p"), { className: "issue-asof" });
     issues.after(asof);
     own.unshift(asof);
   }
   issues.remove();
-  if (asof) {
-    asof.classList.add("meta");
-    if (tip) asof.append(tip);
-  }
+  asof.classList.add("meta");
+  asof.append(explain("이슈", ISSUE_HELP));
   let shown = -1, filled = false;
   const pick = (i, move) => {
     shown = i;
     mark(i, move);
-    glance.classList.toggle("off", i !== 0);
-    own.forEach((node) => { node.hidden = i !== 1; });
-    box.hidden = i !== 2;
-    if (i === 2 && !filled) fill();
+    [outlook, glance].forEach((pane, j) => pane.classList.toggle("off", i !== j));
+    own.forEach((node) => { node.hidden = i !== 2; });
+    box.hidden = i !== 3;
+    if (i === 3 && !filled) fill();
     else pin();
   };
   // 지수 기사를 Worker의 장(열 편)마다 받아 목록 아래에 이어 붙인다. 처음에는 첫 장을 받고, 받지 않은 기사가 남았으면 목록 아래에 "더 보기" 단추를 둔다.
@@ -221,7 +213,7 @@ export function marketTabs(index) {
   document.addEventListener("touchstart", (event) => {
     begin = null;
     const { target, touches } = event;
-    if (touches.length !== 1 || atEdge(touches[0].clientX) || head.closest(".page.off") || target.closest(".carousel:not(.indexmap), .viewer, .help-card, .back-edge, input")) return;
+    if (event.paged || touches.length !== 1 || atEdge(touches[0].clientX) || head.closest(".page.off") || target.closest(".carousel:not(.indexmap), .viewer, .help-card, .back-edge, input")) return;
     const y = touches[0].clientY;
     if (y < head.getBoundingClientRect().top) return;
     begin = { x: touches[0].clientX, y };
@@ -230,17 +222,16 @@ export function marketTabs(index) {
     if (!begin) return;
     const touch = event.changedTouches[0], dx = touch.clientX - begin.x, dy = touch.clientY - begin.y, to = shown + (dx < 0 ? 1 : -1);
     begin = null;
-    if (Math.abs(dx) <= 40 || Math.abs(dx) <= 1.5 * Math.abs(dy) || to < 0 || to > 2) return;
+    if (Math.abs(dx) <= 40 || Math.abs(dx) <= 1.5 * Math.abs(dy) || to < 0 || to >= TABS.length) return;
     feelSlide();
-    store("market-tab", to);
+    store("market-view", TABS[to]);
     pick(to, true);
   }, { passive: true, signal });
-  pick(kept("market-tab") ?? 0, false);
-  return hint;
+  pick(Math.max(0, TABS.indexOf(kept("market-view"))), false);
 }
 
 // 종목 상세에서 `after` 바로 뒤에 주요 뉴스 절을 두고, 절의 마지막 노드를 돌려준다. 절은 `symbol` 종목을 단 최신 기사 `STOCK_NEWS`편까지 받아
-// 종목별 뉴스 목록과 같은 모양의 블록에 제목과 회차 시각만 쓰고, `PAGE`편씩 한 장에 담아 좌우로 밀어 넘긴다. 묶음 높이는 가장 높은 장에 맞춰 두어,
+// 뉴스 탭의 목록과 같은 모양의 블록에 제목과 회차 시각만 쓰고, `PAGE`편씩 한 장에 담아 좌우로 밀어 넘긴다. 묶음 높이는 가장 높은 장에 맞춰 두어,
 // 기사가 적은 마지막 장으로 넘겨도 줄지 않는다. 장이 둘 이상이면 아래에 번호 줄을 두고,
 // 번호는 보고 있는 장을 가운데에 두어 `NUMBERS`개까지 보이며, 양옆 꺾쇠는 앞 장과 다음 장으로 넘긴다. 블록을 누르면 그 기사의 뉴스 상세를 연다.
 export function headlines(after, symbol) {
@@ -272,11 +263,11 @@ export function headlines(after, symbol) {
 }
 
 // 뉴스 상세를 이슈 화면과 같은 틀에 그린다. `data`는 `GET /articles/{ID}`의 기사이고, `ticker`가 있으면 종목 상세에서 연 기사다.
-// 절 제목은 "종목별 뉴스"이고, 위쪽 한 줄 띠에는 기사 제목을 쓴다. 기사는 이슈 문단처럼 제목, 소제목 줄, 그림 묶음, 이슈 해설 말머리, 회차 시각, 본문을 차례로 쓴다.
+// 화면 제목은 "종목별 뉴스"이고, 위쪽 한 줄 띠에는 기사 제목을 쓴다. 기사는 이슈 문단처럼 제목, 소제목 줄, 그림 묶음, 이슈 해설 말머리, 회차 시각, 본문을 차례로 쓴다.
 // 소제목 줄은 제목 아래에 굵지 않은 동그라미 목록으로 쓰고, 소제목 줄 없이 올린 기사는 목록을 두지 않는다.
 // 본문의 이슈 그래프 카드와 그림은 이슈 화면의 그리기 함수로 그린다.
 // 기사 끝에는 들어온 목록의 앞 기사와 다음 기사로 가는 칸을 이슈 문단 끝의 칸과 같은 모양으로 둔다. 목록은 종목 상세에서 열었으면 그 종목의 최신 기사 `STOCK_NEWS`편이고,
-// 아니면 그 기사가 있던 종목별 뉴스 목록의 장(주소의 `page`)이다. 칸을 누르면 진동을 내고 그 기사를 받아, 이슈를 넘길 때처럼 옆으로 옮겨 보이고 주소의 기사 ID를 바꾼다.
+// 아니면 그 기사가 있던 뉴스 탭 목록의 장(주소의 `page`)이다. 칸을 누르면 진동을 내고 그 기사를 받아, 이슈를 넘길 때처럼 옆으로 옮겨 보이고 주소의 기사 ID를 바꾼다.
 export const mount = (root, { data, ticker }) => newsDetail(data, ticker);
 export const unmount = () => {};
 function newsDetail(data, ticker) {
@@ -285,7 +276,7 @@ function newsDetail(data, ticker) {
   head.append(Object.assign(document.createElement("span"), { textContent: "종목별 뉴스" }));
   const box = Object.assign(document.createElement("div"), { className: "issue-box inside" });
   report.replaceChildren(head, box);
-  backward(["news", "ticker"], "시장", 2);
+  backward(["news", "ticker"], "시장", "뉴스");
   const bar = document.getElementById("issue-bar");
   const rename = (title) => {
     if (bar.textContent === title) return;
