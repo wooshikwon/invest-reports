@@ -182,7 +182,17 @@ def home() -> dict:
                    {"month": "2026-10", "invest": 36200000, "stocks": 28700000, "bank": 13900000}, {"month": "2026-11", "invest": 35800000, "stocks": 26100000, "bank": 14845600}],
         "worth": HOME_WORTH,
         "life": life(),
+        "weather": weather(),
     })
+
+
+def weather() -> dict:
+    """홈 값의 `weather`. 장소 이름과 날씨는 지어낸 값이다. 예보는 오늘부터 이레이고, 날씨 종류 일곱 가지를 하루에 하나씩 쓴다."""
+    today = dt.date.fromisoformat(TODAY)
+    days = [("clear", -3.6, 8.4, 41, 0), ("rain", 2.2, 9.1, 88, 100), ("partly", -1.4, 10.2, 52, 10), ("snow", -7.9, 0.7, 79, 70), ("fog", 0.2, 11.6, 93, 20), ("storm", 4.1, 12.3, 90, 90), ("cloudy", -12.3, -4.8, 64, 30)]
+    return {"place": "가람시 나래구 다온동", "time": NOW.astimezone(KST).isoformat(), "now": {"kind": "clear", "temp": -0.4, "feels": -2.3, "humidity": 47},
+            "days": [{"day": (today + dt.timedelta(days=n)).isoformat(), "kind": kind, "low": low, "high": high, "humidity": humidity, "chance": chance, "sunrise": "07:13", "sunset": "17:17"}
+                     for n, (kind, low, high, humidity, chance) in enumerate(days)]}
 
 
 def life() -> dict:
