@@ -25,11 +25,12 @@ export let query = new URLSearchParams(location.search);
 // 주소에 `news`가 있으면 같은 틀에 그 ID의 종목 뉴스 기사를 그린다. `ticker`가 있으면 종목 상세에서 연 기사이고, 이전·다음 기사를 그 종목의 기사 목록에서 고른다.
 // 주소에 `trades`가 있거나 집행 알림의 단추가 `start_param`으로 `trades-{지수}`를 주면 같은 틀에 그 지수의 거래 내역 화면을 그린다.
 // 알림 단추로 연 화면은 그 지수의 최신 리포트 키를 `r`에, 지수를 `trades`에 적은 주소로 기록을 바꾼다.
-// 봇 대화창 알림의 단추가 `start_param`으로 지수 키(`nasdaq`, `biotech`)를 주면 그 지수의 가장 늦은 리포트를 연다.
+// 봇 대화창 알림의 단추가 `start_param`으로 지수 키(`nasdaq`, `biotech`)를 주면 그 지수의 가장 늦은 리포트를 연다. 종목 뉴스 알림의 `news-{지수}`는 같은 리포트를 시장 페이지의 뉴스 탭으로 연다.
 // 주소에 `alerts`가 있으면 같은 틀에 알림 화면을 그린다.
 // 주소에 `links`가 있으면 같은 틀에 연결된 서버 화면을, `chat`이 있으면 대화 화면을 그린다.
 // 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 자산 상세 내역 화면을 그린다.
-export const opened = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || query.get("tgWebAppStartParam") || "";
+const started = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || query.get("tgWebAppStartParam") || "";
+export const opened = started.replace(/^news-/, ""), news = opened !== started;
 export const trades = ["nasdaq", "biotech"].find((index) => query.get("trades") === index || (!query.get("r") && opened === `trades-${index}`)) || "";
 export let key = query.get("r") || (trades ? "" : opened);
 export const report = document.getElementById("report");
