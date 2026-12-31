@@ -98,7 +98,7 @@ export function voiceMode(core, page, signal, turn) {
     if (run && !run.done && !state?.reply) says("doing", state?.doing);
     says("reply", state?.reply);
     if (changes.length) words.append(changed(changes, () => core.undo(run.id), core.notes.get(run.id)));
-    if (state?.links.length) words.append(sources(state.links));
+    if (state?.links.length) words.append(sources(state.links, core.screens.get(state.show)?.node));
     if (run?.lost) ask(run.lost, run.again);
     if (trouble) ask(trouble, tap);
   };
@@ -213,6 +213,7 @@ export function voiceMode(core, page, signal, turn) {
     write();
   };
   set("rest");
+  signal.addEventListener("abort", light.free, { once: true });
   return {
     voice: true, nodes: [box, ball], tools: [el("span"), keys], draw,
     // 대화를 열면 마이크 허용을 묻고, 대화를 여는 요청이 끝나면 듣는다. 글 모드에서 바꿨으면 바로 듣는다.

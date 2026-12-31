@@ -81,7 +81,7 @@ export function textMode(core, signal, turn) {
     if (one.question && (one.question.answer !== null || one.question.choices.length)) more.push(choices(one));
     if (one.changes.length) more.push(changed(one.changes, () => core.undo(one.request), note));
     else if (note) more.push(el("p", "note", { textContent: note }));
-    if (one.links.length) more.push(sources(one.links));
+    if (one.links.length) more.push(sources(one.links, core.screens.get(one.screen)?.node));
     [...node.children].forEach((child) => child === node.seat || child.remove());
     if (node.seat.isConnected) { node.seat.before(words); node.seat.after(...more); } else node.append(words, node.seat, ...more);
     made.set(one.id, node);
@@ -162,10 +162,8 @@ export function textMode(core, signal, turn) {
     begin: () => { pinned = true; tell(""); },
     sound: () => {},
     end: (run) => {
-      const turns = core.turns(), last = turns.at(-1);
+      const turns = core.turns();
       if (run.state?.failed && run.kind !== "state" && !turns.some(({ request, who }) => request === run.id && who === "agent")) tell(run.state.reply);
-      // 처리하는 동안 화면을 떠났다가 다시 열면, 답이 없는 마지막 말의 요청을 이어서 받는다.
-      if (run.kind === "open" && last?.who === "user") core.send({ kind: "state", got: 0 }, { id: last.request });
       draw();
     },
   };

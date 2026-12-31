@@ -74,7 +74,7 @@ const painter = (canvas) => {
   };
 };
 
-// `loud`는 지금 소리의 크기(0에서 1)를 준다. `play`는 움직이기 시작하고 `rest`는 멈춘다. 움직임을 줄인 기기에서는 상태마다 멈춘 그림 하나를 그린다.
+// `loud`는 지금 소리의 크기(0에서 1)를 준다. `play`는 움직이기 시작하고 `rest`는 멈춘다. `free`는 화면을 떠날 때 그림 메모리를 돌려준다. 움직임을 줄인 기기에서는 상태마다 멈춘 그림 하나를 그린다.
 export function orb(loud) {
   const node = Object.assign(document.createElement("button"), { type: "button", className: "chat-orb" }), canvas = node.appendChild(document.createElement("canvas"));
   const now = { ...PHASES.rest };
@@ -107,6 +107,7 @@ export function orb(loud) {
   canvas.addEventListener("webglcontextrestored", play);
   return {
     node, play, rest,
+    free: () => { rest(); if (paint) canvas.getContext("webgl").getExtension("WEBGL_lose_context")?.loseContext(); },
     set: (name) => {
       node.dataset.phase = name;
       if (!motion.matches) return;

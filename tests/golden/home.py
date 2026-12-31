@@ -1601,6 +1601,18 @@ def chat(t: Bench) -> None:
     t.check("화면이 가려지면 마이크가 꺼진다", set(page.evaluate(MICS)) == {"ended"}, page.evaluate(MICS))
     context.close()
 
+    server, context, page = chat_page(t, script=["plain"])
+    server.chat.hold = True
+    phase(page, "think")
+    page.wait_for_selector(".chat-words .doing")
+    page.locator(".chat-row .back").click()
+    page.wait_for_timeout(500)
+    server.chat.hold = False
+    page.locator(".chat-button").click()
+    phase(page, "speak")
+    t.check("처리하는 동안 떠났다가 다시 열면 그 말의 답을 들려준다", len(sent(server, "hear")) == 1 and page.locator(".chat-words .reply").inner_text() == "내일은 비가 오지 않아요.", page.locator(".chat-words").inner_text())
+    context.close()
+
     server, context, page = chat_page(t, before="window.__deaf = true")
     phase(page, "hear")
     phase(page, "rest")
@@ -1647,6 +1659,7 @@ def chat_cards(t: Bench) -> None:
     ask(), phase(page, "think"), settled()
     t.check("새 화면이 앞 화면의 왼쪽에 놓인다", slide(page) == "성수 와인바" and page.locator(".chat-dots button").count() == 2 and page.locator(".chat-dots button.on").evaluate("(node) => [...node.parentNode.children].indexOf(node)") == 0, slide(page))
     t.check("보던 화면을 함께 보낸다", sent(server, "hear")[1]["screen"] == {"id": 12, "data": {"pick": ["b"]}}, sent(server, "hear")[1]["screen"])
+    t.check("화면에 단추가 있는 출처는 글 아래에 다시 쓰지 않는다", page.locator(".chat-words .links button").count() == 0 and page.locator(".chat-slide:visible [data-url]").count() == 1)
     t.shot(page, "chat-search")
     swipe(page, -240)
     t.check("왼쪽으로 밀면 지난 화면이 고른 값 그대로 보인다", slide(page) == "세탁 세제 비교" and page.locator(".chat-slide:visible .tabs button.on").inner_text() == "가짜세제 2L", slide(page))

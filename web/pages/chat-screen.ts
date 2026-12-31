@@ -142,6 +142,7 @@ export function surface(components, data, { edit, press }) {
     Button: ({ id, child, variant = "default", action }) => {
       const text = now(parts.get(child).text).replaceAll("**", ""), node = button(`act ${variant}`, { textContent: text });
       node.toggleAttribute("data-send", !!action.event);
+      if (action.functionCall) bind(action.functionCall.args.url, (url) => { node.dataset.url = url; });
       node.addEventListener("click", () => {
         feelPress();
         if (action.functionCall) return open(now(action.functionCall.args.url));
@@ -254,9 +255,9 @@ export const changed = (changes, undo, note = "") => {
   if (note) node.append(el("p", "", { textContent: note }));
   return node;
 };
-// 웹에서 찾은 답의 출처.
-export const sources = (links) => {
-  const node = el("div", "links");
-  links.forEach(({ name, url }) => node.appendChild(button("", { textContent: name })).addEventListener("click", () => { feelPress(); open(url); }));
+// 웹에서 찾은 답의 출처. 함께 보이는 화면(`screen`)에 단추가 있는 출처는 뺀다.
+export const sources = (links, screen) => {
+  const shown = new Set([...(screen?.querySelectorAll("[data-url]") ?? [])].map((one) => one.dataset.url)), node = el("div", "links");
+  links.filter(({ url }) => !shown.has(url)).forEach(({ name, url }) => node.appendChild(button("", { textContent: name })).addEventListener("click", () => { feelPress(); open(url); }));
   return node;
 };

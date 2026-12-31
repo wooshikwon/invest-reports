@@ -103,6 +103,9 @@ export function conversation({ signal, feed, view, deny }) {
       [run.done, run.lost] = [true, error.said || why(error)];
       view().draw();
     }
+    // 처리하는 동안 화면을 떠났다가 다시 열면, 답이 없는 마지막 말의 요청을 이어서 받는다.
+    const last = core.turns().at(-1);
+    if (run.kind === "open" && !run.lost && last?.who === "user") return core.send({ kind: "state", got: 0 }, { id: last.request });
     view().end(run);
   };
   // 상태를 한 번 받아 바뀐 말을 그린다. 다른 요청을 처리하는 동안에는 그 요청이 받는다.
