@@ -424,6 +424,8 @@ h2.tabbed .tabline .bar { position: absolute; z-index: 1; bottom: -1px; left: 0;
 /* 지수 탭의 상자(`outlook`)와 한눈에 보기 탭의 상자(`glance`)는 다른 탭을 보는 동안 가린 페이지처럼 높이만 0으로 줄여, 안의 넘기기 묶음이 보고 있던 장과 높이를 지킨다. */
 .pane { display: flow-root; margin-top: 14px; }
 .pane > .carousel:first-child { margin-top: 0; }
+/* 단추 줄로 시작하는 탭은 단추 상자가 구분선에 붙어 보이지 않게 글씨로 시작하는 탭보다 더 띄운다. */
+.pane:not(.off):has(> .carousel:first-child > .tabs) { margin-top: 22px; }
 .pane.off { height: 0; margin: 0; overflow: hidden; visibility: hidden; }
 .news-box { margin-top: 12px; }
 /* 이벤트 캘린더는 발표일마다 한 장이고, 위 날짜 띠의 날짜마다 별·날짜·요일을 적는다. 보고 있는 날짜는 테두리 없이 탭 단추(`.tabs`)의 고른 단추와 같은 밝은 바탕의 둥근 상자에 담아

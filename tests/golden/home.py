@@ -20,7 +20,8 @@
 - 자산 상세 내역 화면의 달력 단추는 거래 내역 화면과 같은 달력 상자를 연다. 하루나 기간, 한 달 전체를 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
 - 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
 - 제안의 승인과 거절, 분류 고르기, 메모는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
-- 홈의 라이프 절은 어젯밤 수면과 이번 주 운동을 쓰고, 칸을 누르면 라이프 페이지를 연다. 라이프 페이지는 몸 상태의 글과 갈래, 수면과 운동의 값, 그림, 기록을 보이고, 기록이 없는 밤과 날은 비운다. 몸 상태의 갈래는 접혀 있고, 누르면 지표를 펼친다. 두 페이지는 홈 값을 한 번만 받는다.
+- 홈의 라이프 절은 어젯밤 수면, 이번 주 운동, 이번 주 술을 쓰고, 칸을 누르면 라이프 페이지를 연다. 라이프 페이지는 몸 상태의 글과 갈래, 수면과 운동의 값, 그림, 기록을 보이고, 기록이 없는 밤과 날은 비운다. 몸 상태의 갈래는 접혀 있고, 누르면 지표를 펼친다. 두 페이지는 홈 값을 한 번만 받는다.
+- 라이프 페이지의 식사와 술 절은 이번 주 술 마신 날수와 요일, 답을 기다리는 물음, 최근 식사 다섯 개를 보인다. 답은 `answer`로, 식사 상자에서 적고 고치고 지운 값은 `meal`로 보낸다. 상자는 메모 상자처럼 일부만 보냈으면 남은 것만 다시 보내고, 저장하지 않고 닫을 때 묻는다. 식사와 사람, 사진은 기기에 남지 않는다.
 - 폭 360px와 390px에서 가로로 넘치는 요소, 접힌 단추 글씨, 잘린 금액이 없다.
 """
 import argparse
@@ -74,6 +75,13 @@ def tight(server):
     value["notes"][1]["photos"] = [{"id": f"p{n}", "width": 1200, "height": 900} for n in range(7)]
     value["briefing"]["lead"] = "오전에 회의가 있고 저녁에는 모임이 있어 바쁜 날이에요. 서류를 미리 챙기고 겉옷도 가져가는 편이 좋아요."
     value["briefing"]["parts"] = [{"id": id, "name": name, "lines": ["이름이 길어서 한 줄에 다 들어가지 않는 일정이 19:00에 모임 장소에서 있어요."] * 3} for id, name in (("plans", "일정과 할 일"), ("money", "나갈 돈"), ("know", "알아둘 것"), ("weather", "날씨"), ("advice", "제안"))]
+    long = {"place": "이름이 아주 길어서 한 줄에 다 들어가지 않는 가게", "food": "이름이 긴 음식, 그 밖의 여러 음식, 후식까지 이어 적은 음식", "people": ["이름이 긴 사람 하나", "이름이 긴 사람 둘", "이름이 긴 사람 셋", "이름이 긴 사람 넷"]}
+    meals = value["life"]["meals"]
+    meals["list"][0] |= long
+    meals["list"][0]["ask"] = {"id": "x1", "text": "18:00에 이름이 아주 길어서 한 줄에 다 들어가지 않는 가게에서 여러 사람과 저녁을 먹었어요? 술도 마셨어요?", "choices": ["여러 사람과 만나서 술도 많이 마셨어요", "만났고 술은 안 마셨어요", "혼자 먹었어요", "먹지 않았어요"]}
+    meals["list"][1]["ask"] = {"id": "x2", "text": "12:10에 배달로 점심을 먹었어요?", "choices": ["네, 먹었어요", "먹지 않았어요"]}
+    meals["list"][3]["ask"] = {"id": "x3", "text": "12:30에 점심을 먹었어요?", "choices": ["네, 먹었어요", "먹지 않았어요"]}
+    meals["list"][2] |= {**long, "drinks": [{"kind": f"이름이 아주 아주 긴 술의 종류 {n}", "amount": "작은 잔으로 여러 잔"} for n in range(5)], "photos": [{"id": f"m{n}", "width": 1200, "height": 900} for n in range(7)]}
     fixtures.home_sums(value)
 
 
@@ -143,7 +151,7 @@ def pages(t: Bench) -> None:
     capture.turn(page, "투자")
     t.check("투자 페이지의 큰 제목", "투자" in page.locator("header").first.inner_text() and "자산" not in names(page), page.locator("header").first.inner_text())
     memory = stored(page)
-    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600", "새로 생긴 가게", "겉옷")), memory[:200])
+    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600", "새로 생긴 가게", "겉옷", "솔밭식당", "김하나", "파전")), memory[:200])
     context.close()
 
     server, context, page = t.open(flag=False)
@@ -154,8 +162,8 @@ def pages(t: Bench) -> None:
         server, context, page = t.open(uid=2, width=width)
         t.check(f"본인이 아닌 화면 {width}px은 바로가기 줄 없이 시장 페이지다", names(page) == [] and page.locator("#page-name").inner_text() == "시장", names(page))
         t.check("본인이 아닌 화면은 홈 조각과 라이프 조각을 받지 않는다", not any("home-view" in request.url or "life-view" in request.url or "asset-view" in request.url for request in page.requests))
-        t.check("본인이 아닌 화면에 홈이 없다", page.locator(".page.home, .page.life, .asset-sum").count() == 0 and not any(word in page.content() for word in ("총자산", "라이프", "수면", "심박수")))
-        t.check("본인이 아닌 기기에 거절 표시만 남는다", "생활비" not in stored(page) and page.evaluate("sessionStorage.getItem('home-denied')") == "1", stored(page)[:200])
+        t.check("본인이 아닌 화면에 홈이 없다", page.locator(".page.home, .page.life, .asset-sum").count() == 0 and not any(word in page.content() for word in ("총자산", "라이프", "수면", "심박수", "식사와 술", "솔밭식당", "김하나")))
+        t.check("본인이 아닌 기기에 거절 표시만 남는다", not any(word in stored(page) for word in ("생활비", "솔밭식당")) and page.evaluate("sessionStorage.getItem('home-denied')") == "1", stored(page)[:200])
         t.shot(page, f"nonowner-{width}")
         context.close()
 
@@ -164,7 +172,7 @@ def pages(t: Bench) -> None:
     server.home_status = 403
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("뒤늦은 403은 홈과 라이프만 뺀다", names(page) == PAGES[2:] and not any(word in page.content() for word in ("생활비 통장", "심박수")), names(page))
+    t.check("뒤늦은 403은 홈과 라이프만 뺀다", names(page) == PAGES[2:] and not any(word in page.content() for word in ("생활비 통장", "심박수", "솔밭식당", "김하나")), names(page))
     context.close()
 
 
@@ -1095,7 +1103,7 @@ def monthly(t: Bench) -> None:
     t.check("달력은 첫 거래가 있는 달에서 멈춘다", title.inner_text() == "8월 전체" and page.locator(".period-card .prev").is_disabled(), title.inner_text())
     page.locator(".period-card .close").click()
     memory = stored(page)
-    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600", "새로 생긴 가게", "겉옷")), memory[:200])
+    t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600", "새로 생긴 가게", "겉옷", "솔밭식당", "김하나", "파전")), memory[:200])
     page.reload(wait_until="networkidle")
     capture.settle(page)
     t.check("새로 고쳐도 보던 달을 연다", title.inner_text() == "8월 전체", title.all_inner_texts())
@@ -1859,9 +1867,9 @@ def living(t: Bench) -> None:
     asked = [path for path, *_ in server.home_asked]
     t.check("홈과 라이프는 홈 값을 한 번만 받는다", len(asked) == 1, asked)
     heads = page.locator(".page.home h2").all_inner_texts()
-    t.check("라이프 절은 달력과 거래 사이에 있다", [head.split("\n")[0] for head in heads][:2] == ["라이프", "거래"], heads)
+    t.check("라이프 절은 달력과 거래 사이에 있다", [head.split("\n")[0] for head in heads][:2] == ["라이프", "거래"] and page.locator(".home-day").bounding_box()["y"] < page.locator(".home-life").bounding_box()["y"], heads)
     tiles = page.locator(".home-life .tile")
-    t.check("어젯밤 수면과 이번 주 운동", [text.split("\n") for text in tiles.all_inner_texts()] == [["어젯밤 수면", "7시간 12분"], ["이번 주 운동", "92분 / 150분"]], tiles.all_inner_texts())
+    t.check("어젯밤 수면과 이번 주 운동, 이번 주 술", [text.split("\n")[:2] for text in tiles.all_inner_texts()] == [["어젯밤 수면", "7시간 12분"], ["이번 주 운동", "92분 / 150분"], ["이번 주 술", "2일"]], tiles.all_inner_texts())
     bars = page.evaluate("[...document.querySelectorAll('.home-life .nights i')].map((n) => [Math.round(n.getBoundingClientRect().height), n.className])")
     t.check("지난 7일 막대에서 기록이 없는 날은 빈 자리이고 오늘만 진하다", len(bars) == 7 and [i for i, (high, _) in enumerate(bars) if not high] == [1] and [name for _, name in bars] == [""] * 6 + ["on"], bars)
     page.evaluate("scrollTo(0, 300)")
@@ -1925,10 +1933,150 @@ def living(t: Bench) -> None:
 
     server, context, page = t.open(setup=without("all"))
     waiting = "애플워치 기록을 기다리고 있어요."
-    t.check("받은 기록이 없으면 홈의 라이프 절은 한 줄", page.locator(".home-life").inner_text().strip() == waiting, page.locator(".home-life").inner_text())
+    t.check("받은 건강 기록이 없으면 홈의 라이프 절은 한 줄과 술 칸", page.locator(".home-life > .empty").inner_text() == waiting and page.locator(".home-life .tile strong").all_inner_texts() == ["기록 없음"], page.locator(".home-life").inner_text())
     capture.turn(page, "라이프")
-    t.check("받은 기록이 없으면 라이프 페이지는 한 줄", page.locator(".page.life").inner_text().strip() == waiting, page.locator(".page.life").inner_text())
+    t.check("받은 기록이 없으면 라이프 페이지는 기다린다는 한 줄과 빈 식사와 술 절", [line for line in page.locator(".page.life").inner_text().split("\n") if line] == [waiting, "식사와 술", "아직 기록이 없어요"], page.locator(".page.life").inner_text())
     t.shot(page, "life-waiting-390")
+    context.close()
+
+
+def meals(t: Bench) -> None:
+    """라이프 페이지의 식사와 술 절과 식사 상자."""
+    server, context, page = t.open()
+    capture.turn(page, "라이프")
+    part, sheet, ask = page.locator(".meals"), page.locator(".meal-sheet"), page.locator(".home-confirm")
+    sent = lambda what: [body for path, body in server.home_asked if path == "/act" and body["action"] == "meal" and body["do"] == what]
+    lines = lambda: [[line for line in text.split("\n") if line] for text in part.locator(".asset-item").all_inner_texts()]
+    week = lambda: part.locator(".drink-week i.on").all_inner_texts()
+    t.check("맨 위에 이번 주 술 마신 날수와 요일이 있다", part.locator(".life-sum").inner_text().split("\n") == ["2일", "이번 주에 술 마신 날"] and week() == ["월", "수"] and part.locator(".drink-week .today").inner_text() == "목" and part.locator(".drink-week .next").count() == 3
+            and part.locator(".drink-week i.on").first.evaluate("(node) => getComputedStyle(node).backgroundColor") == "rgb(217, 130, 43)", part.locator(".life-sum").inner_text())
+    t.check("최근 식사는 다섯 개이고 가게나 음식, 사람, 추정을 쓴다", lines() == [["솔밭식당", "추정", "11/19 18:05", "김하나, 이두리"], ["너른국수 비빔국수", "추정", "11/19 12:10"], ["파전", "11/18", "박세찬"], ["김치찌개, 계란말이", "11/17 12:30", "혼자"], ["달무리포차", "11/16 19:20", "김하나"]], lines())
+    signs = part.locator(".asset-item").evaluate_all("(list) => list.map((n) => [...n.querySelectorAll('svg')].map((s) => s.getAttribute('aria-label')))")
+    t.check("술과 사진은 그림으로 보인다", signs == [[], [], ["술", "사진"], ["사진"], ["술"]], signs)
+    page.evaluate("document.querySelector('.meal-head').scrollIntoView()")
+    t.shot(page, "meals-390")
+    part.locator('[data-more="meals"]').click()
+    t.check("더 보기를 누르면 나머지 식사를 보이고, 가게와 음식을 모르면 종류를 쓴다", len(lines()) == 7 and lines()[5] == ["외식", "11/14 13:00"] and part.locator(".more").count() == 0 and page.locator(".records .asset-item").count() == 5, lines())
+
+    # 물음에 답한다. 서버가 적지 못하면 카드가 남고 다시 누를 수 있다.
+    card = part.locator(".trade")
+    t.check("물음은 알림 카드이고 답을 단추로 고른다", card.count() == 1 and "11/19 18:05" in card.inner_text() and card.locator(".act button").all_inner_texts() == ["만나서 술도 마셨어요", "만났고 술은 안 마셨어요", "만나지 않았어요"], card.all_inner_texts())
+    context.route(f"{capture.HOME_URL}/act", lambda route: route.fulfill(status=503, body="", headers=capture.JSON_HEAD))
+    card.locator("button").first.click()
+    capture.settle(page)
+    t.check("답을 적지 못하면 알리고 카드가 남는다", page.locator(".toast").count() == 1 and card.count() == 1 and card.locator("button").first.is_enabled())
+    context.unroute(f"{capture.HOME_URL}/act")
+    card.locator("button").first.click()
+    capture.settle(page)
+    t.check("고른 답을 보내면 물음과 추정이 없어지고 술 마신 날이 늘어난다", ("/act", {"action": "answer", "id": "8a1d00000001", "choice": "만나서 술도 마셨어요"}) in server.home_asked and card.count() == 0 and lines()[0] == ["솔밭식당", "11/19 18:05", "김하나, 이두리"] and week() == ["월", "수", "목"], (server.home_asked[-2:], card.count(), week(), lines()[:1]))
+
+    # 상자에서 사진을 보고 고친다. 바꾸지 않은 칸도 그대로 보낸다.
+    field, group, save, state = (lambda name: sheet.locator(f'[name="{name}"]')), (lambda name: sheet.locator(f".{name} button.on").all_inner_texts()), sheet.locator(".send"), sheet.locator("[role=status]")
+    part.locator(".asset-item").nth(2).click()
+    page.wait_for_function("[...document.querySelectorAll('.meal-sheet img')].filter((img) => img.naturalWidth).length === 2")
+    t.check("상자는 적어 둔 값을 보인다", group("kinds") == ["술자리"] and group("drank") == ["마심"] and group("spirits") == ["막걸리", "매실주"] and sheet.locator(".chip b").all_inner_texts() == ["11/18", "시각"] and field("food").input_value() == "파전" and field("people").input_value() == "박세찬" and sheet.locator(".pours input").first.input_value() == "한 병", sheet.inner_text())
+    t.shot(page, "meal-sheet-390")
+    sheet.locator(".photo img").first.click()
+    t.check("사진을 누르면 크게 본다", page.locator(".viewer img").evaluate("(img) => img.naturalWidth") > 800)
+    page.locator(".viewer").click()
+    page.mouse.click(5, 5)
+    t.check("바꾼 것이 없으면 묻지 않고 닫는다", sheet.count() == 0 and ask.count() == 0 and not sent("edit"))
+    part.locator(".asset-item").nth(2).click()
+    field("place").fill("너른포차")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    page.mouse.click(5, 5)
+    t.check("저장하지 않은 값이 있으면 닫기 전에 묻고, 새 값을 받아도 적던 값이 남는다", "저장하지 않고 닫을까요?" in ask.inner_text() and field("place").input_value() == "너른포차")
+    ask.locator(".no").click()
+    sheet.locator(".spirits button", has_text="매실주").click()
+    sheet.locator(".spirits button", has_text="소주").click()
+    sheet.locator(".pours input").nth(1).fill("반병")
+    sheet.locator('[type="time"]').fill("20:10")
+    sheet.locator(".drop").first.click()
+    save.click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    wanted = {"action": "meal", "do": "edit", "id": "8a1d0000-0000-4000-8000-000000000003", "day": "2026-11-18", "time": "20:10", "kind": "drink", "place": "너른포차", "food": "파전", "people": ["박세찬"], "drank": True, "drinks": [{"kind": "막걸리", "amount": "한 병"}, {"kind": "소주", "amount": "반병"}]}
+    t.check("고친 칸과 그대로 둔 칸을 모두 보내고, 뺀 사진을 보낸다", sent("edit") == [wanted] and [one["photo"] for one in sent("detach")] == ["p11"] and lines()[2] == ["너른포차 파전", "11/18 20:10", "박세찬"], (sent("edit"), lines()[2]))
+
+    # 짐작한 식사는 바꾼 것이 없어도 저장하면 확인한 식사가 된다.
+    part.locator(".asset-item").nth(1).click()
+    t.check("짐작한 식사의 상자에는 추정이 있다", "추정" in sheet.locator("h3").inner_text() and group("drank") == [] and group("alone") == [])
+    save.click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("짐작이 맞으면 그대로 저장한다", (sent("edit")[-1]["people"], sent("edit")[-1]["drank"]) == (None, None) and lines()[1] == ["너른국수 비빔국수", "11/19 12:10"], (sent("edit")[-1], lines()[1]))
+
+    # 새로 적는다. 둘째 사진만 답을 받지 못한다.
+    page.locator(".meal-head .write").click()
+    t.check("종류를 고르기 전에는 저장할 수 없고, 술의 종류는 마셨을 때만 보인다", save.is_disabled() and sheet.locator(".chip b").first.inner_text() == "11/19" and not sheet.locator(".spirits").is_visible() and sheet.locator(".remove").count() == 0)
+    t.shot(page, "meal-new-390")
+    sheet.locator(".kinds button", has_text="집밥").click()
+    sheet.locator(".alone button").click()
+    sheet.locator(".drank button", has_text="안 마심").click()
+    field("food").fill("된장국")
+    sheet.locator('[type="file"]').set_input_files([picture((800, 600)), picture((640, 480))])
+    page.wait_for_function("document.querySelectorAll('.meal-sheet .photo').length === 2")
+    count = [0]
+    def second(route):
+        if (route.request.post_data_json or {}).get("do") != "attach":
+            return route.fallback()
+        count[0] += 1
+        return route.fulfill(status=504, body="", headers=capture.JSON_HEAD) if count[0] == 2 else route.fallback()
+    context.route(f"{capture.HOME_URL}/act", second)
+    save.click()
+    page.wait_for_function("document.querySelector('.meal-sheet [role=status]').textContent.includes('보내지 못했어요')")
+    save.click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    added, photos = sent("add"), sent("attach")
+    values = {name: value for name, value in added[0].items() if name not in ("action", "do", "id")}
+    t.check("새 식사는 한 번 더하고, 다시 저장하면 남은 사진만 보낸다", len(added) == 1 and values == {"day": fixtures.TODAY, "time": "", "kind": "home", "place": "", "food": "된장국", "people": [], "drank": False, "drinks": []} and count == [3] and len(photos) == 2 and {one["id"] for one in photos} == {added[0]["id"]}, (values, count, len(photos)))
+    t.check("적은 식사가 목록에 있다", lines()[0] == ["된장국", "11/19", "혼자"], lines()[0])
+
+    part.locator(".asset-item").first.click()
+    field("people").fill(", ".join(f"사람{n}" for n in range(11)))
+    save.click()
+    t.check("사람이 열 명을 넘으면 보내지 않고 알린다", state.inner_text() == "사람은 10명까지, 이름은 20자까지 적을 수 있어요." and len(sent("edit")) == 2 and group("alone") == [], state.inner_text())
+    sheet.locator(".remove").click()
+    t.check("지우기 전에 한 번 묻는다", "이 식사를 지울까요?" in ask.inner_text() and "사진 2장도" in ask.inner_text() and not sent("remove"), ask.inner_text())
+    ask.locator(".yes").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("지운 식사는 목록에 없다", len(sent("remove")) == 1 and lines()[0][0] == "솔밭식당", lines()[0])
+    memory = stored(page)
+    t.check("식사와 사람, 사진은 기기와 주소에 남지 않는다", not any(word in memory + page.url for word in ("솔밭식당", "김하나", "된장국", "너른포차", "막걸리", "base64")), memory[:200])
+    context.close()
+
+    # 값이 길고 많아도 상자가 360px 화면 안에 있고, 자판이 올라오면 적는 칸만 줄어든다.
+    server, context, page = t.open(width=360, setup=tight)
+    capture.turn(page, "라이프")
+    page.evaluate("document.querySelector('.meal-head').scrollIntoView()")
+    t.check("물음이 셋이면 둘만 보이고 더 보기를 둔다", page.locator(".asks .trade").count() == 2 and page.locator(".asks .more").count() == 1)
+    t.shot(page, "meals-tight-360")
+    page.locator(".asks .more").click()
+    t.check("더 보기를 누르면 나머지 물음을 보인다", page.locator(".asks .trade").count() == 3 and page.locator(".meals [data-meal]").count() == 5)
+    high = page.locator(".meals time").evaluate_all("(list) => list.map((n) => Math.round(n.getBoundingClientRect().height))")
+    t.check("날짜와 시각은 접히지 않는다", len(set(high)) == 1, high)
+    page.locator("[data-meal]").nth(2).click()
+    capture.settle(page)
+    sheet = page.locator(".meal-sheet")
+    out = "(high) => [...document.querySelectorAll('.meal-sheet .card, .meal-sheet :is(h3, .facts, .facts > *, .pours *, .tabs button, .photos, .act)')].filter((n) => n.getClientRects().length).map((n) => [n.className || n.tagName, n.getBoundingClientRect(), !!n.closest('.facts > *')]).filter(([, at, inner]) => at.left < 0 || at.right > 360 || !inner && (at.top < 0 || at.bottom > high)).map(([name]) => name)"
+    t.check("긴 값과 사진이 많아도 상자가 화면 안에 있다", not page.evaluate(out, 800), page.evaluate(out, 800))
+    t.check("술이 다섯 가지면 더 고를 수 없다", sheet.locator(".spirits button:not(.on):enabled").count() == 0)
+    t.shot(page, "meal-tight-360")
+    page.evaluate("Object.defineProperty(visualViewport, 'height', { value: 330, configurable: true }); visualViewport.dispatchEvent(new Event('resize'))")
+    ends = page.evaluate("['h3', '.facts', '.act'].map((name) => { const at = document.querySelector('.meal-sheet ' + name).getBoundingClientRect(); return [at.top, at.bottom, at.height]; })")
+    t.check("자판이 올라오면 사진을 감추고 제목, 적는 칸, 단추를 보인다", all(top >= 0 and bottom <= 330 for top, bottom, _ in ends) and all(a[1] <= b[0] for a, b in zip(ends, ends[1:])) and ends[1][2] >= 120 and not sheet.locator(".photos").is_visible(), ends)
+    t.shot(page, "meal-keyboard-360")
+    context.close()
+
+    server, context, page = t.open(setup=lambda server: server.home["life"].update(meals=fixtures.life_empty()["meals"]))
+    t.check("식사 기록이 없으면 홈의 술 칸은 기록 없음", page.locator(".home-life .tile strong").last.inner_text() == "기록 없음")
+    capture.turn(page, "라이프")
+    t.check("식사 기록이 없으면 빈 상태 한 줄과 적는 단추만 있다", page.locator(".meals").inner_text().strip() == "아직 기록이 없어요" and page.locator(".meal-head .write").is_visible(), page.locator(".meals").inner_text())
+    page.evaluate("document.querySelector('.meal-head').scrollIntoView()")
+    t.shot(page, "meals-none-390")
     context.close()
 
 
@@ -1952,9 +2100,9 @@ def body(t: Bench) -> None:
     server, context, page = t.open()
     capture.turn(page, "라이프")
     heads = page.locator(".life > h2").all_inner_texts()
-    t.check("몸 상태는 수면 위에 있다", heads == ["몸 상태", "수면", "운동"], heads)
+    t.check("몸 상태는 수면 위에 있다", heads == ["몸 상태", "수면", "운동", "식사와 술"], heads)
     text = page.locator(".page.life").inner_text().split("\n수면\n")[0]
-    t.check("요약과 쓴 날짜, 해볼 일을 쓰고 병원 안내는 없다", all(word in text for word in ("활동은 4주 전보다 줄었어요.", "11/19에 쓴 글이에요.")) and page.locator(".life > ul li").count() == 2 and page.locator(".life .gate").count() == 0, text)
+    t.check("요약과 쓴 날짜, 해볼 일을 쓰고 병원 안내는 없다", all(word in text for word in ("활동은 4주 전보다 줄었어요.", "11/19에 쓴 글이에요.")) and page.locator(".life > ul li").count() == 2 and page.locator(".life > .gate").count() == 0, text)
     t.check("갈래는 탭으로 나누고 첫 갈래를 보이며, 살펴볼 갈래에만 점을 찍는다", page.locator(".life-parts .tabs button").all_inner_texts() == ["심장", "호흡", "활동", "걷기", "수면"]
             and page.locator(".life-parts .tabs button:has(i)").evaluate_all("(list) => list.map((n) => n.dataset.part)") == ["heart", "active"], page.locator(".life-parts").inner_text())
     t.check("갈래를 열면 살펴볼 지표를 골라 그림 하나로 보인다", page.evaluate(PICKED) == ["심장", "쉴 때 심박수"] and page.locator(".life-parts svg").count() == 1, page.evaluate(PICKED))
@@ -1988,7 +2136,7 @@ def body(t: Bench) -> None:
     server, context, page = t.open(setup=advised)
     capture.turn(page, "라이프")
     order = page.evaluate("[...document.querySelector('.page.life').children].slice(0, 7).map((n) => n.className || n.localName)")
-    t.check("병원 안내는 요약과 갈래 사이에 있다", order == ["h2", "life-text", "life-note", "trade gate", "life-parts", "mark", "ul"] and "병원에서 확인해 보세요." in page.locator(".life .gate").inner_text(), order)
+    t.check("병원 안내는 요약과 갈래 사이에 있다", order == ["h2", "life-text", "life-note", "trade gate", "life-parts", "mark", "ul"] and "병원에서 확인해 보세요." in page.locator(".life > .gate").inner_text(), order)
     context.close()
 
     server, context, page = t.open(setup=without("body"))
@@ -2034,7 +2182,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, meals, body, layout360, layout390)}
 
 
 def main() -> int:

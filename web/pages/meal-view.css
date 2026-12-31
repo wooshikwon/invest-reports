@@ -1,0 +1,42 @@
+/* 라이프 페이지의 식사와 술 절은 이번 주 술 마신 날수, 요일마다 하나인 원, 답을 기다리는 물음 카드, 최근 식사 목록을 둔다. 큰 값은 수면과 운동 절과, 물음 카드는 홈의 일정 제안 카드와 같은 모양이다.
+   제목 오른쪽 끝의 더하기 단추는 제목 위 띠(`h2::before`)와 겹치지 않게 글자 줄에 맞춘다. */
+.meal-head { position: relative; }
+.meal-head .write { position: absolute; right: -8px; bottom: calc(.85em - 15px); padding: 8px; border: 0; background: none; color: var(--hint); cursor: pointer; }
+.meal-head svg, .meals .asset-item svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.meals .drink-week { gap: 6px; margin-top: 14px; }
+.meals .drink-week i { flex-basis: 36px; font-size: 13px; }
+.asks { margin-top: 20px; }
+/* 고를 답은 글자 폭에 맞춰 한 줄에 들어가는 만큼 두고, 남는 폭을 나눠 가진다. */
+.asks .act.picks { display: flex; flex-wrap: wrap; margin-bottom: 0; }
+.asks .act.picks button { flex: 1 0 auto; padding: 0 10px; font-size: 14px; }
+/* 긴 가게와 음식, 사람 이름은 한 줄에서 줄인다. */
+.meals .asset-item { align-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.meals .asset-item > :first-child :is(strong, small) { display: flex; align-items: center; }
+.meals .asset-item > :first-child small { gap: 8px; }
+.meals .asset-item > :first-child span:not(.badge) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meals .asset-item :is(.badge, time) { flex: none; }
+.meals .asset-item > :last-child strong { display: flex; gap: 8px; color: var(--hint); }
+.meals .asset-item .glass { color: var(--drink); }
+/* 식사 상자는 메모 상자와 같은 틀이다(`home-view.css`). 적는 칸은 위아래로 밀어 보고, 자판이 올라와 화면이 줄면 사진 줄을 감춰 칸을 넓게 둔다. 글 칸의 글씨가 16px보다 작으면 iOS가 칸을 누를 때 화면을 키운다. */
+.meal-sheet .facts { flex: 0 1 auto; min-height: 0; margin: 0 -20px; padding: 0 20px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.meal-sheet .badge { margin-left: 6px; padding: 2px 8px; border-radius: 6px; background: rgba(255, 255, 255, .08); font-size: 12px; font-weight: 700; color: var(--hint); }
+.meal-sheet .tabs { flex-wrap: wrap; margin: 0; }
+.meal-sheet .tabs[hidden], .meal-sheet .pours[hidden] { display: none; }
+.meal-sheet .tabs button:disabled { opacity: .4; }
+.meal-sheet .line { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 8px; }
+.meal-sheet .line > span { flex: 0 0 36px; color: var(--hint); font-size: 14px; }
+.meal-sheet input:not([type]) { flex: 1; box-sizing: border-box; width: 100%; min-width: 0; height: 40px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; outline: 0; background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 16px; }
+.meal-sheet input::placeholder { color: var(--dim); font-size: 14px; }
+.meal-sheet .chip { position: relative; padding: 0 12px; border-radius: 10px; background: rgba(255, 255, 255, .06); font-size: 16px; line-height: 40px; font-variant-numeric: tabular-nums; }
+.meal-sheet .chip b { font-weight: 400; }
+.meal-sheet .chip .none { color: var(--dim); font-size: 14px; }
+.meal-sheet .chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.meal-sheet .spirits { margin: 6px 0 0; }
+.meal-sheet .pours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+.meal-sheet .pours:empty { display: none; }
+.meal-sheet .pours label { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--hint); font-size: 13px; }
+.meal-sheet .pours span { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meal-sheet .pours input:not([type]) { height: 34px; padding: 0 8px; }
+.meal-sheet .photo img { cursor: zoom-in; }
+.meal-sheet { container-type: size; }
+@container (height < 480px) { .meal-sheet .photos { display: none; } }

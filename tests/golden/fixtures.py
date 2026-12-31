@@ -238,7 +238,7 @@ def life() -> dict:
             "move": {"kinds": kinds, "weeks": [{"date": (monday - dt.timedelta(weeks=7 - n)).isoformat(), "minutes": {kind: v for kind, v in zip(kinds, week) if v}, "strength": int(week[2] > 0)} for n, week in enumerate(weeks)],
                      "list": [{"id": f"w{n}", "date": date, "time": time, "kind": kind, "name": name or kind, "minutes": minutes, "km": km, "pace": pace, "pulse": pulse, "kcal": kcal}
                               for n, (date, time, kind, name, minutes, km, pace, pulse, kcal) in enumerate(listed)]},
-            "body": life_body(back(28))}
+            "body": life_body(back(28)), "meals": meals()}
 
 
 # 몸 상태의 갈래마다 (이름, 풀이, 지표). 지표는 (번호, 이름, 단위, 최근 값, 평소 범위, 상태, 4주의 변화, 앞 4주의 값, 최근 4주의 값)이고, 기록이 모자란 지표는 (번호, 이름, 단위)만 쓴다. 살펴볼 쪽으로 벗어난 지표는 `BODY_CARE`에 있다.
@@ -270,6 +270,30 @@ def life_body(dates: list) -> dict:
             "parts": [{"id": id, "name": name, "text": text, "items": [item(id, *row) for row in items]} for id, (name, text, items) in BODY.items()]}
 
 
+def meals() -> dict:
+    """`life`의 `meals`. 가게와 사람, 음식은 모두 지어낸 값이다. 첫 식사는 서버가 짐작하고 묻는 식사이고, 둘째 식사는 짐작했지만 물음이 없는 식사다. 오늘은 목요일이다."""
+    fields = ("id", "day", "time", "kind", "place", "food", "people", "drank", "drinks", "photos", "guess", "ask")
+    rows = [("8a1d0000-0000-4000-8000-000000000001", TODAY, "18:05", "out", "솔밭식당", "", ["김하나", "이두리"], None, [], [], True,
+             {"id": "8a1d00000001", "text": "18:00 저녁 모임에서 하나, 두리와 만났어요? 술도 마셨어요?", "choices": ["만나서 술도 마셨어요", "만났고 술은 안 마셨어요", "만나지 않았어요"]}),
+            ("8a1d0000-0000-4000-8000-000000000002", TODAY, "12:10", "delivery", "너른국수", "비빔국수", None, None, [], [], True, None),
+            ("8a1d0000-0000-4000-8000-000000000003", "2026-11-18", "", "drink", "", "파전", ["박세찬"], True, [{"kind": "막걸리", "amount": "한 병"}, {"kind": "매실주", "amount": ""}], [{"id": "p11", "width": 1600, "height": 1200}, {"id": "p12", "width": 900, "height": 900}], False, None),
+            ("8a1d0000-0000-4000-8000-000000000004", "2026-11-17", "12:30", "home", "", "김치찌개, 계란말이", [], False, [], [{"id": "p13", "width": 900, "height": 900}], False, None),
+            ("8a1d0000-0000-4000-8000-000000000005", "2026-11-16", "19:20", "drink", "달무리포차", "", ["김하나"], True, [], [], False, None),
+            ("8a1d0000-0000-4000-8000-000000000006", "2026-11-14", "13:00", "out", "", "", None, None, [], [], False, None),
+            ("8a1d0000-0000-4000-8000-000000000007", "2026-11-13", "18:40", "out", "솔밭식당", "전골", ["이두리"], True, [{"kind": "맥주", "amount": ""}], [], False, None)]
+    return meal_sums({"list": [dict(zip(fields, row)) for row in rows]})
+
+
+def meal_sums(value: dict) -> dict:
+    """식사의 목록을 최신순으로 놓고 이번 주에 술을 마신 날을 다시 셈한다. 시각을 모르는 식사는 그날의 맨 앞에 둔다."""
+    today = dt.date.fromisoformat(TODAY)
+    monday = (today - dt.timedelta(days=today.weekday())).isoformat()
+    value["list"].sort(key=lambda one: (one["day"], one["time"] or "99:99"), reverse=True)
+    days = sorted({one["day"] for one in value["list"] if one["drank"] and one["day"] >= monday})
+    value["drink"] = {"count": len(days), "days": days}
+    return value
+
+
 def life_empty() -> dict:
     """기록을 한 번도 받지 않은 홈 값의 `life`."""
     value = life()
@@ -285,6 +309,7 @@ def life_empty() -> dict:
         for item in part["items"]:
             item |= {"value": None, "usual": None, "state": "few", "care": False, "out": 0, "change": None, "before": None, "after": None, "last": "", "days": [None] * 28}
     value["move"]["list"] = []
+    value["meals"] = meal_sums({"list": []})
     return value
 
 
@@ -428,7 +453,7 @@ def home_sums(value: dict) -> dict:
 
 
 def home_act(kept: dict, body: str) -> dict:
-    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다. 날짜의 메모와 사진, 지운 브리핑, 일정도 서버처럼 적는다."""
+    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다. 날짜의 메모와 사진, 지운 브리핑, 일정, 식사와 물음의 답도 서버처럼 적는다."""
     asked = json.loads(body)
     def sort(group, category):
         for e in kept["entries"]:
@@ -458,6 +483,10 @@ def home_act(kept: dict, body: str) -> dict:
         home_note(kept, asked)
     elif asked["action"] == "schedule":
         home_schedule(kept, asked)
+    elif asked["action"] == "meal":
+        home_meal(kept["life"]["meals"], asked)
+    elif asked["action"] == "answer":
+        home_answer(kept["life"]["meals"], asked)
     else:
         sort(asked["group"], asked["category"])
     return home_sums(kept)
@@ -477,6 +506,41 @@ def home_note(kept: dict, asked: dict) -> None:
     elif asked["do"] == "attach" and asked["photo"] not in [one["id"] for one in note["photos"]]:
         width, height = Image.open(io.BytesIO(base64.b64decode(asked["data"]))).size
         note["photos"].append({"id": asked["photo"], "width": width, "height": height})
+
+
+def home_meal(meals: dict, asked: dict) -> None:
+    """식사 요청 하나를 홈 값에 적는다. 서버처럼 아홉 칸이 모두 있어야 하고, 술이 있으면 마신 것으로 적으며, 고친 식사는 짐작과 물음이 없어진다."""
+    meal = next((one for one in meals["list"] if one["id"] == asked["id"]), None)
+    if asked["do"] in ("add", "edit"):
+        values = {name: asked[name] for name in ("day", "time", "kind", "place", "food", "people", "drank", "drinks")}
+        if values["kind"] not in ("out", "delivery", "drink", "home") or values["day"] > TODAY or values["drinks"] and values["drank"] is False or not all(one["kind"] for one in values["drinks"]):
+            raise ValueError(f"식사의 값이 틀렸다: {values}")
+        values["drank"] = bool(values["drinks"]) or values["drank"]
+        if asked["do"] == "edit":
+            meal |= values | {"guess": False, "ask": None}
+        elif not meal:
+            meals["list"].append({"id": asked["id"], **values, "photos": [], "guess": False, "ask": None})
+    elif asked["do"] == "remove":
+        meals["list"].remove(meal)
+    elif asked["do"] == "detach":
+        meal["photos"] = [one for one in meal["photos"] if one["id"] != asked["photo"]]
+    elif asked["do"] == "attach" and asked["photo"] not in [one["id"] for one in meal["photos"]]:
+        width, height = Image.open(io.BytesIO(base64.b64decode(asked["data"]))).size
+        meal["photos"].append({"id": asked["photo"], "width": width, "height": height})
+    meal_sums(meals)
+
+
+def home_answer(meals: dict, asked: dict) -> None:
+    """식사 물음의 답을 적는다. 만나지 않았다는 답이면 식사를 지우고, 술을 말한 답이면 마셨는지도 적는다."""
+    meal = next(one for one in meals["list"] if one["ask"] and one["ask"]["id"] == asked["id"])
+    if asked["choice"] not in meal["ask"]["choices"]:
+        raise ValueError(f"고를 수 없는 답이다: {asked['choice']}")
+    meal |= {"guess": False, "ask": None}
+    if "않았어요" in asked["choice"]:
+        meals["list"].remove(meal)
+    elif "술" in asked["choice"]:
+        meal["drank"] = "안 마셨" not in asked["choice"]
+    meal_sums(meals)
 
 
 def home_read(kept: dict) -> dict:

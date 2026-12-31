@@ -27,7 +27,7 @@ export function lives(show) {
     const now = JSON.stringify([last.life, failed && last.time, failed]);
     if (now === seen) return;
     seen = now;
-    (paint ||= import("./life-view").then((chunk) => signal.aborted || chunk.lifePage(page))).then((view) => {
+    (paint ||= import("./life-view").then((chunk) => signal.aborted || chunk.lifePage(page, feed))).then((view) => {
       if (!signal.aborted && homeHeld()) view({ data: homeHeld(), failed });
     });
   };
