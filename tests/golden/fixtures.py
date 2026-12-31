@@ -186,13 +186,12 @@ def home() -> dict:
 
 
 def life() -> dict:
-    """홈 값의 `life`. 잠든 시각과 깬 시각, 심박수, 운동은 모두 지어낸 값이다. 값이 `None`인 밤과 심박수는 기록이 없는 날이고, 마지막 값은 오늘이다."""
+    """홈 값의 `life`. 잠든 시각과 깬 시각, 운동, 몸 상태는 모두 지어낸 값이다. 값이 `None`인 밤은 기록이 없는 날이고, 마지막 값은 오늘이다."""
     today = dt.date.fromisoformat(TODAY)
     back = lambda count: [(today - dt.timedelta(days=n)).isoformat() for n in reversed(range(count))]
     beds = [("00:24", "07:02"), ("23:51", "07:10"), None, ("01:35", "07:20"), ("23:46", "07:01"), ("00:48", "08:25"), ("00:03", "09:04"), ("00:20", "07:12"),
             None, ("23:40", "06:55"), ("01:58", "07:18"), ("00:31", "07:12"), ("23:55", "07:36"), ("00:06", "07:26")]
     asleep = [381, 420, None, 330, 418, 440, 512, 395, None, 415, 301, 388, 441, 432]
-    pulses = [56, 55, 57, None, 55, 54, 56, 57, None, 58, 59, 61, 62, 61]
     monday = today - dt.timedelta(days=today.weekday())
     weeks = [(60, 0, 40, 0), (90, 60, 0, 0), (30, 60, 40, 0), (120, 60, 30, 0), (0, 0, 0, 0), (70, 60, 40, 25), (95, 60, 20, 0), (32, 60, 0, 0)]
     kinds = ["러닝", "배드민턴", "근력", "그 밖의 운동"]
@@ -203,10 +202,39 @@ def life() -> dict:
     return {"heard": f"{TODAY}T22:10:00+09:00", "goal": {"move": 150, "strength": 2, "sleep": 420},
             "sleep": {"nights": [{"date": date, "start": bed[0] if bed else "", "end": bed[1] if bed else "", "minutes": minutes, "deep": bed and 58, "rem": bed and 91} for date, bed, minutes in zip(back(14), beds, asleep)],
                       "usual": 397, "steady": 41, "before": 53},
-            "pulse": {"days": [{"date": date, "value": value} for date, value in zip(back(14), pulses)], "usual": [55, 58], "high": 4},
             "move": {"kinds": kinds, "weeks": [{"date": (monday - dt.timedelta(weeks=7 - n)).isoformat(), "minutes": {kind: v for kind, v in zip(kinds, week) if v}, "strength": int(week[2] > 0)} for n, week in enumerate(weeks)],
                      "list": [{"id": f"w{n}", "date": date, "time": time, "kind": kind, "name": name or kind, "minutes": minutes, "km": km, "pace": pace, "pulse": pulse, "kcal": kcal}
-                              for n, (date, time, kind, name, minutes, km, pace, pulse, kcal) in enumerate(listed)]}}
+                              for n, (date, time, kind, name, minutes, km, pace, pulse, kcal) in enumerate(listed)]},
+            "body": life_body(back(28))}
+
+
+# 몸 상태의 갈래마다 (이름, 풀이, 지표). 지표는 (번호, 이름, 단위, 최근 값, 평소 범위, 상태, 4주의 변화, 앞 4주의 값, 최근 4주의 값)이고, 기록이 모자란 지표는 (번호, 이름, 단위)만 쓴다. 살펴볼 쪽으로 벗어난 지표는 `BODY_CARE`에 있다.
+BODY = {
+    "heart": ("심장", "쉴 때 심박수가 최근 7일 가운데 5일 평소보다 높았어요. 걸을 때 심박수는 평소보다 낮아요.",
+              [("heart_rate_variability", "심박 변이", "ms", 48, [44, 55], "same", "same", 49, 48), ("walking_heart_rate_average", "걸을 때 심박수", "회/분", 88, [91, 96], "low", "same", 93, 92),
+               ("resting_heart_rate", "쉴 때 심박수", "회/분", 64, [59, 61], "high", "same", 60, 60), ("vo2_max", "유산소 체력", "ml/kg/분"), ("cardio_recovery", "운동 뒤 심박수 회복", "회/분")]),
+    "breath": ("호흡", "호흡은 평소와 비슷해요.",
+               [("respiratory_rate", "잘 때 호흡수", "회/분", 14.2, [13.8, 14.6], "same", "same", 14.1, 14.2), ("blood_oxygen_saturation", "혈중 산소", "%", 97, [96.4, 97.5], "same", None, None, None),
+                ("breathing_disturbances", "잘 때 호흡 방해", "회")]),
+    "active": ("활동", "걸음 수가 평소보다 적고, 운동한 시간도 4주 전보다 줄었어요.",
+               [("step_count", "걸음 수", "걸음", 5210, [7100, 8900], "low", "down", 8040, 6290), ("apple_exercise_time", "운동한 시간", "분", 24, [22, 38], "same", "down", 34, 26),
+                ("active_energy", "움직여 쓴 열량", "kcal", 1204, [1080, 1310], "same", "same", 1220, 1204), ("apple_stand_time", "서 있던 시간", "분", 92, [84, 99], "same", "same", 90, 92), ("flights_climbed", "오른 층수", "층")]),
+    "walk": ("걷기", "", [("walking_speed", "걷는 속도", "km/h"), ("walking_step_length", "보폭", "cm"), ("walking_double_support_percentage", "두 발이 함께 닿은 시간", "%"),
+                        ("walking_asymmetry_percentage", "좌우 걸음 차이", "%"), ("stair_speed_up", "계단 오르는 속도", "m/s"), ("six_minute_walking_test_distance", "6분 동안 걷는 거리", "m")]),
+    "sleep": ("수면", "깊은 잠이 4주 전보다 늘었어요.",
+              [("minutes", "잔 시간", "분", 418, [390, 441], "same", "same", 402, 415), ("deep", "깊은 잠", "분", 62, [48, 64], "same", "up", 50, 58), ("rem", "렘수면", "분", 88, [80, 97], "same", "same", 90, 88), ("awake", "자다 깬 시간", "분", 12, [12, 12], "same", None, None, None)])}
+BODY_CARE = ("resting_heart_rate", "step_count")
+
+
+def life_body(dates: list) -> dict:
+    """`life`의 `body`. 지표마다 날짜 `dates`의 값을 평소 범위 안에서 되풀이하고, 최근 7일은 최근 값 둘레에 둔다. 어제까지의 값만 있는 지표는 마지막 날이 비어 있다."""
+    def item(part, id, name, unit, value=None, usual=None, state="few", change=None, before=None, after=None):
+        low, high = usual or (0, 0)
+        days = [None if usual is None or n in (4, 13, 14, 22) or n == 27 and part != "sleep" else round((value if n > 20 else (low + high) / 2) + (high - low) * (n * 7 % 5 - 2) / 5, 1) for n in range(28)]
+        return {"id": id, "name": name, "unit": unit, "value": value, "usual": usual, "state": state, "care": id in BODY_CARE, "out": 5 if state in ("high", "low") else 0,
+                "change": change, "before": before, "after": after, "last": max((date for date, day in zip(dates, days) if day is not None), default=""), "days": days}
+    return {"at": f"{TODAY}T10:03:00+09:00", "text": "쉴 때 심박수가 평소보다 높고, 활동은 4주 전보다 줄었어요. 호흡은 평소와 비슷해요.", "todo": ["오늘은 조금 일찍 누워 보세요.", "점심을 먹고 가볍게 걸어 보세요."], "doctor": "", "dates": dates,
+            "parts": [{"id": id, "name": name, "text": text, "items": [item(id, *row) for row in items]} for id, (name, text, items) in BODY.items()]}
 
 
 def life_empty() -> dict:
@@ -215,12 +243,14 @@ def life_empty() -> dict:
     value["heard"] = ""
     for night in value["sleep"]["nights"]:
         night |= {"start": "", "end": "", "minutes": None, "deep": None, "rem": None}
-    for day in value["pulse"]["days"]:
-        day["value"] = None
     for week in value["move"]["weeks"]:
         week |= {"minutes": {}, "strength": 0}
     value["sleep"] |= {"usual": None, "steady": None, "before": None}
-    value["pulse"] |= {"usual": None, "high": 0}
+    value["body"] |= {"at": "", "text": "", "todo": []}
+    for part in value["body"]["parts"]:
+        part["text"] = ""
+        for item in part["items"]:
+            item |= {"value": None, "usual": None, "state": "few", "care": False, "out": 0, "change": None, "before": None, "after": None, "last": "", "days": [None] * 28}
     value["move"]["list"] = []
     return value
 

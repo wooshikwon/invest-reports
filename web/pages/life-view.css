@@ -1,4 +1,4 @@
-/* 라이프 페이지는 수면 절과 운동 절을 둔다. 절마다 큰 값과 그 설명을 맨 위에 두고, 말머리와 그림, 그림의 설명을 잇는다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
+/* 라이프 페이지는 몸 상태, 수면, 운동 절을 둔다. 수면과 운동 절은 큰 값과 그 설명을 맨 위에 두고, 말머리와 그림, 그림의 설명을 잇는다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
    그림의 색(`--sleep`, `--move`)은 홈의 라이프 절과 함께 쓴다(`home-view.css`). */
 .life > .notices { margin-top: 14px; }
 #report > .page > .notices + h2 { margin-top: 32px; }
@@ -14,5 +14,19 @@
 .life-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; color: var(--hint); font-size: 12px; }
 .life-legend span { display: flex; align-items: center; gap: 5px; }
 .life-legend i { width: 9px; height: 9px; border-radius: 2px; }
+/* 몸 상태 절은 요약 글, 병원 안내 카드, 갈래, 해볼 일을 둔다. 갈래 단추는 자산 상세 내역 화면의 정기 지출 항목 단추와 같은 모양이다(`home-view.css`). 강조색(`--care`)은 살펴볼 쪽으로 벗어난 지표에만 쓴다. */
+.life { --care: #ff9f0a; }
+.life-text { margin: 0; }
+.life > .trade { margin: 14px 0 0; }
+.life-parts { margin-top: 8px; }
+.life-parts .cycle .care, .life .metric.care > .asset-item > :last-child > * { color: var(--care); }
+.life-part { padding-bottom: 12px; }
+.life-part > p:not(.life-note) { margin: 0; font-size: 14px; }
+.life .metric { margin-top: 10px; color: var(--hint); }
+.life .metric.care .life-figure { color: var(--care); }
+.life .metric .asset-item { padding: 6px 0 0; }
+.life .metric .life-note { margin: 2px 0 0; }
+.life .metric .life-figure { margin-top: 6px; }
+.life > ul { margin: 6px 0 0; }
 .life .records { margin-top: 2px; }
 .life .asset-item > :first-child { min-width: 0; }
