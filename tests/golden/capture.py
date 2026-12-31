@@ -210,6 +210,14 @@ def turn(page, name: str):
     settle(page, 400)
 
 
+def view(page, name: str):
+    """시장 페이지의 `name` 탭을 연다. 바로가기 줄이 없는 화면은 시장 페이지만 있으므로 탭만 고른다."""
+    if page.locator("nav.jump").count():
+        turn(page, "시장")
+    page.locator("h2[data-title=시장] .tabline > button", has_text=name).first.click()
+    settle(page, 600)
+
+
 def latest(run):
     return run.open()
 
@@ -220,14 +228,14 @@ def issue(run):
 
 def calendar(run):
     page = run.open()
+    view(page, "지수")
     top(page, page.locator("main h2", has_text="이벤트 캘린더"))
     return page
 
 
 def market(run):
     page = run.open()
-    turn(page, "시장")
-    top(page, page.locator("main h2", has_text="한 눈에 보기"))
+    view(page, "한눈에 보기")
     return page
 
 

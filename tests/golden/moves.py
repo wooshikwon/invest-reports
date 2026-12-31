@@ -1,4 +1,4 @@
-"""종목 상세 급등락 분석 블록과 한 눈에 보기 지도 테두리의 동작 시험. 종목 상세와 지도를 `fixtures.moves`의 SAMPLE 사유와 직접 만든 실시간 값으로 연다.
+"""종목 상세 급등락 분석 블록과 한눈에 보기 지도 테두리의 동작 시험. 종목 상세와 지도를 `fixtures.moves`의 SAMPLE 사유와 직접 만든 실시간 값으로 연다.
 
     python3 tests/golden/moves.py --data ~/repos/invest-reports-news --code /tmp/u7-app --shots /tmp/u7-shots --scale 2
 
@@ -173,12 +173,11 @@ def main() -> int:
         run.close()
         server.moves = fixtures.moves()
 
-        # 종목별 뉴스 탭에는 사유가 없다.
+        # 뉴스 탭에는 사유가 없다.
         page = run.open(f"?r={NASDAQ}")
-        capture.turn(page, "시장")
-        page.locator("h2[data-title^=한] .tabline > button", has_text="종목별 뉴스").click()
+        capture.view(page, "뉴스")
         capture.settle(page, 800)
-        check("종목별 뉴스 탭에는 급등락 분석 블록이 없다", page.locator(".move-box").count() == 0, str(page.locator(".move-box").count()))
+        check("뉴스 탭에는 급등락 분석 블록이 없다", page.locator(".move-box").count() == 0, str(page.locator(".move-box").count()))
         run.close()
 
         # 실제 사유 줄의 블록 모양. AMD가 구간 첫 체결가 524.88에서 6.8% 내린 사유다.
@@ -195,12 +194,12 @@ def main() -> int:
         page.locator("#report .move-box").screenshot(path=str(shots / "stock.png"))
         run.close()
 
-        # 한 눈에 보기 지도. NVDA(close, 지도 애프터장 체결가 기준 절반 위)와 META(peak)는 테두리가 있고, MSFT(close, 절반 아래)와 사유 없는 종목은 없다. AMGN은 바이오 사유다.
+        # 한눈에 보기 지도. NVDA(close, 지도 애프터장 체결가 기준 절반 위)와 META(peak)는 테두리가 있고, MSFT(close, 절반 아래)와 사유 없는 종목은 없다. AMGN은 바이오 사유다.
         server.moves = fixtures.moves() | {"MSFT": fixtures.move(fixtures.NEWS_ROUND, "MSFT", 6.0, 4.2, 485.0, "up", "close", "nasdaq")}
         regular(server, {})
         server.news_asked.clear()
         page = run.open()
-        capture.turn(page, "시장")
+        capture.view(page, "한눈에 보기")
         tiles = page.evaluate(TILES)
         marked = sorted(t[0] for t in tiles if t[1])
         check("나스닥 지도는 블록이 보이는 종목의 칸만 테두리를 두른다", marked == ["META", "NVDA"], str(marked))
@@ -208,12 +207,12 @@ def main() -> int:
         check("오름 사유(NVDA)는 빨강 계열, 내림 사유(META)는 파랑 계열 그라데이션 테두리다",
               rings == {"NVDA": ["up", RING["up"], "0px", "none"], "META": ["down", RING["down"], "0px", "none"]}, str(rings))
         check("테두리가 없는 칸은 방향 표식, 테두리, 그림자가 없다", all(t[2:] == [None, None, None, "none"] for t in tiles if not t[1]), str({tuple(t[2:]) for t in tiles if not t[1]}))
-        capture.top(page, page.locator("main h2", has_text="한 눈에 보기"))
+        capture.top(page, page.locator("main h2[data-title=시장]"))
         page.locator(".indexmap").filter(visible=True).first.screenshot(path=str(shots / "map.png"))
         page.locator(".indexmap > .top button.help").filter(visible=True).first.click()
         capture.settle(page, 400)
         helped = page.evaluate("() => [...document.querySelectorAll('.help-card li b')].map((b) => b.textContent)")
-        check("한 눈에 보기 물음표 설명에 칸 테두리 항목이 있다", "칸 테두리" in helped, str(helped))
+        check("한눈에 보기 물음표 설명에 칸 테두리 항목이 있다", "칸 테두리" in helped, str(helped))
         page.locator(".help-card").click(position={"x": 5, "y": 5})
         capture.settle(page, 400)
         page.locator(".indexmap .board > button.move").filter(visible=True).first.click()
@@ -243,7 +242,7 @@ def main() -> int:
         regular(server, {})
         server.news_asked.clear()
         page = run.open(f"?r={LATEST_BIOTECH}")
-        capture.turn(page, "시장")
+        capture.view(page, "한눈에 보기")
         tiles = page.evaluate(TILES)
         check("바이오 지도는 AMGN 칸만 오름 테두리를 두른다", [t for t in tiles if t[1]] == [["AMGN", True, "up", RING["up"], "0px", "none"]], str([t for t in tiles if t[1]]))
         asked = [path for path in server.news_asked if path.startswith("/moves")]
@@ -253,7 +252,7 @@ def main() -> int:
         # 회차 시작 뒤 24시간이 지난 사유는 지도에도 테두리가 없다.
         server.moves = {"NVDA": fixtures.move("2026-11-18-18", "NVDA", 6.0, 4.1, 140.0, "up", "close", "nasdaq")}
         page = run.open()
-        capture.turn(page, "시장")
+        capture.view(page, "한눈에 보기")
         marked = [t[0] for t in page.evaluate(TILES) if t[1]]
         check("회차 시작 뒤 24시간이 지난 사유의 칸에는 테두리가 없다", marked == [], str(marked))
         run.close()
@@ -268,7 +267,7 @@ def main() -> int:
         check("Worker가 답하지 않으면 블록을 그리지 않는다", not block["shown"] and block.get("empty"), str(block))
         run.close()
         page = run.open()
-        capture.turn(page, "시장")
+        capture.view(page, "한눈에 보기")
         marked = [t[0] for t in page.evaluate(TILES) if t[1]]
         check("Worker가 답하지 않으면 지도에 테두리를 두르지 않는다", marked == [] and len(page.evaluate(TILES)) == 20, str(marked))
         run.close()

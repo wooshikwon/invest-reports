@@ -1,4 +1,4 @@
-"""종목 뉴스 화면의 동작 시험. 리포트 화면의 "한 눈에 보기 | 주요 이슈 해설 | 종목별 뉴스" 탭, 뉴스 상세, 종목 상세의 주요 뉴스 절을 `fixtures.NEWS`의 SAMPLE 기사로 연다.
+"""종목 뉴스 화면의 동작 시험. 리포트 화면의 "지수 | 한눈에 보기 | 이슈 | 뉴스" 탭, 뉴스 상세, 종목 상세의 주요 뉴스 절을 `fixtures.NEWS`의 SAMPLE 기사로 연다.
 
     python3 tests/golden/news.py --data ~/repos/invest-reports-news --shots /tmp/sn-u8/shots
 
@@ -21,15 +21,15 @@ import fixtures
 NASDAQ = "20261119-nasdaq"
 BIOTECH = "20261119-biotech"
 TITLES = [title for _, _, _, title, _ in fixtures.NEWS]
-# 나스닥 리포트의 종목별 뉴스 목록에 오는 최신 회차(11/19 18:00) 기사 제목을 첫 종목의 변동률 순서로 적는다.
+# 나스닥 리포트의 뉴스 탭 목록에 오는 최신 회차(11/19 18:00) 기사 제목을 첫 종목의 변동률 순서로 적는다.
 NASDAQ_LATEST = [TITLES[k] for k in (18, 0, 19, 20, 1, 21, 22)]
 # 나스닥 기사 전체를 늦은 회차부터 적는다. 최신 회차 뒤의 회차는 회차마다 기사가 한 편이다.
 NASDAQ_ALL = NASDAQ_LATEST + [title for _, _, title in sorted(((name, k, title) for k, (name, index, _, title, _) in enumerate(fixtures.NEWS)
                                                                      if index == "nasdaq" and name != fixtures.NEWS_ROUND), key=lambda row: (row[0], -row[1]), reverse=True)]
-# 종목별 뉴스 목록 칸의 차례. 날짜 구분선은 "day:{날짜}", 기사는 "pick:{제목}:{위 선 두께}"다.
+# 뉴스 탭 목록 칸의 차례. 날짜 구분선은 "day:{날짜}", 기사는 "pick:{제목}:{위 선 두께}"다.
 ORDER = """(box) => [...box.querySelectorAll('.issue-list .day-line:not(.first), .issue-list .pick')].map((n) => n.matches('.day-line') ? `day:${n.textContent}`
   : `pick:${n.querySelector('h3').textContent}:${getComputedStyle(n).borderTopWidth}`)"""
-# 종목별 뉴스 목록의 날짜 구분선마다 (날짜, 화면 위에서 잰 글자 칸의 위쪽, 보이는지).
+# 뉴스 탭 목록의 날짜 구분선마다 (날짜, 화면 위에서 잰 글자 칸의 위쪽, 보이는지).
 PINS = """() => [...document.querySelectorAll('.news-box .day-line')].filter((line) => line.closest('.news-box').offsetParent).map((line) => {
   const label = line.querySelector('.inner') || line; return [label.textContent, Math.round(label.getBoundingClientRect().top), getComputedStyle(label).visibility === 'visible']; })"""
 WEEKDAY = "월화수목금토일"
@@ -68,10 +68,10 @@ BLOCKS = """() => [...document.querySelectorAll('.news-box .pick')].filter((pick
 ROWS = "() => [...document.querySelectorAll('.headlines .pick h3')].filter((h) => { const r = h.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }).map((h) => h.textContent.trim())"
 PAGER = """() => { const pager = document.querySelector('.headlines .pager'); return pager && { numbers: [...pager.querySelectorAll('.numbers button')].map((b) => b.textContent),
   on: pager.querySelector('.numbers button.on')?.textContent, prev: !pager.querySelector('.prev').disabled, next: !pager.querySelector('.next').disabled }; }"""
-BAR = """() => { const bar = document.querySelector('h2[data-title^=한] .bar').getBoundingClientRect(), on = document.querySelector('h2[data-title^=한] .tabline > button.on');
+BAR = """() => { const bar = document.querySelector('h2[data-title=시장] .bar').getBoundingClientRect(), on = document.querySelector('h2[data-title=시장] .tabline > button.on');
   const box = on.getBoundingClientRect(); return { tab: on.textContent, bar: [bar.left, bar.width, bar.bottom], on: [box.left, box.width, box.bottom] }; }"""
-# 지도, 거시 지표, 이슈 목록, 기사 목록이 화면에 보이는지. 가린 상자(`.glance.off`)의 안은 `visibility`로 숨는다.
-SHOWN = """() => ['.indexmap', '.carousel.indicators', '.issue-box', '.news-box:has(> .issue-asof)'].map((q) => { const node = document.querySelector(q);
+# 그림 카드, 이벤트 캘린더, 지도, 거시 지표, 이슈 목록, 기사 목록이 화면에 보이는지. 가린 상자(`.pane.off`)의 안은 `visibility`로 숨는다.
+SHOWN = """() => ['.carousel.cards', 'h2[data-title="이벤트 캘린더"]', '.indexmap', '.carousel.indicators', '.issue-box', '.news-box:has(> .issue-asof)'].map((q) => { const node = document.querySelector(q);
   return node.offsetParent !== null && getComputedStyle(node).visibility === 'visible'; })"""
 ON = "() => document.querySelector('nav.jump button.on')?.textContent"
 # 보이는 뉴스 상세 문단. 제목, 제목 안의 종목 스티커(없어야 한다), 소제목 줄과 그 글자 굵기, 제목·소제목 줄·그림·말머리의 차례, 그림 수, 이슈 해설 말머리 뒤 글(비어야 한다), 본문 소제목,
@@ -101,14 +101,14 @@ def near(a: list, b: list) -> bool:
 def open_news(run, key: str):
     page = run.open(f"?r={key}")
     capture.turn(page, "시장")
-    page.locator("h2[data-title^=한] .tabline > button", has_text="종목별 뉴스").click()
+    page.locator("h2[data-title=시장] .tabline > button", has_text="뉴스").click()
     capture.settle(page, 800)
     return page
 
 
 def swipe(page, dx, x0=None, y=None):
     """시장 페이지의 탭 줄 아래를 손가락으로 가로로 민다(CDP 터치 이벤트). `dx`가 음수이면 왼쪽으로 민다. `x0`와 `y`를 주면 그 자리에서 시작한다."""
-    box = page.locator("h2[data-title^=한]").first.bounding_box()
+    box = page.locator("h2[data-title=시장]").first.bounding_box()
     x0, y = 195 - dx / 2 if x0 is None else x0, box["y"] + box["height"] + 60 if y is None else y
     cdp = page.context.new_cdp_session(page)
     point = lambda x: [{"x": x, "y": y, "id": 1}]
@@ -131,11 +131,11 @@ def main() -> int:
         browser = capture.launch(p)
         run = capture.Run(browser, server)
 
-        # 머리 상자의 지수 드롭다운과 지수 페이지 이름
+        # 머리 상자의 지수 드롭다운과 시장 페이지 이름
         page = run.open(f"?r={NASDAQ}")
-        capture.turn(page, "지수")
+        capture.turn(page, "시장")
         head = page.evaluate("() => [document.getElementById('page-name').textContent, document.querySelector('.index-pick').textContent, document.querySelector('.index-menu').hidden]")
-        check("지수 페이지의 이름은 지수이고, 지수 단추는 지금 지수 이름을 쓴 알약이며 메뉴는 닫혀 있다", head == ["지수", "나스닥", True], str(head))
+        check("시장 페이지의 이름은 시장이고, 지수 단추는 지금 지수 이름을 쓴 알약이며 메뉴는 닫혀 있다", head == ["시장", "나스닥", True], str(head))
         page.locator(".index-pick").click()
         menu = page.evaluate("() => [...document.querySelectorAll('.index-menu .item')].map((item) => [item.querySelector('.name').textContent, item.querySelector('.sub').textContent, !!item.querySelector('.check')])")
         check("지수 단추를 누르면 지수마다 이름과 전체 이름을 쓴 메뉴를 펼치고 지금 지수에 체크를 단다",
@@ -157,13 +157,15 @@ def main() -> int:
         page = run.open(f"?r={NASDAQ}")
         capture.turn(page, "시장")
         before = page.evaluate(BAR)
-        page.locator("h2[data-title^=한] .tabline > button", has_text="종목별 뉴스").click()
+        check("시장 페이지의 탭은 지수, 한눈에 보기, 이슈, 뉴스 차례다", page.locator("h2[data-title=시장] .tabline > button").all_inner_texts() == ["지수", "한눈에 보기", "이슈", "뉴스"])
+        check("지수 탭은 그림 카드와 이벤트 캘린더만 보인다", page.evaluate(SHOWN) == [True, True, False, False, False, False], str(page.evaluate(SHOWN)))
+        page.locator("h2[data-title=시장] .tabline > button", has_text="뉴스").click()
         capture.settle(page, 800)
         after = page.evaluate(BAR)
-        check("처음에는 한 눈에 보기 탭을 고르고 막대가 그 탭 아래에 있다", before["tab"] == "한 눈에 보기" and near(before["bar"][:2], before["on"][:2]), str(before))
-        check("탭을 바꾸면 막대가 고른 탭 아래로 옮겨 간다", after["tab"] == "종목별 뉴스" and near(after["bar"][:2], after["on"][:2])
+        check("처음에는 지수 탭을 고르고 막대가 그 탭 아래에 있다", before["tab"] == "지수" and near(before["bar"][:2], before["on"][:2]), str(before))
+        check("탭을 바꾸면 막대가 고른 탭 아래로 옮겨 간다", after["tab"] == "뉴스" and near(after["bar"][:2], after["on"][:2])
               and after["bar"][0] > before["bar"][0] + 20, str(after))
-        check("종목별 뉴스 탭은 지도와 거시 지표, 이슈 목록을 감추고 기사 목록을 보인다", page.evaluate(SHOWN) == [False, False, False, True], str(page.evaluate(SHOWN)))
+        check("뉴스 탭은 다른 세 탭의 내용을 감추고 기사 목록을 보인다", page.evaluate(SHOWN) == [False, False, False, False, False, True], str(page.evaluate(SHOWN)))
         shown = page.evaluate(LIST)
         check("나스닥 리포트는 첫 장에 나스닥 기사 열 편을 늦은 회차부터, 같은 회차 안에서는 첫 종목의 변동률 순서로 보인다", shown == NASDAQ_ALL[:10], " | ".join(shown))
         check("나스닥 리포트에서 바이오 종목 기사가 보이지 않는다", not set(shown) & set(BIOTECH_TITLES))
@@ -187,10 +189,10 @@ def main() -> int:
               [age for age, _ in stickers] == ["5시간 전"] * 7 + ["17시간 전", "1일 전", "1일 전"], str(stickers))
         asof = page.evaluate("() => document.querySelector('.glance + .issue-asof')?.textContent.trim()")
         found = re.fullmatch(r"마지막 업데이트 (\d{1,2})/(\d{1,2}) \((.)\) \d\d:\d\d KST", asof or "")
-        check("주요 이슈 해설 탭 첫 줄의 마지막 업데이트 시각에 그 날짜의 요일이 붙는다",
+        check("이슈 탭 첫 줄의 마지막 업데이트 시각에 그 날짜의 요일이 붙는다",
               bool(found) and "월화수목금토일"[dt.date(2026, int(found.group(1)), int(found.group(2))).weekday()] == found.group(3), str(asof))
         stamp = page.evaluate("() => document.querySelector('.news-box > .issue-asof')?.textContent")
-        check("종목 뉴스 탭 첫 줄에 가장 최근 회차의 요일을 붙인 마지막 업데이트 시각이 있다", stamp == "마지막 업데이트 11/19 (목) 18:00 KST", str(stamp))
+        check("뉴스 탭 첫 줄에 가장 최근 회차의 요일을 붙인 마지막 업데이트 시각이 있다", stamp == "마지막 업데이트 11/19 (목) 18:00 KST", str(stamp))
         news = page.locator(".news-box").filter(visible=True).first
         order = news.evaluate(ORDER)
         check("목록은 맨 위가 아닌, 회차 날짜가 바뀌는 자리에만 날짜 구분선을 두고, 구분선 바로 아래 기사에는 위 선이 없다",
@@ -214,7 +216,7 @@ def main() -> int:
         page.evaluate("""() => { const line = document.querySelector('.news-box .day-line'), at = line.getBoundingClientRect().top + scrollY;
           line.getBoundingClientRect = () => new DOMRect(0, at - scrollY, innerWidth, 0); }""")
         page.emulate_media(reduced_motion="no-preference")
-        capture.turn(page, "지수")
+        capture.turn(page, "투자")
         capture.settle(page, 800)
         capture.turn(page, "시장")
         capture.settle(page, 800)
@@ -245,64 +247,143 @@ def main() -> int:
         check("더 보기로 받은 기사의 뉴스 상세 앞뒤 기사는 그 기사가 든 열 편 안의 앞뒤 기사다", found["prev"] == NASDAQ_ALL[11] and found["next"] == NASDAQ_ALL[13], str(found))
         page.locator("button.back").click()
         capture.settle(page)
-        page.locator("h2[data-title^=한] .tabline > button", has_text="종목별 뉴스").click()
+        page.locator("h2[data-title=시장] .tabline > button", has_text="뉴스").click()
         capture.settle(page, 1200)
-        check("뉴스 상세에서 돌아와 종목별 뉴스 탭을 열면 떠나기 전에 받은 만큼 기사를 보인다", page.evaluate(LIST) == NASDAQ_ALL, f"{len(page.evaluate(LIST))}편")
-        page.locator("h2[data-title^=한] .tabline > button", has_text="주요 이슈 해설").click()
+        check("뉴스 상세에서 돌아와 뉴스 탭을 열면 떠나기 전에 받은 만큼 기사를 보인다", page.evaluate(LIST) == NASDAQ_ALL, f"{len(page.evaluate(LIST))}편")
+        page.locator("h2[data-title=시장] .tabline > button", has_text="이슈").click()
         capture.settle(page, 600)
         back = page.evaluate(BAR)
-        check("상세 이슈 해설 탭으로 돌아오면 막대도 돌아온다", back["tab"] == "주요 이슈 해설" and near(back["bar"][:2], back["on"][:2]), str(back))
-        check("주요 이슈 해설 탭은 이슈 목록만 보인다", page.evaluate(SHOWN) == [False, False, True, False], str(page.evaluate(SHOWN)))
+        check("이슈 탭으로 돌아오면 막대도 돌아온다", back["tab"] == "이슈" and near(back["bar"][:2], back["on"][:2]), str(back))
+        check("이슈 탭은 이슈 목록만 보인다", page.evaluate(SHOWN) == [False, False, False, False, True, False], str(page.evaluate(SHOWN)))
         # 절 안에서 가로로 밀면 탭을 넘긴다
         swipe(page, -160)
-        check("절 안에서 왼쪽으로 밀면 종목 뉴스 탭으로 넘어간다", page.evaluate(BAR)["tab"] == "종목별 뉴스", page.evaluate(BAR))
+        check("절 안에서 왼쪽으로 밀면 뉴스 탭으로 넘어간다", page.evaluate(BAR)["tab"] == "뉴스", page.evaluate(BAR))
         swipe(page, 160)
-        check("절 안에서 오른쪽으로 밀면 상세 이슈 해설 탭으로 돌아온다", page.evaluate(BAR)["tab"] == "주요 이슈 해설", page.evaluate(BAR))
+        check("절 안에서 오른쪽으로 밀면 이슈 탭으로 돌아온다", page.evaluate(BAR)["tab"] == "이슈", page.evaluate(BAR))
         swipe(page, 160)
-        check("한 번 더 오른쪽으로 밀면 한 눈에 보기 탭이고, 지도와 거시 지표만 보인다", page.evaluate(BAR)["tab"] == "한 눈에 보기" and page.evaluate(SHOWN) == [True, True, False, False],
+        check("한 번 더 오른쪽으로 밀면 한눈에 보기 탭이고, 지도와 거시 지표만 보인다", page.evaluate(BAR)["tab"] == "한눈에 보기" and page.evaluate(SHOWN) == [False, False, True, True, False, False],
               f"{page.evaluate(BAR)} {page.evaluate(SHOWN)}")
-        swipe(page, 160)
-        check("첫 탭에서 오른쪽으로 밀어도 탭과 바로가기 페이지가 그대로다", page.evaluate(BAR)["tab"] == "한 눈에 보기" and page.evaluate(ON) == "시장", page.evaluate(BAR))
         capture.top(page, page.locator(".carousel.indicators"), 200)
         strip = page.locator(".carousel.indicators .track").bounding_box()
         swipe(page, -160, y=strip["y"] + strip["height"] / 2)
-        check("거시 지표 묶음 위에서 밀면 탭을 넘기지 않는다", page.evaluate(BAR)["tab"] == "한 눈에 보기", page.evaluate(BAR))
+        check("거시 지표 묶음 위에서 밀면 탭을 넘기지 않는다", page.evaluate(BAR)["tab"] == "한눈에 보기", page.evaluate(BAR))
         page.evaluate("scrollTo(0, 0)")
         capture.settle(page, 300)
         swipe(page, -160)
-        check("지도 위에서 왼쪽으로 밀면 주요 이슈 해설 탭으로 넘어간다", page.evaluate(BAR)["tab"] == "주요 이슈 해설", page.evaluate(BAR))
+        check("지도 위에서 왼쪽으로 밀면 이슈 탭으로 넘어간다", page.evaluate(BAR)["tab"] == "이슈", page.evaluate(BAR))
+        swipe(page, 160)
+        swipe(page, 160)
+        check("한눈에 보기 탭에서 오른쪽으로 밀면 지수 탭이다", page.evaluate(BAR)["tab"] == "지수" and page.evaluate(SHOWN) == [True, True, False, False, False, False], page.evaluate(BAR))
+        # 지수 탭의 단추 줄과 카드 이름 단추는 그림 카드를 넘기고, 이벤트 캘린더의 제목 줄은 날짜를 넘긴다. 둘 다 시장 페이지의 탭은 넘기지 않는다.
+        cards = "() => [...document.querySelectorAll('.carousel.cards .tabs .strip button')].findIndex((b) => b.classList.contains('on'))"
+        names = page.locator(".carousel.cards .tabs .strip button")
+        check("지수 탭의 카드 단추는 주가, 예측과 일정, 권장 배율이고 주가를 고른 채 연다", names.all_inner_texts() == ["주가", "예측과 일정", "권장 배율"] and page.evaluate(cards) == 0, names.all_inner_texts())
+        swipe(page, 160)
+        check("첫 탭의 첫 카드에서 오른쪽으로 밀어도 카드와 탭, 바로가기 페이지가 그대로다", page.evaluate(cards) == 0 and page.evaluate(BAR)["tab"] == "지수" and page.evaluate(ON) == "시장", page.evaluate(BAR))
+        meta = page.locator(".carousel.cards .issue-asof").bounding_box()
+        swipe(page, -160, y=meta["y"] + meta["height"] / 2)
+        check("단추 줄 아래 줄에서 왼쪽으로 밀면 다음 카드로 넘어가고 탭은 그대로다", page.evaluate(cards) == 1 and page.evaluate(BAR)["tab"] == "지수", [page.evaluate(cards), page.evaluate(BAR)])
+        names.nth(2).click()
+        capture.settle(page, 600)
+        left = page.evaluate("() => { const track = document.querySelector('.carousel.cards .track'); return Math.round([...track.children][2].getBoundingClientRect().left - track.getBoundingClientRect().left); }")
+        check("카드 단추를 누르면 그 카드로 넘어간다", page.evaluate(cards) == 2 and abs(left) <= 1, [page.evaluate(cards), left])
+        names.nth(1).click()
+        capture.settle(page, 600)
+        page.locator(".carousel.cards .evbox button").last.click()
+        named = page.evaluate("() => document.querySelector('.carousel.cards .evbox .t').textContent")
+        page.locator(".carousel.cards .evbox .t.go").first.click()
+        capture.settle(page, 600)
+        opened = page.evaluate("() => document.querySelector('.days .strip button.on').firstChild.textContent")
+        opened = "/".join(str(int(part)) for part in re.findall(r"\d+", opened)[:2])
+        check("예측과 일정 카드의 일정 이름을 누르면 같은 탭의 이벤트 캘린더에서 그 날짜를 연다",
+              named.startswith(opened) and page.evaluate("scrollY") > 0 and page.evaluate(BAR)["tab"] == "지수" and page.evaluate(ON) == "시장", f"{named} {opened}")
+        names.nth(2).click()
+        capture.settle(page, 600)
+        capture.top(page, page.locator("h2[data-title='이벤트 캘린더']"), 200)
+        title = page.locator("h2[data-title='이벤트 캘린더']").bounding_box()
+        day = "() => [...document.querySelectorAll('.days .strip button')].findIndex((b) => b.classList.contains('on'))"
+        first = page.evaluate(day)
+        swipe(page, -160, y=title["y"] + title["height"] - 10)
+        check("이벤트 캘린더 제목 줄에서 밀면 날짜를 넘기고 탭과 카드는 그대로다", page.evaluate(day) != first and page.evaluate(BAR)["tab"] == "지수" and page.evaluate(cards) == 2, [first, page.evaluate(day), page.evaluate(BAR)])
+        # 물음표 단추는 지수 탭과 이벤트 캘린더, 지도, 이슈 탭과 뉴스 탭에 하나씩 있고, 누르면 그 자리의 이름을 쓴 설명 상자를 띄운다.
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        capture.settle(page, 600)
+        helps = page.evaluate("""() => [".carousel.cards .issue-asof", "h2[data-title='이벤트 캘린더']", ".indexmap > .top", ".pane.glance + .issue-asof", ".news-box > .issue-asof"].map((q) => {
+          const buttons = document.querySelectorAll(`${q} button.help`);
+          buttons[0]?.click();
+          const card = document.querySelector('.help-card'), name = card?.querySelector('h3').firstChild.textContent, items = card?.querySelectorAll('li').length;
+          document.querySelector('.help-card')?.remove();
+          return [buttons.length, name, items >= 3]; })""")
+        check("설명 상자는 자리마다 하나이고 이름이 맞다", helps == [[1, name, True] for name in ("지수", "이벤트 캘린더", "한눈에 보기", "이슈", "뉴스")], str(helps))
+        page.evaluate("scrollTo(0, 0)")
+        page.locator("h2[data-title=시장] .tabline > button", has_text="이슈").click()
+        capture.settle(page, 600)
         # 화면 좌우 끝에서 밀면 바로가기 탭을 넘기고, 절 안의 탭은 넘기지 않는다
         swipe(page, 160, 8)
         on = page.evaluate(ON)
-        check("왼쪽 끝에서 오른쪽으로 밀면 앞 바로가기 탭(지수)을 연다", on == "지수" and page.evaluate(BAR)["tab"] == "주요 이슈 해설", on)
+        check("왼쪽 끝에서 오른쪽으로 밀면 앞 바로가기 탭(투자)을 연다", on == "투자" and page.evaluate(BAR)["tab"] == "이슈", on)
         swipe(page, -160, 382, 400)
         on = page.evaluate(ON)
-        check("오른쪽 끝에서 왼쪽으로 밀면 다음 바로가기 탭(시장)으로 돌아온다", on == "시장" and page.evaluate(BAR)["tab"] == "주요 이슈 해설", on)
+        check("오른쪽 끝에서 왼쪽으로 밀면 다음 바로가기 탭(시장)으로 돌아온다", on == "시장" and page.evaluate(BAR)["tab"] == "이슈", on)
         run.close()
 
-        # 고른 탭은 기기에 남아, 다른 바로가기 탭에 갔다 오거나 미니 앱을 다시 열어도 그 탭으로 연다. 남긴 탭이 없으면 한 눈에 보기 탭이다.
+        # 고른 탭은 기기에 남아, 다른 바로가기 탭에 갔다 오거나 미니 앱을 다시 열어도 그 탭으로 연다. 남긴 탭이 없으면 지수 탭이다.
         listing = json.loads((Path(args.data) / "r" / "index.json").read_text(encoding="utf-8"))
         latest = max(key for key, entry in listing.items() if key.endswith("-nasdaq") and isinstance(entry, dict))
         page = run.open(f"?r={latest}")
         capture.turn(page, "시장")
         capture.settle(page, 600)
-        check("남긴 탭이 없으면 가장 늦은 리포트도 최근 회차 시각과 관계없이 한 눈에 보기 탭으로 연다", page.evaluate(BAR)["tab"] == "한 눈에 보기", str(page.evaluate(BAR)))
-        page.locator("h2[data-title^=한] .tabline > button", has_text="종목별 뉴스").click()
+        check("남긴 탭이 없으면 가장 늦은 리포트도 최근 회차 시각과 관계없이 지수 탭으로 연다", page.evaluate(BAR)["tab"] == "지수", str(page.evaluate(BAR)))
+        page.locator("h2[data-title=시장] .tabline > button", has_text="뉴스").click()
         capture.settle(page, 600)
-        capture.turn(page, "지수")
+        capture.turn(page, "투자")
         capture.settle(page, 400)
         capture.turn(page, "시장")
         capture.settle(page, 600)
-        check("종목별 뉴스 탭을 고른 뒤 다른 바로가기 탭에 갔다 와도 종목별 뉴스 탭이다", page.evaluate(BAR)["tab"] == "종목별 뉴스", str(page.evaluate(BAR)))
-        check("고른 탭을 기기에 남긴다", page.evaluate("localStorage.getItem('market-tab')") == "2")
+        check("뉴스 탭을 고른 뒤 다른 바로가기 탭에 갔다 와도 뉴스 탭이다", page.evaluate(BAR)["tab"] == "뉴스", str(page.evaluate(BAR)))
+        check("고른 탭을 기기에 남긴다", page.evaluate("localStorage.getItem('market-view')") == '"뉴스"')
         page.evaluate("history.replaceState(null, '')")  # 미니 앱을 새로 연 것처럼 기록의 상태를 지운다
         page.reload(wait_until="networkidle")
         capture.settle(page)
         capture.turn(page, "시장")
         capture.settle(page, 600)
         auto = page.evaluate(BAR)
-        check("미니 앱을 다시 열어도 마지막에 고른 종목별 뉴스 탭으로 연다", auto["tab"] == "종목별 뉴스" and near(auto["bar"][:2], auto["on"][:2]), str(auto))
+        check("미니 앱을 다시 열어도 마지막에 고른 뉴스 탭으로 연다", auto["tab"] == "뉴스" and near(auto["bar"][:2], auto["on"][:2]), str(auto))
         run.close()
+
+        # 본인이 아닌 화면. 바로가기 줄 없이 시장 페이지만 열고, 문서 끝에 알약 자리를 두지 않는다. 좁은 화면에서도 탭 줄과 카드 단추 줄이 넘치거나 접히지 않는다.
+        for width in (360, 390):
+            page = run.open(f"?r={latest}", uid=2)
+            page.set_viewport_size({"width": width, "height": 800})
+            capture.settle(page, 600)
+            found = page.evaluate("""() => [document.querySelectorAll('nav.jump').length, document.getElementById('page-name').textContent,
+              Math.round(document.querySelector('main').getBoundingClientRect().bottom - document.querySelector('.pane.outlook').getBoundingClientRect().bottom), document.documentElement.scrollWidth]""")
+            check(f"본인이 아닌 화면 {width}px은 바로가기 줄 없이 시장 페이지를 연다", found[:2] == [0, "시장"] and page.evaluate(BAR)["tab"] == "지수", str(found))
+            check(f"본인이 아닌 화면 {width}px의 문서 끝에는 본문 여백 64px만 있다", found[2] == 64 and found[3] == width, str(found))
+            for row in ("h2[data-title=시장] .tabline", ".carousel.cards .tabs .strip"):
+                rows = page.evaluate("""(q) => { const row = document.querySelector(q), inner = document.querySelector('#report').getBoundingClientRect(), range = document.createRange();
+                  return [...row.querySelectorAll('button')].map((b) => { range.selectNodeContents(b); const box = b.getBoundingClientRect();
+                    return [range.getClientRects().length, box.left >= inner.left - 1 && box.right <= inner.right + 1]; }); }""", row)
+                check(f"{width}px에서 {row}의 단추는 모두 한 줄로 본문 폭 안에 있다", len(rows) > 2 and all(r == [1, True] for r in rows), str(rows))
+            run.close()
+
+        # 번호로 남아 있는 옛 탭 값은 읽지 않는다.
+        page = run.open(f"?r={latest}", uid=2)
+        page.evaluate("localStorage.setItem('market-tab', '1')")
+        page.reload(wait_until="networkidle")
+        capture.settle(page, 600)
+        check("탭 번호가 남은 기기도 지수 탭으로 연다", page.evaluate(BAR)["tab"] == "지수", str(page.evaluate(BAR)))
+        run.close()
+
+        # 텔레그램 메시지의 단추로 연 화면은 고른 탭과 관계없이 시장 페이지의 지수 탭이다.
+        for uid in (1, 2):
+            page = run.open("?tgWebAppStartParam=" + latest, uid=uid)
+            state = [page.evaluate("document.getElementById('page-name').textContent"), page.evaluate(BAR)["tab"]]
+            check(f"텔레그램 단추로 열면 시장 페이지의 지수 탭이다(uid {uid})", state == ["시장", "지수"], str(state))
+            run.close()
+
+        # 본인이 아닌 화면은 본인 값을 묻는 요청에 403을 받고, 브라우저가 그 답을 오류로 적는다.
+        server.errors[:] = [error for error in server.errors if "status of 403" not in error]
 
         page = open_news(run, BIOTECH)
         found = page.evaluate("""() => { const box = document.querySelector('.news-box:has(> .issue-asof)');
@@ -311,22 +392,22 @@ def main() -> int:
               found == [BIOTECH_TITLES, False, "마지막 업데이트 11/19 (목) 18:00 KST"], str(found))
         run.close()
 
-        # 종목 뉴스 탭에서 연 뉴스 상세
+        # 뉴스 탭에서 연 뉴스 상세
         page = open_news(run, NASDAQ)
         page.locator(".news-box .pick", has_text=NASDAQ_LATEST[2]).click()
         capture.settle(page)
         found = page.evaluate(PAGE)
-        check("종목 뉴스 탭에서 연 뉴스 상세의 앞뒤 기사는 지수 목록의 앞뒤 기사다",
+        check("뉴스 탭에서 연 뉴스 상세의 앞뒤 기사는 지수 목록의 앞뒤 기사다",
               found["title"] == NASDAQ_LATEST[2] and found["prev"] == NASDAQ_LATEST[1] and found["next"] == NASDAQ_LATEST[3], str(found))
         check("소제목 줄 없이 올린 기사의 뉴스 상세에는 소제목 목록이 없다", found["subheads"] == [] and found["order"] == ["h3", "image", "h4"], str(found["order"]))
         page.locator("button.back").click()
         capture.settle(page)
-        state = page.evaluate("() => [document.querySelector('h2[data-title^=한] .tabline > button.on')?.textContent, location.search]")
-        check("뉴스 상세에서 뒤로 가면 리포트 화면의 떠나기 전 탭(종목별 뉴스)으로 돌아온다", state == ["종목별 뉴스", f"?r={NASDAQ}"], str(state))
+        state = page.evaluate("() => [document.querySelector('h2[data-title=시장] .tabline > button.on')?.textContent, location.search]")
+        check("뉴스 상세에서 뒤로 가면 리포트 화면의 떠나기 전 탭(뉴스)으로 돌아온다", state == ["뉴스", f"?r={NASDAQ}"], str(state))
         run.close()
 
         # 주소로 바로 연 화면의 뒤로가기 단추는 시장 페이지에서 그 화면의 목록이 있는 탭을 연다.
-        for query, tab in ((f"news={fixtures.news()[0]['id']}", "종목별 뉴스"), ("issue=1", "주요 이슈 해설"), ("stock=NVDA", "한 눈에 보기")):
+        for query, tab in ((f"news={fixtures.news()[0]['id']}", "뉴스"), ("issue=1", "이슈"), ("stock=NVDA", "한눈에 보기"), ("alerts=1", "지수")):
             page = run.open(f"?r={NASDAQ}&{query}")
             page.locator("button.back").click()
             capture.settle(page, 800)
@@ -415,11 +496,11 @@ def main() -> int:
         server.news_down = True
         page = open_news(run, NASDAQ)
         empty = page.evaluate("() => document.querySelector('.news-box .empty')?.textContent")
-        check("Worker가 응답하지 않으면 종목 뉴스 탭에 빈 상태 문구가 보인다", empty == "종목 뉴스를 불러오지 못했다.", str(empty))
-        page.locator("h2[data-title^=한] .tabline > button", has_text="주요 이슈 해설").click()
+        check("Worker가 응답하지 않으면 뉴스 탭에 빈 상태 문구가 보인다", empty == "종목 뉴스를 불러오지 못했다.", str(empty))
+        page.locator("h2[data-title=시장] .tabline > button", has_text="이슈").click()
         capture.settle(page, 400)
         picks = page.locator(".issue-list .pick").filter(visible=True).count()
-        check("Worker가 응답하지 않아도 상세 이슈 해설 탭은 그대로 보인다", picks > 0, f"이슈 상자 {picks}개")
+        check("Worker가 응답하지 않아도 이슈 탭은 그대로 보인다", picks > 0, f"이슈 상자 {picks}개")
         run.close()
         page = run.open(f"?r={NASDAQ}&stock=NVDA")
         empty = page.evaluate("() => document.querySelector('.headlines .empty')?.textContent")

@@ -170,19 +170,22 @@ export function slider(slides, after, { fit = false, start = 0, change = null, n
     if (change && shown !== home) change((shown = home));
     fitHeight();
   });
-  // 절 제목 `area`를 받으면 그 제목부터 다음 절 제목 앞까지(마지막 절이면 문서 끝까지)를 넘기기 영역으로 쓴다. 넘기기 묶음과 날짜 띠 밖에서
-  // 가로로 40px 넘게, 세로 이동의 1.5배 넘게 밀고 손을 떼면 민 방향의 다음 장으로 넘긴다. 절이 가린 페이지에 있으면 넘기지 않는다.
-  if (area) {
+  // 절 제목 `area`를 받으면 그 제목부터 다음 절 제목 앞까지(마지막 절이면 문서 끝까지)를, `area`가 참이면 묶음 상자부터 다음 절 제목 앞까지를 넘기기 영역으로 쓴다. 넘기기 묶음과 날짜 띠 밖에서
+  // 가로로 40px 넘게, 세로 이동의 1.5배 넘게 밀고 손을 떼면 민 방향의 다음 장으로 넘긴다. 절이 가린 페이지나 가린 상자에 있으면 넘기지 않는다.
+  // 이 영역에서 시작한 손길에는 `paged`를 달아, 시장 페이지의 상단 탭(`news.ts` `marketTabs`)이 같은 손길로 넘어가지 않게 한다.
+  const zone = area === true ? box : area;
+  if (zone) {
     let begin = null;
     document.addEventListener("touchstart", (event) => {
       begin = null;
       const { target, touches } = event;
-      if (touches.length !== 1 || atEdge(touches[0].clientX) || area.closest(".page.off") || track.contains(target) || target.closest(".viewer, .help-card, .days, .back-edge, .frozen, input")) return;
-      let next = area.nextElementSibling;
+      if (touches.length !== 1 || atEdge(touches[0].clientX) || zone.closest(".off") || track.contains(target) || target.closest(".viewer, .help-card, .days, .back-edge, .frozen, input")) return;
+      let next = zone.nextElementSibling;
       while (next && next.tagName !== "H2") next = next.nextElementSibling;
       const y = touches[0].clientY;
-      if (y < area.getBoundingClientRect().top || (next && y >= next.getBoundingClientRect().top)) return;
+      if (y < zone.getBoundingClientRect().top || (next && y >= next.getBoundingClientRect().top)) return;
       begin = { x: touches[0].clientX, y };
+      event.paged = true;
     }, { passive: true, signal: life.signal });
     document.addEventListener("touchend", (event) => {
       if (!begin) return;
@@ -198,6 +201,33 @@ export function slider(slides, after, { fit = false, start = 0, change = null, n
   if (settling) settling.sizes.push([init, size]);
   else size(init());
   if (change) later(() => change(start));
+  return box;
+}
+// 이름 단추 줄을 위에 둔 넘기기 묶음(지수 탭의 그림 카드, 미국 거시 지표)을 만들어 `after` 뒤에 둔다. `names`는 슬라이드마다의 단추 이름이고, `name`과 `area`는 `slider`에 넘긴다.
+// 단추를 누르면 그 장으로 넘기고, 장을 넘기면 보고 있는 장의 단추를 밝힌다. 단추 줄이 화면 폭을 넘으면 보고 있는 장의 단추가 문단 왼쪽 끝에 오도록 줄을 옆으로 민다.
+export function buttonSlider(slides, names, after, { name, area }) {
+  const bar = Object.assign(document.createElement("div"), { className: "tabs glide" });
+  const strip = bar.appendChild(Object.assign(document.createElement("div"), { className: "strip" }));
+  names.forEach((text, i) => {
+    const button = strip.appendChild(Object.assign(document.createElement("button"), { type: "button", textContent: text }));
+    button.addEventListener("click", () => box.go(i));
+  });
+  let seen = 0;
+  const change = (i) => {
+    [...strip.children].forEach((button, j) => button.classList.toggle("on", i === j));
+    const room = Math.max(0, strip.scrollWidth - (bar.clientWidth - 2 * parseFloat(getComputedStyle(bar).paddingLeft)));
+    strip.style.transform = `translateX(${-Math.min(room, strip.children[(seen = i)].offsetLeft)}px)`;
+  };
+  const box = slider(slides, after, { fit: true, change, name, area, feel: true, home: 0 });
+  box.prepend(bar);
+  const resize = new ResizeObserver(() => {
+    strip.style.transition = "none";
+    change(seen);
+    strip.getBoundingClientRect();
+    strip.style.transition = "";
+  });
+  resize.observe(box);
+  life.signal.addEventListener("abort", () => resize.disconnect());
   return box;
 }
 // 화면 아래에 짧은 알림을 2.4초 동안 띄운다. 알림이 떠 있는 동안 다시 띄우면 문구만 바꾸고 시간을 새로 센다.
