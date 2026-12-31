@@ -1,8 +1,8 @@
 /* 라이프 페이지의 식사와 술 절은 이번 주 술 마신 날수, 요일마다 하나인 원, 답을 기다리는 물음 카드, 최근 식사 목록을 둔다. 큰 값은 수면과 운동 절과, 물음 카드는 홈의 일정 제안 카드와 같은 모양이다.
-   제목 오른쪽 끝의 더하기 단추는 제목 위 띠(`h2::before`)와 겹치지 않게 글자 줄에 맞춘다. */
-.meal-head { position: relative; }
-.meal-head .write { position: absolute; right: -8px; bottom: calc(.85em - 15px); padding: 8px; border: 0; background: none; color: var(--hint); cursor: pointer; }
-.meal-head svg, .meals .asset-item svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+   제목 오른쪽 끝의 더하기 단추는 제목 위 띠(`h2::before`)와 겹치지 않게 글자 줄에 맞춘다. 사람 절(`people-view.css`)의 제목과 줄도 같은 모양이다. */
+:is(.meal-head, .people-head) { position: relative; }
+:is(.meal-head, .people-head) .write { position: absolute; right: -8px; bottom: calc(.85em - 15px); padding: 8px; border: 0; background: none; color: var(--hint); cursor: pointer; }
+:is(.meal-head, .people-head) svg, .meals .asset-item svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .meals .drink-week { gap: 6px; margin-top: 14px; }
 .meals .drink-week i { flex-basis: 36px; font-size: 13px; }
 .asks { margin-top: 20px; }
@@ -10,11 +10,11 @@
 .asks .act.picks { display: flex; flex-wrap: wrap; margin-bottom: 0; }
 .asks .act.picks button { flex: 1 0 auto; padding: 0 10px; font-size: 14px; }
 /* 긴 가게와 음식, 사람 이름은 한 줄에서 줄인다. */
-.meals .asset-item { align-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.meals .asset-item > :first-child :is(strong, small) { display: flex; align-items: center; }
+:is(.meals, .people) .asset-item { align-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:is(.meals, .people) .asset-item > :first-child :is(strong, small) { display: flex; align-items: center; }
 .meals .asset-item > :first-child small { gap: 8px; }
-.meals .asset-item > :first-child span:not(.badge) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meals .asset-item :is(.badge, time) { flex: none; }
+:is(.meals, .people) .asset-item > :first-child span:not(.badge) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.meals, .people) .asset-item :is(.badge, time) { flex: none; }
 .meals .asset-item > :last-child strong { display: flex; gap: 8px; color: var(--hint); }
 .meals .asset-item .glass { color: var(--drink); }
 /* 식사 상자는 메모 상자와 같은 틀이다(`home-view.css`). 적는 칸은 위아래로 밀어 보고, 자판이 올라와 화면이 줄면 사진 줄을 감춰 칸을 넓게 둔다. 글 칸의 글씨가 16px보다 작으면 iOS가 칸을 누를 때 화면을 키운다. */

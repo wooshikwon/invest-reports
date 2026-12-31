@@ -1,4 +1,4 @@
-/* 홈은 위에서부터 오늘 브리핑, 달력, 라이프, 거래, 내 자산, 확인할 거래를 둔다. 달력 아래에는 고른 날짜의 체크리스트와 일정, 메모, 일정 제안 카드를, 라이프 절에는 어젯밤 수면, 이번 주 운동, 이번 주 술 칸을, 거래 절에는 고른 날짜의 거래와 거래 예정을, 내 자산 절에는 총자산과 그 항목, 은행·카드 알림, 자산 상세 내역 화면을 여는 긴 단추를 둔다.
+/* 홈은 위에서부터 오늘 브리핑, 달력, 라이프, 거래, 내 자산, 확인할 거래를 둔다. 달력 아래에는 고른 날짜의 체크리스트와 일정, 메모, 일정 제안 카드를, 라이프 절에는 어젯밤 수면, 이번 주 운동, 이번 주 술, 가까운 생일이나 약속 칸을, 거래 절에는 고른 날짜의 거래와 거래 예정을, 내 자산 절에는 총자산과 그 항목, 은행·카드 알림, 자산 상세 내역 화면을 여는 긴 단추를 둔다.
    자산 상세 내역 화면(`.ledger`)은 맨 위에 고른 기간의 이름과 달력 단추를 두고, 그 아래에 기간의 합계, 탭으로 넘기는 그림 카드 세 장, 거래, 정기 지출 항목 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과,
    긴 단추는 거래 내역 단추와, 알림과 제안은 거래 내역 화면의 신호등 카드·주문 요청 블록과, 달 이름 줄과 요일 줄은 조회 기간 달력과, 그림 카드와 탭 줄은 투자 페이지의 그림 카드 묶음과 같은 모양이다(`asset-view.css`). */
 .home .notices:empty { display: none; }
@@ -82,6 +82,9 @@
 .home .task.on circle { fill: var(--index); stroke: none; }
 .home .task.on path { opacity: 1; stroke: var(--bg); stroke-width: 1.6; }
 .home .task.on > :first-child strong { color: var(--hint); }
+/* 나갈 시각은 일정의 시각과 장소 바로 아래에 같은 크기의 글씨로 쓰고, 오른쪽에 화면을 여는 꺽쇠를 둔다. */
+.home .leave { display: flex; align-items: center; gap: 2px; width: fit-content; margin-top: -10px; padding: 3px 0 12px; color: var(--hint); font-size: 13px; line-height: 1.35; letter-spacing: -.2px; font-variant-numeric: tabular-nums; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.home .leave svg { flex: none; width: 13px; height: 13px; }
 /* 자산 상세 내역 화면의 맨 위에는 고른 기간의 이름을 쓰고, 오른쪽 끝에 거래 내역 화면의 기간 단추와 같은 색의 달력 단추를 둔다. */
 .ledger h3 { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 4px; }
 .ledger .period { display: flex; align-items: center; justify-content: center; width: 36px; height: 32px; padding: 0; border: 0; border-radius: 9px; background: rgba(255, 255, 255, .06); color: var(--text); cursor: pointer; }
@@ -104,8 +107,8 @@
 .home-charts .bars .label { height: 34px; margin-top: 6px; padding: 0 2px; overflow: hidden; font-size: 11.5px; line-height: 16px; color: var(--hint); text-align: center; word-break: keep-all; }
 .home-charts .bars.picked button:not(.on) i { opacity: .35; }
 .home-charts .bars button.on :is(small, .label) { color: var(--text); font-weight: 700; }
-/* 라이프 절은 두 칸을 한 줄에 두고, 칸마다 이름, 값, 그림을 쌓는다. 마지막 줄에 칸이 하나면 그 칸은 폭을 다 쓰고 그림을 오른쪽에 둔다. 수면 막대는 오늘을 진하게 칠한다. 그림의 색은 라이프 페이지의 그림(`life-view.css`, `meal-view.css`)도 쓴다. */
-:is(.home-life, .page.life) { --sleep: #5b8ff0; --move: #2fa36b; --drink: #d9822b; }
+/* 라이프 절은 두 칸을 한 줄에 두고, 칸마다 이름, 값, 그림을 쌓는다. 마지막 줄에 칸이 하나면 그 칸은 폭을 다 쓰고 그림을 오른쪽에 둔다. 수면 막대는 오늘을 진하게 칠하고, 가까운 생일이나 약속의 긴 이름은 한 줄에서 줄인다. 그림의 색은 라이프 페이지의 그림(`life-view.css`, `meal-view.css`)도 쓴다. */
+:is(.home-life, .page.life) { --sleep: #5b8ff0; --move: #2fa36b; --drink: #d9822b; --people: #d4608f; }
 .home-life .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .home-life .tile { display: flex; flex-direction: column; min-width: 0; height: 118px; padding: 14px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .05); color: var(--text);
                    font: inherit; line-height: 1.4; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -117,6 +120,10 @@
 .home-life .nights .on { opacity: 1; }
 .home-life .reach { height: 8px; margin: auto 0 6px; border-radius: 4px; background: rgba(255, 255, 255, .08); }
 .home-life .reach i { display: block; width: calc(100% * var(--share)); height: 100%; border-radius: inherit; background: var(--move); }
+.home-life .near { display: grid; grid-template-columns: 16px 1fr; align-items: center; column-gap: 6px; margin-top: auto; font-size: 13px; }
+.home-life .near svg { width: 16px; height: 16px; fill: none; stroke: var(--people); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.home-life .near b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.home-life .near time { grid-column: 2; color: var(--hint); }
 .home-life .empty + .tiles { margin-top: 10px; }
 .home-life .tile:last-child:nth-child(odd) { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; align-items: center; height: auto; }
 .home-life .tile:last-child:nth-child(odd) .drink-week { grid-area: 1 / 2 / 3; justify-self: end; width: 192px; margin: 0; }
@@ -155,7 +162,7 @@
 .home-note [role="status"] { flex: none; margin-top: 10px; }
 .home-note .act { flex: none; margin: 14px 0 0; }
 .home-note fieldset:disabled :is(.shots, .add) { opacity: .5; }
-/* 일정 상자는 메모 상자와 같은 틀이다. 적는 칸은 위아래로 밀어 보고, 제목과 단추는 남는다. 한 줄에 이름과 값 하나를 쓴다. */
+/* 일정 상자와 사람 상자(`people-view.css`)는 메모 상자와 같은 틀이다. 적는 칸은 위아래로 밀어 보고, 제목과 단추는 남는다. 한 줄에 이름과 값 하나를 쓴다. */
 .schedule-sheet .facts { flex: 0 1 auto; min-height: 0; margin: 0 -20px; padding: 0 20px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .schedule-sheet .tabs { margin: 12px 0 0; }
 .schedule-sheet .line { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 8px; }
