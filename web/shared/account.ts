@@ -28,5 +28,5 @@ export const account = () => (asking ||= signed(ASSET_URL, tg?.initData, ASSET_D
 export const assetSaved = () => { try { return JSON.parse(sessionStorage.getItem(ASSET_FLAG)); } catch { return null; } };
 // 투자 페이지를 한 번이라도 연 본인 기기인지.
 export const assetFlagged = () => { try { return localStorage.getItem(ASSET_FLAG) === "1"; } catch { return false; } };
-// 홈 값(`/`)이나 연결 상태(`/links`)를 받거나 정기 항목 결정과 가맹점 분류(`/act`)를 보낸다. `/act`도 바뀐 홈 값 전체를 돌려준다.
+// 홈 값(`/`)이나 연결 상태(`/links`)를 받거나 결정, 분류, 메모(`/act`)를 보낸다. `/act`도 바뀐 홈 값 전체를 돌려주고, 사진을 달라는 요청에만 사진을 돌려준다.
 export const homeAsk = (path = "/", body = {}) => signed(`${HOME_URL}${path}`, JSON.stringify({ initData: tg?.initData, ...body }), HOME_DENIED);
