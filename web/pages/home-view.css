@@ -13,7 +13,7 @@
 .home-asks .act.reply input::placeholder { color: var(--dim); }
 .home-asks .trade .news-box { margin: 4px 0 0; }
 /* 오늘 브리핑은 남색 바탕에 보라와 청록이 번지는 카드다. 요약을 크게 쓰고, 갈래는 왼쪽에 이름을, 오른쪽에 줄을 쌓는다. */
-.home-brief:not(:empty) { margin: 14px 0 40px; }
+.home-brief:not(:empty) { margin: 14px 0 24px; }
 .brief { padding: 18px 18px 20px; border-radius: 22px; background: radial-gradient(120% 100% at 100% 0, rgba(132, 92, 246, .55), transparent 62%), radial-gradient(120% 110% at 0 100%, rgba(20, 140, 160, .42), transparent 60%), linear-gradient(160deg, #262a5e, #1a1d3a);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); color: #fff; }
 .brief h3 { display: flex; justify-content: space-between; align-items: center; margin: 0; font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .78); }

@@ -3458,6 +3458,8 @@ def body(t: Bench) -> None:
     order = page.evaluate("[...document.querySelector('.page.life').children].slice(0, 6).map((n) => n.className || n.localName)")
     said = page.locator(".life > .brief").inner_text().split("\n")
     t.check("요약과 제안을 몸 상태 위의 카드에 한 번만 쓰고, 병원 안내와 기록이 모자란 지표는 쓰지 않는다", [line for line in said if line][:4] == ["라이프 요약", "11/19 10:03", "잠은 충분했고, 활동은 4주 전보다 줄었어요.", "쉴 때 심박수가 평소보다 높아요. 호흡은 평소와 비슷해요."] and text.count("제안") == 1 and order == ["brief", "h2", "life-parts", "h2", "life-sum", "mark"] and page.locator(".life > .brief li").count() == 2 and "기록이 모자란" not in text and "유산소 체력" not in text, (order, text))
+    bands = page.evaluate("[...document.querySelectorAll('.page.life > h2')].map((n) => getComputedStyle(n, '::before').display)")
+    t.check("요약 카드와 몸 상태 사이에는 띠를 두지 않고, 나머지 절은 띠로 나눈다", bands == ["none", "block", "block", "block"], bands)
     t.check("판정한 지표가 있는 갈래를 단추로 나누고, 살펴볼 갈래에만 점을 찍는다", page.locator(".life-parts .tabs button").all_inner_texts() == ["심장", "호흡", "활동", "수면"]
             and page.locator(".life-parts .tabs button:has(i)").evaluate_all("(list) => list.map((n) => n.dataset.part)") == ["heart", "active"], page.locator(".life-parts .tabs").inner_text())
     t.check("갈래를 열면 살펴볼 지표를 골라 그림 하나로 보인다", page.evaluate(PICKED) == ["심장", "쉴 때 심박수"] and part(0).locator("svg").count() == 1, page.evaluate(PICKED))
@@ -3498,7 +3500,7 @@ def body(t: Bench) -> None:
     server, context, page = t.open(setup=advised)
     capture.turn(page, "라이프")
     order = page.evaluate("[...document.querySelector('.page.life').children].slice(0, 6).map((n) => n.className || n.localName)")
-    t.check("병원 안내는 요약 바로 아래에 있다", order[:4] == ["brief", "trade gate", "h2", "life-parts"] and "병원에서 확인해 보세요." in page.locator(".life > .gate").inner_text(), order)
+    t.check("병원 안내는 요약 바로 아래에 있다", order[:4] == ["brief", "trade gate", "h2", "life-parts"] and page.evaluate("getComputedStyle(document.querySelector('.page.life > h2'), '::before').display") == "none" and "병원에서 확인해 보세요." in page.locator(".life > .gate").inner_text(), order)
     context.close()
 
     server, context, page = t.open(setup=without("body"))

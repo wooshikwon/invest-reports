@@ -11,9 +11,11 @@
 .life-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 18px 0 0; color: var(--hint); font-size: 12px; }
 .life-legend span { display: flex; align-items: center; gap: 5px; }
 .life-legend i { width: 9px; height: 9px; border-radius: 2px; }
-/* 요약 카드는 홈의 오늘 브리핑과 같은 바탕과 글씨에(`home-view.css` `.brief`) 풀어 쓴 글과 제안을 더한다. 병원 안내 카드는 요약 카드 바로 아래에 둔다. */
+/* 요약 카드는 홈의 오늘 브리핑과 같은 바탕과 글씨에(`home-view.css` `.brief`) 풀어 쓴 글과 제안을 더한다. 병원 안내 카드는 요약 카드 바로 아래에 둔다. 몸 상태 절과의 사이에는 절을 나누는 띠를 두지 않는다. */
 .life > .brief { margin-top: 18px; }
 .life > .trade { margin: 14px 0 0; }
+#report .life > .brief + h2, #report .life > .brief + .trade + h2 { margin-top: 32px; }
+#report .life > .brief + h2::before, #report .life > .brief + .trade + h2::before { display: none; }
 .brief time { font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .brief p.more { margin-top: 8px; font-size: 14.5px; font-weight: 400; line-height: 1.6; letter-spacing: 0; color: rgba(255, 255, 255, .9); }
 .brief h4 { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .13); font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .78); }
