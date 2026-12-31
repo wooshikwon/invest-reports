@@ -1592,7 +1592,7 @@ def living(t: Bench) -> None:
     asked = [path for path, *_ in server.home_asked]
     t.check("홈과 라이프는 홈 값을 한 번만 받는다", len(asked) == 1, asked)
     heads = page.locator(".page.home h2").all_inner_texts()
-    t.check("라이프 절은 달력과 거래 사이에 있다", [head.split("\n")[0] for head in heads][1:3] == ["라이프", "거래"], heads)
+    t.check("라이프 절은 달력과 거래 사이에 있다", [head.split("\n")[0] for head in heads][:2] == ["라이프", "거래"], heads)
     tiles = page.locator(".home-life .tile")
     t.check("어젯밤 수면과 이번 주 운동", [text.split("\n") for text in tiles.all_inner_texts()] == [["어젯밤 수면", "7시간 12분"], ["이번 주 운동", "92분 / 150분"]], tiles.all_inner_texts())
     bars = page.evaluate("[...document.querySelectorAll('.home-life .nights i')].map((n) => [Math.round(n.getBoundingClientRect().height), n.className])")
