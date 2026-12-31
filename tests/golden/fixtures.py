@@ -186,6 +186,7 @@ def home() -> dict:
                    {"month": "2026-10", "invest": 36200000, "stocks": 28700000, "bank": 13900000}, {"month": "2026-11", "invest": 35800000, "stocks": 26100000, "bank": 14845600}],
         "worth": HOME_WORTH,
         "life": life(),
+        "goals": goals(),
         "weather": weather(),
         "notes": [{"id": "n1", "day": "2026-11-17", "time": "", "text": "우산을 두고 나왔다.\n돌아오는 길에 비가 그쳤다.", "photos": []},
                   {"id": "n2", "day": TODAY, "time": "12:40", "text": "새로 생긴 가게에서 점심. 국물이 진하고 자리가 넓어서 다음에 또 와야지.", "photos": [{"id": "p1", "width": 1200, "height": 900}, {"id": "p2", "width": 900, "height": 1200}, {"id": "p3", "width": 1600, "height": 1000}]}],
@@ -354,6 +355,85 @@ def links() -> dict:
             "groups": [{"id": one, "name": name, "items": [dict(zip(fields, (*item, "")[:8])) | {"last": item[6] and f"{item[6]}:00+09:00"} for item in items]} for one, (name, items) in LINKS.items()]}
 
 
+def goals() -> list:
+    """홈 값의 `goals`. 이름과 값은 모두 지어낸 값이다. 지표 네 가지의 목표가 하나씩 있고, 달리기 목표는 지표가 둘이다. 끝난 목표는 마친 것과 그만둔 것이 하나씩이다."""
+    def back(n):
+        return (dt.date.fromisoformat(TODAY) - dt.timedelta(days=n)).isoformat()
+    def goal(id, name, first, last, measures, tasks, state="open", closed=""):
+        return {"id": id, "name": name, "first": first, "last": last, "state": state, "closed": closed, "measures": measures, "tasks": tasks}
+    def task(id, title, date, state, time="", rule=""):
+        return {"id": id, "title": title, "date": date, "time": time, "rule": rule, "state": state}
+    def measure(id, kind, label="", **more):
+        return {"id": id, "kind": kind, "label": label, **more}
+    def values(*pairs):
+        return [{"date": date, "value": value} for date, value in pairs]
+    return goal_sums([
+        goal(1, "섬 여행", "2026-11-01", "2027-01-13", [measure(1, "finish")],
+             [task(103, "배편 확인", "2026-11-16", "missed"), task(102, "숙소 예약 확인", "2026-11-22", "open", "15:00"), task(104, "여권 확인", "2026-12-06", "open"), task(105, "짐 목록 쓰기", "2027-01-05", "open"), task(101, "동선 정하기", "2026-11-10", "done")]),
+        goal(2, "낱말 외우기", "2026-07-08", "", [measure(2, "steady", times=5, tasks=[], days=[back(n) for n in range(134, 0, -1) if n * 7 % 11 < 6])],
+             [task(110, "낱말 스무 개", TODAY, "open", "21:00", "매일"), task(111, "받아쓰기 시험", "2026-11-22", "", "", "매주 일요일")]),
+        goal(3, "강변 달리기 대회", "2026-08-01", "2027-03-07", [measure(3, "record", unit="초", target=6300, down=True, values=values(("2026-08-09", 7920), ("2026-09-06", 7620), ("2026-09-27", 7680), ("2026-10-18", 7080), ("2026-11-15", 6720))),
+                                                          measure(4, "steady", "연습", times=3, tasks=[], days=[back(n) for n in range(100, 0, -1) if n % 7 in (1, 4)])], []),
+        goal(4, "책 읽기", "2026-07-01", "2027-06-30", [measure(5, "pile", unit="권", target=24, values=values(("2026-08-10", 3), ("2026-09-02", 1), ("2026-10-02", 1.5), ("2026-11-12", 1)))], []),
+        goal(5, "사진 정리", "2026-09-01", "2026-10-31", [measure(6, "finish")], [task(121, "앨범 만들기", "2026-10-20", "done"), task(120, "사진 고르기", "2026-10-03", "done")], "done", "2026-10-20"),
+        goal(6, "새벽 수영", "2026-08-03", "", [measure(7, "steady", times=3, tasks=[], days=["2026-08-03", "2026-08-05", "2026-08-10", "2026-08-12", "2026-08-14", "2026-08-19"])], [task(130, "수영모 사기", "2026-08-30", "missed")], "quit", "2026-08-25")])
+
+
+def goal_sums(listed: list) -> list:
+    """목표의 남은 날과 지표의 합계를 할 일과 적은 값에서 다시 셈한다. 진행 중인 목표를 앞에, 끝난 목표를 늦게 끝난 것부터 뒤에 둔다."""
+    for goal in listed:
+        open_, until = goal["state"] == "open", dt.date.fromisoformat(goal["closed"] or TODAY)
+        first, last = dt.date.fromisoformat(goal["first"]), goal["last"] and dt.date.fromisoformat(goal["last"])
+        goal["left"] = (last - until).days if open_ and last else None
+        for one in goal["measures"]:
+            if one["kind"] == "finish":
+                once = [task for task in goal["tasks"] if not task["rule"]]
+                done = sum(task["state"] == "done" for task in once)
+                one |= {"total": len(once), "done": done, "next": next((task for task in once if task["state"] == "open"), None), "reached": bool(once) and done == len(once)}
+            elif one["kind"] == "steady":
+                now = until - dt.timedelta(days=until.weekday())
+                start = max(first - dt.timedelta(days=first.weekday()), now - dt.timedelta(weeks=19))
+                weeks = [start + dt.timedelta(weeks=n) for n in range((now - start).days // 7 + 1)]
+                one["days"] = [day for day in one["days"] if max(first, start).isoformat() <= day <= until.isoformat()]
+                one["weeks"] = [{"date": week.isoformat(), "count": sum(week.isoformat() <= day < (week + dt.timedelta(weeks=1)).isoformat() for day in one["days"])} for week in weeks]
+                one["reached"] = one["weeks"][-1]["count"] >= one["times"]
+            else:
+                held = [item["value"] for item in one["values"]]
+                if one["kind"] == "record":
+                    one["change"] = held[-1] - held[0] if len(held) > 1 else None
+                    one["reached"] = bool(held) and one["target"] is not None and (held[-1] <= one["target"] if one["down"] else held[-1] >= one["target"])
+                else:
+                    one["plan"] = round(one["target"] * min(1, (until - first).days / (last - first).days), 1) if last else None
+                    one |= {"total": sum(held), "reached": sum(held) >= one["target"]}
+    listed.sort(key=lambda goal: goal["closed"], reverse=True)
+    listed.sort(key=lambda goal: goal["state"] != "open")
+    return listed
+
+
+def home_goal(kept: dict, asked: dict) -> None:
+    """목표 요청 하나를 홈 값에 적는다. 체크는 할 일의 번호로 적고, 되풀이하는 할 일을 체크하면 오늘이 한 날이 된다."""
+    listed = kept["goals"]
+    if asked["do"] == "check":
+        goal, task = next((goal, task) for goal in listed for task in goal["tasks"] if task["id"] == asked["id"])
+        task["state"] = "done" if asked["done"] else "open"
+        for one in goal["measures"]:
+            if task["rule"] and one["kind"] == "steady":
+                one["days"] = [day for day in one["days"] if day != TODAY] + [TODAY] * asked["done"]
+    elif asked["do"] in ("value", "value-remove"):
+        one = next(one for goal in listed for one in goal["measures"] if one["id"] == asked["measure"])
+        one["values"] = sorted([item for item in one["values"] if item["date"] != asked["date"]] + ([{"date": asked["date"], "value": asked["value"]}] if asked["do"] == "value" else []), key=lambda item: item["date"])
+    else:
+        goal = next(goal for goal in listed if goal["id"] == asked["id"])
+        if asked["do"] == "remove":
+            listed.remove(goal)
+        else:
+            goal |= {"state": asked["state"], "closed": "" if asked["state"] == "open" else TODAY}
+            for task in goal["tasks"]:
+                if task["state"] in ("open", "missed"):
+                    task["state"] = "open" if asked["state"] == "open" else "missed"
+    goal_sums(listed)
+
+
 def home_busy() -> dict:
     """실제 자료만큼 큰 홈 값. 일정 제안 5건, 정기 항목 제안 14건, 분류하지 못한 거래 15묶음의 거래 80건, 매일 하는 일 250건, 일정 41건이다."""
     value = home()
@@ -422,6 +502,8 @@ def home_act(kept: dict, body: str) -> dict:
         home_note(kept, asked)
     elif asked["action"] == "meal":
         home_meal(kept["life"]["meals"], asked)
+    elif asked["action"] in ("goal", "schedule"):
+        home_goal(kept, asked)
     elif asked["action"] == "answer":
         home_answer(kept["life"]["meals"], asked)
     else:

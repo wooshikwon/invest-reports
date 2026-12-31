@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { assets } from "./asset";
 import { events } from "./calendar";
+import { goals } from "./goals";
 import { homes } from "./home";
 import { issueCharts, section } from "./issue";
 import { lives } from "./life";
@@ -8,7 +9,7 @@ import { indicators } from "./macro";
 import { indexMap } from "./market";
 import { marketTabs } from "./news";
 import { figures } from "./outlook";
-import { ASSET, HOME, LIFE } from "../shared/account";
+import { ASSET, GOAL, HOME, LIFE } from "../shared/account";
 import { alertBell, indexPick, latest, masthead, pageName, stick } from "../shared/chrome";
 import { marketed, relist } from "../shared/data";
 import { keep, kept } from "../shared/keep";
@@ -134,6 +135,7 @@ function reportPage(body, listing, cards, history, given) {
       document.querySelector("nav.jump")?.remove();
       turn = jump(shown, names);
       toLife = () => turn(names.indexOf(LIFE));
+      toGoal = (id) => { const at = names.indexOf(GOAL), card = shown[at].pick(id); turn(at, card?.previousElementSibling?.matches(".goal") ? card : null); };
       toCalendar = head?.pick ? (day) => { turn(shown.indexOf(page), head); head.pick(day); } : null;
       turn(Math.max(0, names.indexOf(name)), null, still);
     };
@@ -186,10 +188,10 @@ function gather() {
   report.append(page);
   return { page, outlook, glance };
 }
-// 본인 계정이면 시장 페이지(`market`) 앞에 홈, 라이프, 투자 페이지를 이 순서로 더하고, `place`로 묶어 `name` 페이지를 연다. 열 페이지가 정해지지 않았으면 맨 앞 페이지를 연다.
-// 페이지마다 본인 계정인지는 그 페이지의 Worker가 판정하므로, 페이지를 만드는 쪽(`homes`, `lives`, `assets`)이 `show(page, on)`으로 자기 페이지를 넣고 뺀다.
+// 본인 계정이면 시장 페이지(`market`) 앞에 홈, 목표, 라이프, 투자 페이지를 이 순서로 더하고, `place`로 묶어 `name` 페이지를 연다. 열 페이지가 정해지지 않았으면 맨 앞 페이지를 연다.
+// 페이지마다 본인 계정인지는 그 페이지의 Worker가 판정하므로, 페이지를 만드는 쪽(`homes`, `goals`, `lives`, `assets`)이 `show(page, on)`으로 자기 페이지를 넣고 뺀다.
 // 이미 연 화면에 페이지를 넣거나 뺄 때는 보던 페이지와 화면 위치를 그대로 둔다. 보던 페이지를 빼면 첫 페이지를 맨 위부터 연다.
-const OWN = [[HOME, homes], [LIFE, lives], [ASSET, assets]];
+const OWN = [[HOME, homes], [GOAL, goals], [LIFE, lives], [ASSET, assets]];
 function owned(market, place, name) {
   const held = new Map(), order = OWN.map(([title]) => title);
   let ready = false;
@@ -214,15 +216,16 @@ function owned(market, place, name) {
   ready = true;
   lay(name, false);
 }
-// 바로가기 단추의 아이콘이다. 홈은 모서리와 지붕 꼭대기가 둥글고 아래 가운데에 문이 파인 채운 집이고, 나머지는 선 아이콘이다. 라이프는 아래 끝이 뾰족한 하트다. 투자는 오른쪽 변에 여밈 단추가 붙은 지갑이다. 시장은 고리를 두른 행성이다. 행성은 앞쪽 고리 둘레를 마스크로 비워 고리가 행성 앞을 지나게 그리고, 뒤쪽 고리는 행성 원판 자리를 비운 마스크로 가려 행성 뒤를 지나게 그린다.
+// 바로가기 단추의 아이콘이다. 홈은 모서리와 지붕 꼭대기가 둥글고 아래 가운데에 문이 파인 채운 집이고, 나머지는 선 아이콘이다. 목표는 비스듬히 선 과녁에 화살이 꽂힌 그림이다. 라이프는 아래 끝이 뾰족한 하트다. 투자는 오른쪽 변에 여밈 단추가 붙은 지갑이다. 시장은 고리를 두른 행성이다. 행성은 앞쪽 고리 둘레를 마스크로 비워 고리가 행성 앞을 지나게 그리고, 뒤쪽 고리는 행성 원판 자리를 비운 마스크로 가려 행성 뒤를 지나게 그린다.
 // 행성은 다른 아이콘보다 작아 보여 1.05배로 키우고, 선 굵기는 다른 아이콘과 같게 둔다.
 export const PAGE_ICONS = {
   홈: '<path class="house" d="M10.34 4.73Q12 3.35 13.66 4.73L18.62 8.96Q19.82 9.98 19.82 11.54V17.43Q19.82 19.82 17.43 19.82H14.85V16.23Q14.85 13.47 12 13.47Q9.15 13.47 9.15 16.23V19.82H6.57Q4.18 19.82 4.18 17.43V11.54Q4.18 9.98 5.38 8.96Z"/>',
+  목표: '<g class="board"><g transform="rotate(-24 10 14)"><ellipse cx="10" cy="14" rx="6.4" ry="8"/><ellipse cx="10" cy="14" rx="2.9" ry="3.7"/></g></g><path class="arrow" d="M10.2 13.8L17.4 7.6M17.4 7.6L17.1 4.6L20 2.2L20.4 5.1L23.2 5.6L20.3 8.1Z"/>',
   라이프: '<path class="heart" d="M12 20S3.5 15 3.5 9.2A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.4C20.5 15 12 20 12 20Z"/>',
   투자: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path class="clasp" d="M21 9.5h-3.5a2.5 2.5 0 0 0 0 5H21"/>',
   시장: '<g transform="translate(12 12) scale(1.05) rotate(-28)"><mask id="market-ring" maskUnits="userSpaceOnUse" x="-12" y="-12" width="24" height="24"><rect x="-12" y="-12" width="24" height="24" fill="#fff" stroke="none"/><path class="ring" d="M10.6 0A10.6 4.2 0 0 1 -10.6 0" stroke="#000" stroke-width="3.2"/></mask><mask id="market-body" maskUnits="userSpaceOnUse" x="-30" y="-30" width="60" height="60"><rect x="-30" y="-30" width="60" height="60" fill="#fff" stroke="none"/><circle r="7.5" fill="#000" stroke="none"/></mask><circle r="6.8" mask="url(#market-ring)" vector-effect="non-scaling-stroke"/><g mask="url(#market-body)"><path class="ring" vector-effect="non-scaling-stroke" d="M-10.6 0A10.6 4.2 0 0 1 10.6 0"/></g><path class="ring" vector-effect="non-scaling-stroke" d="M10.6 0A10.6 4.2 0 0 1 -10.6 0"/></g>',
 };
-// 바로가기 단추로 다른 페이지를 열거나 보고 있는 페이지의 단추를 다시 누르면 그 단추의 아이콘을 한 번 움직인다. 홈은 집이 바닥을 축으로 눌렸다가 살짝 뛰어올라 제자리에 앉는다. 라이프는 하트가 심장처럼 두 번 뛴다. 투자는 여밈 단추가 오른쪽 변을 축으로
+// 바로가기 단추로 다른 페이지를 열거나 보고 있는 페이지의 단추를 다시 누르면 그 단추의 아이콘을 한 번 움직인다. 홈은 집이 바닥을 축으로 눌렸다가 살짝 뛰어올라 제자리에 앉는다. 목표는 화살이 날아와 꽂히고 과녁이 한 번 흔들린다. 라이프는 하트가 심장처럼 두 번 뛴다. 투자는 여밈 단추가 오른쪽 변을 축으로
 // 바깥으로 젖혀져 열렸다가 잠시 멈춘 뒤 다시 닫히며 한 번 눌려 자리를 잡는다. 시장은 고리 없는 행성 위로 고리가 떨어져 걸린 뒤 행성 둘레를 한 바퀴 돈다.
 // 고리는 끊긴 데 없는 타원으로 떨어지고, 뒤쪽 반은 행성 원판에 겹친 부분만 가려진다. 행성 앞을 지나는 마스크도 고리와 함께 움직이므로, 고리가 떨어지기 전에는 행성이 온전히 보인다.
 export const ICON_MOTIONS = {
@@ -230,6 +233,12 @@ export const ICON_MOTIONS = {
     { transform: "none" }, { transform: "scale(1.06, .84)", offset: .22, easing: "cubic-bezier(.2, .8, .3, 1)" },
     { transform: "translateY(-2px) scale(.97, 1.07)", offset: .5, easing: "cubic-bezier(.55, 0, .4, 1)" }, { transform: "scale(1.03, .94)", offset: .76, easing: "ease-out" }, { transform: "none" },
   ], { duration: 700 })],
+  목표: (svg) => [svg.querySelector(".arrow").animate([
+    { opacity: 0, transform: "translate(9px, -7.7px)" }, { opacity: 1, transform: "translate(7px, -6px)", offset: .12, easing: "cubic-bezier(.55, 0, 1, .45)" },
+    { transform: "none", offset: .42 }, { transform: "translate(.5px, -.4px)", offset: .52 }, { transform: "none", offset: .62 }, { transform: "none" },
+  ], { duration: 900 }), svg.querySelector(".board").animate([
+    { transform: "none", offset: 0 }, { transform: "none", offset: .4 }, { transform: "scale(.93)", offset: .5, easing: "ease-out" }, { transform: "scale(1.04)", offset: .7, easing: "ease-in-out" }, { transform: "none" },
+  ], { duration: 900 })],
   라이프: (svg) => [svg.querySelector(".heart").animate([
     { transform: "none" }, { transform: "scale(1.16)", offset: .18, easing: "ease-in" }, { transform: "scale(.96)", offset: .4, easing: "ease-out" },
     { transform: "scale(1.1)", offset: .58, easing: "ease-in" }, { transform: "none" },
@@ -247,10 +256,10 @@ export const ICON_MOTIONS = {
     { transform: "translate(0px, 0px) rotate(-360deg)" },
   ], { duration: 1500 })),
 };
-// `turn(i, head, still)`은 i번 페이지를 연다. `toCalendar(day)`는 시장 페이지 지수 탭의 이벤트 캘린더에서 거래일 `day`의 장을 연다. `toLife()`는 라이프 페이지를 연다.
-// 셋 다 리포트 화면에서만 만든다.
-export let turn = null, toCalendar = null, toLife = null;
-const unturn = () => { turn = toCalendar = toLife = null; };
+// `turn(i, head, still)`은 i번 페이지를 연다. `toCalendar(day)`는 시장 페이지 지수 탭의 이벤트 캘린더에서 거래일 `day`의 장을 연다. `toLife()`는 라이프 페이지를, `toGoal(id)`는 목표 페이지를 열고 그 목표를 펼친다.
+// 넷 다 리포트 화면에서만 만든다.
+export let turn = null, toCalendar = null, toLife = null, toGoal = null;
+const unturn = () => { turn = toCalendar = toLife = toGoal = null; };
 // 화면 아래 바로가기 알약에 페이지마다 단추를 두고 `turn`을 돌려준다. 페이지가 하나뿐이면(본인이 아닌 화면) 알약을 띄우지 않는다. 단추를 누르면 그 페이지만 보여 주고, 페이지 맨 위로 옮긴다.
 // 보고 있는 페이지의 단추를 다시 누르면 페이지 맨 위로 부드럽게 옮기고 단추의 아이콘을 다시 움직인다.
 // 보고 있는 페이지 이름(`page`)은 `history.state`에 적어, 뒤로 가기와 새로 고침으로 돌아와도 그 페이지를 연다.
@@ -313,8 +322,8 @@ export function jump(pages, names) {
       if (page >= 0) wave(i);
       page = i;
       pageName.textContent = names[i];
-      // 홈과 라이프는 지수와 관계없는 페이지라 머리 상자에 지수 단추와 시세를 두지 않는다.
-      masthead.classList.toggle("plain", [HOME, LIFE].includes(names[i]));
+      // 홈과 목표, 라이프는 지수와 관계없는 페이지라 머리 상자에 지수 단추와 시세를 두지 않는다.
+      masthead.classList.toggle("plain", [HOME, GOAL, LIFE].includes(names[i]));
       stick();
       history.replaceState({ ...history.state, page: names[i] }, "");
     }
