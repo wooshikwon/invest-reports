@@ -1,6 +1,7 @@
 // @ts-nocheck
 import "./home-view.css";
-import { toLife } from "./report";
+import { goalRows } from "./goal-figures";
+import { toGoal, toLife } from "./report";
 import { ASSET_LOOK, CALENDAR, CARET, CHECK, CHEVRON, askList, assetDay, assetMoney, assetRemember, assetRow, assetSum, assetText, assetUnits, assetView, assetWhole, dateSheet, hush, read, wasRead } from "./asset-view";
 import { homeAsk } from "../shared/account";
 import { gaugeCard, indexInk } from "../shared/card";
@@ -19,7 +20,7 @@ import { WEATHER, weather } from "./weather-view";
 // 홈 조각. 홈의 글씨와 그림은 모두 이 파일과 날씨 블록(`weather-view.ts`)에 있고, 공개 화면(`home.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 빌드는 이 파일과 `home-view.css`를 `assets/home-view-*.js`·`assets/home-view-*.css`로 따로 낸다. 금액·날짜 글씨와 종목 줄은 투자 조각(`asset-view.ts`)의 것을 쓴다.
 // 홈 값의 뜻(거래, 분류, 잔고, 카드 미결제액, 거래 예정)은 claude-svr의 home-agent가 정하고, 이 파일은 고른 기간의 합계와 그림에 쓰는 누적 지출, 지금 총자산만 셈한다.
-// 홈 페이지(`homePage`)는 오늘 브리핑, 한 주씩 넘기는 달력과 고른 날짜의 날씨와 할 일, 메모, 일정 제안, 어젯밤 수면과 이번 주 운동, 이번 주 술, 챙기는 사람의 가장 가까운 생일이나 약속, 고른 날짜의 거래와 거래 예정, 내 자산, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
+// 홈 페이지(`homePage`)는 오늘 브리핑, 한 주씩 넘기는 달력과 고른 날짜의 날씨와 할 일, 메모, 일정 제안, 진행 중인 목표(`goal-figures.ts`), 어젯밤 수면과 이번 주 운동, 이번 주 술, 챙기는 사람의 가장 가까운 생일이나 약속, 고른 날짜의 거래와 거래 예정, 내 자산, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
 const won = (v) => `${v < 0 ? "−" : ""}${assetMoney(v, "KRW")}`;
 // 막대 위의 짧은 금액. 만 원부터는 만 단위, 억 원부터는 억 단위로 쓰고, 백만 원 미만과 억 단위는 소수 첫째 자리까지 쓰며 그 아래는 버린다.
 const brief = (v) => v < 1e4 ? v.toLocaleString("ko-KR") : v < 1e6 ? `${Math.floor(v / 1e3) / 10}만` : v < 1e8 ? `${Math.floor(v / 1e4).toLocaleString("ko-KR")}만` : `${Math.floor(v / 1e7) / 10}억`;
@@ -580,7 +581,7 @@ export function homePage(page, feed) {
     if (view.day === before || !weeks.includes(weekOf(view.day))) view.day = today;
     const calendar = `<div class="notices"></div><div class="home-brief"></div><div class="month"><button type="button" class="prev" aria-label="앞 주">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 주">${CARET}</button></div>`
       + `<div class="home-key"><button type="button" class="today" hidden>오늘 보기</button><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>거래 예정</span></p></div><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><div class="home-day"><h3></h3>${WEATHER}<div class="list"></div><div class="home-notes"></div></div>`;
-    const below = `${data.plans.length ? '<div class="plans"></div>' : ""}<h2>라이프</h2><div class="home-life">${living(data.life, today)}</div><h2>거래</h2><div class="home-trades"></div><div class="home-assets"></div><button type="button" class="asset-trades">자산 상세 내역${CHEVRON}</button>`
+    const below = `${data.plans.length ? '<div class="plans"></div>' : ""}${goalRows(data.goals)}<h2>라이프</h2><div class="home-life">${living(data.life, today)}</div><h2>거래</h2><div class="home-trades"></div><div class="home-assets"></div><button type="button" class="asset-trades">자산 상세 내역${CHEVRON}</button>`
       + (data.reviews.length ? '<h2>확인할 거래</h2><div class="reviews"></div>' : "");
     const asked = data.plans.findIndex((p) => p.id === seat.plan);
     view.plans = Math.max(view.plans, asked + 1);
@@ -617,6 +618,11 @@ export function homePage(page, feed) {
     if (hit(".tile")) {
       feelPress();
       return toLife();
+    }
+    const goal = hit("[data-goal]");
+    if (goal) {
+      feelPress();
+      return toGoal(+goal.dataset.goal);
     }
     const step = hit(".month button");
     if (step) return box.go(weeks.indexOf(weekOf(view.day)) + (step.classList.contains("next") ? 1 : -1));
