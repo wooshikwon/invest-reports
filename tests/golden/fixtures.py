@@ -156,7 +156,7 @@ def home() -> dict:
                 "group": f"g-{name}" if kind in ("spend", "income") else ""}
                for i, (date, time, kind, source, name, category, amount) in enumerate(HOME_ENTRIES)]
     return home_sums({
-        "version": 1, "time": NOW.astimezone(KST).isoformat(), "notices": [],
+        "version": 1, "time": NOW.astimezone(KST).isoformat(), "notices": [], "alarms": [],
         "accounts": [{"id": "a1", "name": "생활비 통장", "balance": 2345600, "asOf": f"{TODAY}T18:52:00+09:00"},
                      {"id": "a2", "name": "저축 통장", "balance": 12500000, "asOf": "2026-11-10T21:00:00+09:00"}],
         "cards": [{"id": "c1", "name": "카드 하나", "unpaid": 457600, "detail": True, "asOf": f"{TODAY}T18:52:00+09:00"},
@@ -625,6 +625,16 @@ class Talk:
                 "screens": [self.card(one, rev) for one in sorted({*deck, *(turn["screen"] for turn in turns if turn["screen"])}, reverse=True)], "deck": deck}
 
 
+# 푸시로 받을 알림의 종류(`POST /push`의 `kinds`).
+KINDS = [{"kind": "ask", "title": "확인할 일", "text": "답이 필요한 것을 물어요.", "on": True}, {"kind": "money", "title": "미납과 잔고 부족", "text": "통장 잔고가 모자라면 알려요.", "on": True},
+         {"kind": "job", "title": "예약 작업", "text": "맡긴 작업의 결과를 알려요.", "on": True}, {"kind": "news", "title": "종목 뉴스 업데이트", "text": "기사 제목을 모아 알려요.", "on": False}]
+
+
+def alarm(id: str, kind: str, title: str, text: str, view: str, at: str, read: bool = False, open: bool = False) -> dict:
+    """홈 값 `alarms`의 알림 하나."""
+    return {"id": id, "kind": kind, "title": title, "text": text, "view": view, "at": at, "read": read, "open": open}
+
+
 PUSH_KEY = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
 
 
@@ -846,7 +856,10 @@ def home_act(kept: dict, body: str) -> dict:
             if e["group"] == group:
                 e["category"] = category
         kept["reviews"] = [one for one in kept["reviews"] if one["group"] != group or one["regular"]]
-    if asked["action"] == "review":
+    if asked["action"] == "alarm":
+        for one in kept["alarms"]:
+            one["read"] = one["read"] or one["id"] in asked["ids"]
+    elif asked["action"] == "review":
         one = next(one for one in kept["reviews"] if one["id"] == asked["id"])
         kept["reviews"].remove(one)
         if asked["decision"] == "approve" and asked["category"]:

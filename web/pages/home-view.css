@@ -201,5 +201,6 @@
 .alert-tabs .pick:first-child { padding-top: 20px; }
 .alert-tabs .pick h3 .lamp { display: inline-block; margin-right: 8px; box-shadow: none; vertical-align: 2px; }
 .alert-tabs .pick.read .text { opacity: .45; }
+.alert-tabs .pick p { white-space: pre-line; }
 .alert-tabs .issue-asof { margin-top: 14px; }
 .alert-tabs .empty { margin-top: 20px; }

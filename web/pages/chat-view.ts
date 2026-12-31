@@ -14,7 +14,7 @@ import { MODE, wake } from "../shared/voice";
 // 두 모드는 같은 대화(`chat-core.ts`)와 같은 A2UI 화면(`chat-screen.ts`)을 쓴다. 화면 아래 줄(`.chat-row`)의 왼쪽 끝에는 뒤로가기 단추를, 가운데와 오른쪽에는 모드마다의 단추(`tools`)를 둔다.
 // 왼쪽으로 밀거나 제목 띠의 목록 단추를 누르면 대화의 목록이 있는 사이드바(`chat-side.ts`)를 연다. 오른쪽으로 밀면 뒤로 간다.
 // 자판이 올라오면 화면을 자판 위에 남은 높이에 맞춘다(`typing`).
-export function chatPage(page, { signal, mode, id, state, deny }) {
+export function chatPage(page, { signal, mode, id, state, talk, deny }) {
   const feed = homeFeed(signal, () => {}, () => {}), row = Object.assign(document.createElement("div"), { className: "chat-row" }), bar = document.getElementById("issue-bar");
   const back = document.querySelector("button.back");
   let view = null;
@@ -50,5 +50,6 @@ export function chatPage(page, { signal, mode, id, state, deny }) {
   beat(1, core.renew, () => true, signal)();
   room();
   enter(mode, true);
+  core.talk = talk;
   core.send({ kind: "open" }, { id, state });
 }

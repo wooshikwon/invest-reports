@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { account, assetSaved, homeAsk } from "./account";
+import { locked } from "./device";
 import { beat } from "./live";
 import { rolled } from "./roll";
 import { feelPress } from "./telegram";
@@ -51,6 +52,14 @@ const act = (body) => {
   return sent.then((data) => { turn(-1); return waiting ? last.then(() => true) : (take(data), true); },
     (error) => { turn(-1); return (waiting ? last : load()).then(() => error.message); });
 };
+// 푸시를 눌러 연 문서는 주소에 그 알림의 번호(`alarm`)가 있다. 번호를 주소에서 빼고 읽은 알림으로 적는다. 로그인 상자가 뜨면 로그인해 다시 연 문서가 적는다.
+export function initAlarm() {
+  const params = new URLSearchParams(location.search), id = params.get("alarm");
+  if (!id || locked()) return;
+  params.delete("alarm");
+  history.replaceState(history.state, "", `?${params}`);
+  act({ action: "alarm", ids: [id] });
+}
 // 받은 홈 값은 `heard(data)`로, 받지 못한 이유와 오류는 `lost(why, error)`로 넘긴다. 본인이 아니라고 답하면(403) `data`는 `null`이고 받아 둔 값을 지운다.
 export function homeFeed(signal, heard, lost) {
   const ear = { heard, lost };

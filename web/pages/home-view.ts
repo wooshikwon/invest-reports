@@ -12,7 +12,7 @@ import { beat } from "../shared/live";
 import { slider, tabLine, toast } from "../shared/motion";
 import { shrink } from "../shared/photo";
 import { roll } from "../shared/roll";
-import { descend, key, life, visit } from "../shared/route";
+import { descend, follow, key, life, visit } from "../shared/route";
 import { DIMS, legend, nearest, onTap, shape } from "../shared/svg";
 import { feelPress, feelSlide, tg } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
@@ -881,34 +881,39 @@ const holding = (data, stock, view) => {
     + `<button type="button" class="asset-more" aria-expanded="${view.open}">${view.open ? "접기" : "자세히 보기"}${CARET}</button><div class="asset-parts"${view.open ? "" : " hidden"}>${part("은행 잔고", bank)}${part("출금 전 카드 사용액", owed, stock && view.minus)}${held}</div>`;
 };
 
-// 알림 목록. 은행·카드 알림(대금 미납, 잔고 부족), 두 지수의 투자 알림, 오래된 값 알림 순서다.
+// 알림 목록. 두 지수의 주문 요청과 게이트 상태가 먼저이고, 서버의 알림이 최근 것부터 그 뒤를 잇는다. 급한 정도는 제목 앞 신호등 색으로 쓴다. 답을 기다리는 물음은 주황색이다.
+// `view`는 누르면 여는 화면의 주소 값이다. 비어 있으면 홈을 연다.
 const alerts = (data, stock) => {
-  const money = (late) => data.notices.filter((n) => (n.kind === "stale") === late).map((n) => ({ id: n.id, link: `data-month="${n.date.slice(0, 7)}"`,
-    color: NOTICE[n.kind]?.[0] || "orange", name: NOTICE[n.kind]?.[1] || "알림", text: n.text, foot: since(n) }));
   const asks = Object.keys(INDEX_NAME).flatMap((index) => (stock ? askList(stock, index) : [])).filter((c, i, list) => list.findIndex(({ ask }) => ask === c.ask) === i)
-    .map((c) => ({ ...c, id: c.ask, link: `data-index="${c.index}"`, foot: slashDay(c.ask.slice(0, 10)) + (c.both ? Object.keys(INDEX_NAME) : [c.index]).map((index) => `<span class="ticker">${INDEX_NAME[index]}</span>`).join("") }));
-  return [...money(false), ...asks, ...money(true)];
+    .map((c) => ({ ...c, id: c.ask, read: wasRead(c.ask), foot: slashDay(c.ask.slice(0, 10)) + (c.both ? Object.keys(INDEX_NAME) : [c.index]).map((index) => `<span class="ticker">${INDEX_NAME[index]}</span>`).join("") }));
+  return [...asks, ...data.alarms.map((one) => ({ ...one, name: assetText(one.title), color: one.open ? "orange" : one.kind === "money" ? "red" : "", foot: since(one) }))];
 };
 // 읽지 않은 알림이 있으면 머리 상자의 알림 단추에 빨간 점(`new`)을 붙인다.
 export const ring = (data, stock) => {
-  const bell = document.querySelector(".alert-bell"), fresh = alerts(data, stock).some(({ id }) => !wasRead(id));
+  const bell = document.querySelector(".alert-bell"), fresh = alerts(data, stock).some((one) => !one.read);
   bell?.classList.toggle("new", fresh);
   bell?.setAttribute("aria-label", fresh ? "알림, 읽지 않은 알림 있음" : "알림");
 };
-// 알림 화면의 알림 탭(`page`)을 그리는 함수를 돌려준다. 급한 정도는 제목 앞 신호등 색으로 쓰고, 누른 알림은 읽은 알림으로 적어 흐리게 쓴다.
-// 투자 알림을 누르면 그 지수의 거래 내역 화면을, 은행·카드 알림을 누르면 알림에 적힌 달의 자산 상세 내역 화면을 연다.
-export function alertsPage(page) {
+// 알림 화면의 알림 탭(`page`)을 그리는 함수를 돌려준다. 목록을 보이면 모두 읽은 것으로 적고, 이 화면을 열기 전에 읽은 알림만 흐리게 쓴다(`fresh`).
+// 주문 요청과 게이트를 누르면 그 지수의 거래 내역 화면을, 다른 알림을 누르면 알림에 적힌 화면을 연다.
+export function alertsPage(page, feed) {
+  const fresh = new Set();
   page.addEventListener("click", (event) => {
     const one = event.target.closest(".pick");
     if (!one) return;
     feelPress();
-    read(one.dataset.id);
-    if (one.dataset.index) visit(key, { trades: one.dataset.index }); else descend({ ledger: one.dataset.month });
+    if (one.dataset.index) visit(key, { trades: one.dataset.index }); else follow(one.dataset.view);
   });
   return ({ data, stock }) => {
-    const list = alerts(data, stock).map(({ id, link, color, name, text, foot }) => `<div class="pick${wasRead(id) ? " read" : ""}" role="button" tabindex="0" data-id="${id}" ${link}><div class="text"><h3><i class="lamp ${color}"></i>${name}</h3><p>${assetText(text)}</p><div class="age">${foot}</div></div></div>`);
+    const list = alerts(data, stock), unread = list.filter((one) => !one.read && !fresh.has(one.id));
+    unread.forEach(({ id }) => fresh.add(id));
+    const rows = list.map(({ id, index, view, color, name, text, foot }) => `<div class="pick${fresh.has(id) ? "" : " read"}" role="button" tabindex="0" ${index ? `data-index="${index}"` : `data-view="${view}"`}>`
+      + `<div class="text"><h3>${color && `<i class="lamp ${color}"></i>`}${name}</h3><p>${assetText(text)}</p><div class="age">${foot}</div></div></div>`);
     const wait = stock ? "" : `<p class="issue-asof">${stock === null ? "투자 알림을 받지 못했어요" : "투자 알림을 불러오고 있어요"}</p>`;
-    page.innerHTML = `${wait}${list.length ? `<div class="issue-list">${list.join("")}</div>` : stock ? '<div class="empty">새 알림이 없어요</div>' : ""}`;
+    page.innerHTML = `${wait}${rows.length ? `<div class="issue-list">${rows.join("")}</div>` : stock ? '<div class="empty">새 알림이 없어요</div>' : ""}`;
+    const [asks, told] = [unread.filter((one) => one.ask), unread.filter((one) => !one.ask)];
+    asks.forEach(({ id }) => read(id));
+    if (told.length) feed.act({ action: "alarm", ids: told.map(({ id }) => id) });
   };
 }
 

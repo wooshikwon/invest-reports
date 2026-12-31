@@ -77,6 +77,11 @@ def tight(server):
     value["notices"] = [{"id": "n-unpaid", "kind": "unpaid", "text": "카드 하나 대금 498,200원이 결제일에 다 빠져나가지 않았어요. 남은 금액은 120,000원이에요.", "date": "2026-11-16", "at": "2026-11-17T00:03:12+09:00"},
                         {"id": "n-short", "kind": "short", "text": "11월 25일 카드 하나 대금보다 생활비 통장 잔고가 적어요.", "date": "2026-11-25", "at": "2026-11-20T09:13:05+09:00"},
                         {"id": "n-stale", "kind": "stale", "text": "카드 하나의 값이 사흘 넘게 들어오지 않았어요.", "date": "2026-11-12", "at": "2026-11-20T00:03:09+09:00"}]
+    value["alarms"] = [fixtures.alarm("ask:7", "ask", "식사 기록", "이 식당에서 먹었나요?", "", "2026-11-20T12:40:00+09:00", open=True),
+                       fixtures.alarm("job:3", "job", "저녁 자리 찾기", "자리가 났어요.\n일요일 19:30, 두 명이에요.", "chat=1&talk=2", "2026-11-20T10:02:00+09:00"),
+                       fixtures.alarm("news:1", "news", "나스닥 종목 뉴스 2건", "· 첫 기사\n· 둘째 기사", "tgWebAppStartParam=news-nasdaq", "2026-11-20T09:30:00+09:00"),
+                       fixtures.alarm("n-short:2026-11-20", "money", "잔고 부족", "11월 25일 카드 하나 대금보다 생활비 통장 잔고가 적어요.", "ledger=2026-11", "2026-11-20T09:13:05+09:00"),
+                       fixtures.alarm("move:1", "move", "나스닥 100 +3.10%", "정규장 값이 3% 넘게 움직였어요.", "tgWebAppStartParam=nasdaq", "2026-11-19T23:10:00+09:00", read=True)]
     value["accounts"][0]["balance"], value["cards"][0]["unpaid"], value["upcoming"][0]["amount"] = 1234567890, 123456789, 123456789
     value["entries"] += [{"id": "x1", "date": "2026-11-11", "time": "11:11", "kind": "spend", "source": "c1", "name": "이름이 아주 길어서 한 줄에 다 들어가지 않는 가맹점", "category": "확인 필요", "item": "이름이 아주 길어서 한 줄에 다 들어가지 않는 산 물건 이름 외 12개", "amount": 123456789, "group": "g-x1"},
                          {"id": "x2", "date": "2026-11-11", "time": "11:12", "kind": "income", "source": "a1", "name": "큰 입금", "category": "기타 수입", "item": "", "amount": 987654321, "group": "g-x2"}]
@@ -1274,41 +1279,55 @@ def alerts(t: Bench) -> None:
     pick = page.locator(".alert-tabs .pick")
     titles = pick.locator("h3").all_inner_texts()
     t.check("종 단추는 문서를 다시 열지 않고 알림 화면을 연다", page.evaluate("window.__same") == 1 and page.locator("#issue-bar").inner_text() == "알림" and not any("app.html" in request.url for request in page.requests[asked:]))
-    t.check("은행·카드 알림, 투자 알림, 오래된 값 순서이고 답할 것은 없다", titles[:2] == ["카드 대금 미납", "잔고 부족"] and titles[-1:] == ["오래된 값"] and not any("제안" in title or "확인" in title for title in titles) and "옵티마이저 게이트" in titles and "조건부 게이트" in titles, titles)
+    gates = [title for title in titles if "게이트" in title or "주문 요청" in title]
+    t.check("주문 요청과 게이트, 최근 알림 순서다", gates and titles == gates + [one["title"] for one in server.home["alarms"]], titles)
     ages = pick.locator(".age").all_inner_texts()
-    t.check("알림 화면에도 같은 날짜와 시각을 쓴다", ages[:2] + ages[-1:] == times and not any("." in age for age in ages), ages)
+    t.check("알림마다 날짜와 시각을 쓴다", ages[len(gates):] == ["11/20 12:40", "11/20 10:02", "11/20 09:30", "11/20 09:13", "11/19 23:10"], ages)
     t.check("투자 알림에는 지수 이름이 붙는다", pick.filter(has_text="옵티마이저 게이트").locator(".ticker").all_inner_texts() == ["나스닥"] and pick.filter(has_text="조건부 게이트").locator(".ticker").all_inner_texts() == ["바이오"])
+    lamps = [pick.filter(has_text=name).locator(".lamp").evaluate_all("(list) => list.map((node) => node.className)") for name in ("식사 기록", "잔고 부족", "저녁 자리 찾기")]
+    t.check("답할 물음은 주황색, 돈 알림은 빨간색이고 나머지는 색이 없다", lamps == [["lamp orange"], ["lamp red"], []], lamps)
     capture.settle(page)
     line = pick.nth(1).evaluate("(node) => [getComputedStyle(node).borderTopWidth, getComputedStyle(node).backgroundColor]")
     t.check("알림은 상자 없이 선으로 가른다", line == ["1px", "rgba(0, 0, 0, 0)"], line)
+    marked = lambda: [body["ids"] for path, body in server.home_asked if path == "/act" and body.get("action") == "alarm"]
+    t.check("화면을 열면 읽지 않은 알림을 한 번에 읽은 것으로 적는다", marked() == [["ask:7", "job:3", "news:1", "n-short:2026-11-20"]] and all(one["read"] for one in server.home["alarms"]), marked())
+    faded = page.locator(".alert-tabs .pick.read h3")
+    t.check("열기 전에 읽은 알림만 흐리다", faded.all_inner_texts() == ["나스닥 100 +3.10%"] and float(faded.locator("..").evaluate("(node) => getComputedStyle(node).opacity")) < .6, faded.all_inner_texts())
     tabs = page.locator(".alerts-page .tabline button")
     t.check("알림과 설정 두 탭", tabs.all_inner_texts() == ["알림", "설정"] and tabs.nth(0).get_attribute("class") == "on", tabs.all_inner_texts())
     t.shot(page, "alerts-390", True)
     server.home["accounts"][0]["balance"] += 1000
     tabs.nth(1).click()
     capture.settle(page, 900)
+    switches = page.locator(".alerts-page .switch")
     box, track = page.locator(".alert-tabs .rows").bounding_box(), page.locator(".alert-tabs .track").bounding_box()
     spare = track["y"] + track["height"] - box["y"] - box["height"]
-    t.check("설정 탭으로 넘긴다", tabs.nth(1).get_attribute("class") == "on" and box["x"] >= 0 and box["x"] + box["width"] <= 390 and page.locator(".alerts-page .switch").count() == 5, box)
+    t.check("설정 탭으로 넘긴다", tabs.nth(1).get_attribute("class") == "on" and box["x"] >= 0 and box["x"] + box["width"] <= 390, box)
+    t.check("종류마다 켠 상태를 보인다", [one.get_attribute("aria-checked") for one in switches.all()] == ["true", "true", "true", "false"], switches.count())
     t.check("설정 탭의 높이가 줄에 맞는다", -1 < spare < 60, spare)
+    switches.nth(3).click()
+    capture.settle(page, 300)
+    t.check("누른 종류만 켠다", switches.nth(3).get_attribute("aria-checked") == "true" and [one["on"] for one in server.kinds] == [True] * 4, server.kinds)
+    server.home_status = 503
+    switches.nth(0).click()
+    capture.settle(page, 300)
+    t.check("적지 못하면 되돌리고 이유를 쓴다", switches.nth(0).get_attribute("aria-checked") == "true" and "연결하지 못했어요" in page.locator(".alerts-page .note[role=alert]:visible").last.inner_text())
+    server.home_status = None
     t.shot(page, "alerts-set-390")
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
     t.check("새 값을 받아도 보던 탭에 머문다", tabs.nth(1).get_attribute("class") == "on" and page.locator(".alert-tabs .track").evaluate("(node) => node.scrollLeft") > 300)
     tabs.nth(0).click()
     capture.settle(page, 900)
-    pick.filter(has_text="카드 대금 미납").click()
+    pick.filter(has_text="잔고 부족").click()
     capture.settle(page)
-    t.check("미납 알림은 그 달의 자산 상세 내역 화면을 연다", page.locator(".ledger h3").inner_text() == "11월 전체", page.locator(".ledger h3").inner_text())
+    t.check("잔고 알림은 그 달의 자산 상세 내역 화면을 연다", page.locator(".ledger h3").inner_text() == "11월 전체", page.locator(".ledger h3").inner_text())
     order = [top(selector) for selector in (".ledger h3", ".ledger .home-total", ".ledger .tabline", ".home-charts", ".home-entries", ".home-regulars")]
     t.check("기간 이름, 합계, 그림 탭, 그림, 거래 순서", order == sorted(order), order)
     t.shot(page, "ledger-alerts-390", True)
     page.locator("button.back").click()
     capture.settle(page)
-    t.check("자산 상세 내역에서 뒤로 가면 알림 화면", page.locator("#issue-bar").inner_text() == "알림" and pick.count() == len(titles), pick.count())
-    faded = page.locator(".alert-tabs .pick.read h3")
-    t.check("누른 알림만 흐려진다", faded.all_inner_texts() == ["카드 대금 미납"] and float(faded.locator("..").evaluate("(node) => getComputedStyle(node).opacity")) < .6, faded.all_inner_texts())
-    t.shot(page, "alerts-read-390")
+    t.check("자산 상세 내역에서 뒤로 가면 알림 화면이고 읽은 알림은 흐리다", page.locator("#issue-bar").inner_text() == "알림" and pick.count() == len(titles) == faded.count(), (pick.count(), faded.count()))
     pick.filter(has_text="조건부 게이트").click()
     page.wait_for_load_state("networkidle")
     capture.settle(page)
@@ -1319,32 +1338,55 @@ def alerts(t: Bench) -> None:
         capture.settle(page)
         seen = page.locator("#issue-bar").inner_text() if want == "알림" else page.locator("nav.jump button.on").inner_text().strip()
         t.check(f"거래 내역 화면에서 뒤로 가면 {want}", seen == want, seen)
-    t.check("하나라도 읽지 않았으면 빨간 점이 남는다", soon(page, fresh))
-    for i in range(len(titles)):
-        bell(page)
-        if "read" in pick.nth(i).get_attribute("class").split():
-            page.locator("button.back").click()
-            capture.settle(page)
-            continue
-        pick.nth(i).click()
-        page.wait_for_load_state("networkidle")
-        capture.settle(page)
-        for _ in range(2):
-            if page.locator("button.back").is_visible():
-                page.locator("button.back").click()
-            else:
-                page.go_back()
-            page.wait_for_load_state("networkidle")
-            capture.settle(page)
-    t.check("다 읽으면 빨간 점이 없다", not fresh() and page.locator(".alert-bell").get_attribute("aria-label") == "알림")
-    t.check("읽은 기록에는 알림의 번호만 있다", "미납" not in stored(page) and "498,200" not in stored(page))
-    server.home["notices"].append({"id": "n-new", "kind": "short", "text": "새로 생긴 알림이에요.", "date": "2026-11-26", "at": "2026-11-21T08:03:00+09:00"})
+    t.check("다 읽으면 빨간 점이 없다", soon(page, lambda: not fresh()) and page.locator(".alert-bell").get_attribute("aria-label") == "알림")
+    t.check("기기에는 알림의 글이 없다", not any(word in stored(page) for word in ("미납", "자리가 났어요", "첫 기사")))
+    server.home["alarms"].insert(0, fixtures.alarm("n-new", "money", "잔고 부족", "새로 생긴 알림이에요.", "ledger=2026-11", "2026-11-21T08:03:00+09:00"))
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("새 알림이 오면 빨간 점이 다시 붙는다", fresh())
+    t.check("새 알림이 오면 빨간 점이 다시 붙는다", soon(page, fresh))
     context.close()
 
-    server, context, page = t.open(setup=lambda server: server.home.update(notices=[]), broken=True)
+
+def alert_ways(t: Bench) -> None:
+    """알림을 누르거나 푸시로 열 때의 화면과, 푸시로 연 알림의 읽음."""
+    server, context, page = t.open(setup=tight)
+    pick = page.locator(".alert-tabs .pick")
+    here = lambda: page.locator("nav.jump button.on").inner_text().strip()
+    bell(page)
+    pick.filter(has_text="식사 기록").click()
+    capture.settle(page)
+    t.check("물음의 알림은 답할 카드가 있는 홈을 연다", here() == "홈" and page.locator(".home-asks").is_visible(), here())
+    page.go_back()
+    capture.settle(page)
+    pick.filter(has_text="저녁 자리 찾기").click()
+    capture.settle(page)
+    opened = lambda: [body.get("talk") for path, body in server.home_asked if path == "/chat" and body.get("kind") == "open"]
+    t.check("예약 작업의 알림은 그 작업의 대화를 연다", page.locator("#issue-bar").inner_text() == "대화" and opened() == [2], opened())
+    page.locator("button.back").click()
+    capture.settle(page)
+    with page.expect_navigation():
+        pick.filter(has_text="종목 뉴스 2건").click()
+    capture.settle(page)
+    tab = page.locator(".page:visible .tabline button.on").first
+    t.check("뉴스 알림은 시장의 뉴스 탭을 연다", here() == "시장" and tab.inner_text() == "뉴스", (here(), tab.inner_text()))
+    page.go_back()
+    page.wait_for_load_state("networkidle")
+    capture.settle(page)
+    t.check("시장에서 뒤로 가면 알림 화면", page.locator("#issue-bar").inner_text() == "알림", page.locator("#issue-bar").inner_text())
+    context.close()
+
+    server, context, page = t.open(setup=tight)
+    server.home_asked.clear()
+    page.goto(f"{capture.APP}?chat=1&talk=2&alarm=job%3A3", wait_until="networkidle")
+    capture.settle(page)
+    marked = [body["ids"] for path, body in server.home_asked if path == "/act" and body.get("action") == "alarm"]
+    t.check("푸시로 열면 그 알림만 읽은 것으로 적고 주소에서 번호를 뺀다", marked == [["job:3"]] and "alarm" not in page.url and opened() == [2], (marked, page.url, opened()))
+    page.goto(f"{capture.APP}?tgWebAppStartParam=trades-biotech&alarm=remind%3A1", wait_until="networkidle")
+    capture.settle(page)
+    t.check("거래 알림의 푸시는 그 지수의 거래 내역을 연다", page.locator("#issue-bar").inner_text() == "바이오 거래 내역", page.locator("#issue-bar").inner_text())
+    context.close()
+
+    server, context, page = t.open(broken=True)
     bell(page)
     text = page.locator(".alert-tabs").inner_text()
     t.check("계좌 요약을 받지 못하면 투자 알림을 받지 못했다고 쓴다", "투자 알림을 받지 못했어요" in text and "새 알림이 없어요" not in text, text)
@@ -3518,20 +3560,20 @@ def device(t: Bench) -> None:
     capture.settle(page)
     page.locator(".alerts-page .tabline button").nth(1).click()
     capture.settle(page, 900)
-    flip, trial = page.locator(".device .switch"), page.locator(".device .plain")
+    flip, trial = page.locator(".device .switch").first, page.locator(".device .plain")
     pushed = lambda: [body for path, body in server.home_asked if path == "/push"]
     t.check("푸시를 켜기 전에는 시험 알림을 보낼 수 없다", flip.get_attribute("aria-checked") == "false" and trial.is_disabled())
     page.evaluate("window.__deny = 1")
     flip.click()
     capture.settle(page, 300)
-    t.check("알림을 허용하지 않으면 켜지 않고 방법을 쓴다", flip.get_attribute("aria-checked") == "false" and "설정 → 알림" in page.locator(".device .note").inner_text(), page.locator(".device .note").inner_text())
+    t.check("알림을 허용하지 않으면 켜지 않고 방법을 쓴다", flip.get_attribute("aria-checked") == "false" and "설정 → 알림" in page.locator(".device .note").first.inner_text(), page.locator(".device .note").first.inner_text())
     page.evaluate("window.__deny = 0")
     flip.click()
     capture.settle(page, 300)
     t.check("켜면 받을 주소와 키를 맡긴다", flip.get_attribute("aria-checked") == "true" and pushed()[-1] == {"do": "add", "endpoint": "https://web.push.apple.com/try", "key": "p", "auth": "a"} and page.evaluate("window.__sub") == [65, True], pushed())
     trial.click()
     capture.settle(page, 300)
-    t.check("시험 알림을 부탁한다", pushed()[-1] == {"do": "trial"} and page.locator(".device .note").inner_text() == "10초 뒤에 보내요.", pushed())
+    t.check("시험 알림을 부탁한다", pushed()[-1] == {"do": "trial"} and page.locator(".device .note").first.inner_text() == "10초 뒤에 보내요.", pushed())
     t.shot(page, "door-push-390")
     flip.click()
     capture.settle(page, 300)
@@ -3590,7 +3632,7 @@ def device_again(t: Bench) -> None:
     capture.settle(page)
     page.locator(".alerts-page .tabline button").nth(1).click()
     capture.settle(page, 900)
-    t.check("텔레그램에서는 등록 코드와 등록한 기기를 보인다", page.locator(".device .joined span").all_inner_texts() == ["11/18 09:05"] and page.locator(".device .switch").count() == 0, page.locator(".device").inner_text())
+    t.check("텔레그램에서는 등록 코드와 등록한 기기를 보인다", page.locator(".device .joined span").all_inner_texts() == ["11/18 09:05"] and page.locator(".device").first.locator(".switch").count() == 0, page.locator(".device").first.inner_text())
     page.locator("[data-code]").click()
     page.locator(".device .code:visible").wait_for()
     t.check("코드는 네 자리씩 띄어 쓴다", page.locator(".device .code b").inner_text() == "1234 5678" and "10분" in page.locator(".device .code").inner_text(), page.locator(".device .code").inner_text())
@@ -3610,7 +3652,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, living, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, living, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:

@@ -87,7 +87,7 @@ class Server:
         self.news_down = False
         self.moves = fixtures.moves()
         self.news_asked = []
-        self.home, self.links, self.home_status, self.home_asked, self.prefs = fixtures.home(), fixtures.links(), None, [], {}
+        self.home, self.links, self.home_status, self.home_asked, self.kinds = fixtures.home(), fixtures.links(), None, [], [dict(kind) for kind in fixtures.KINDS]
         self.chat, self.device = fixtures.Talk(), fixtures.Device()
 
     def file(self, path: str, overlay: dict) -> bytes | None:
@@ -125,12 +125,6 @@ class Server:
             if url.startswith(ASSET_URL):
                 if request.method == "OPTIONS":
                     return route.fulfill(status=204, headers=JSON_HEAD)
-                if urlparse(url).path == "/alerts":
-                    body = json.loads(request.post_data)
-                    if json.loads(parse_qs(body["initData"]).get("user", ["{}"])[0]).get("id") != 1:
-                        return route.fulfill(status=403, body="", headers=JSON_HEAD)
-                    self.prefs.update(body.get("set", {}))
-                    return route.fulfill(status=200, body=json.dumps({"prefs": self.prefs}), headers=JSON_HEAD)
                 if urlparse(url).path == "/device":
                     status, answer = self.device.answer(json.loads(request.post_data))
                     return route.fulfill(status=status, body=json.dumps(answer), headers=JSON_HEAD)
@@ -155,7 +149,9 @@ class Server:
                         return route.fulfill(status=self.home_status or found[0], body=json.dumps(found[1]) if found else "", headers=JSON_HEAD)
                     return route.abort()
                 if path == "/push":
-                    answer = {"key": {"key": fixtures.PUSH_KEY}, "trial": {"after": 10}}.get(body["do"], {})
+                    if body["do"] == "kind" and not self.home_status:
+                        next(one for one in self.kinds if one["kind"] == body["kind"])["on"] = body["on"]
+                    answer = {"key": {"key": fixtures.PUSH_KEY}, "trial": {"after": 10}, "kinds": {"kinds": self.kinds}, "kind": {"kinds": self.kinds}}.get(body["do"], {})
                     return route.fulfill(status=self.home_status or 200, body=json.dumps(answer), headers=JSON_HEAD)
                 if path == "/act" and body.get("do") == "photo":
                     return route.fulfill(status=self.home_status or 200, body=json.dumps({"data": fixtures.photo(body["photo"])}), headers=JSON_HEAD)

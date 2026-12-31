@@ -185,6 +185,7 @@ main.unveil { animation: unveil .2s ease-out; }
 /* 알림 설정 맨 위의 홈 화면 앱 절과 홈 화면 앱의 로그인 상자 */
 .alerts-page .device { margin-bottom: 30px; }
 .alerts-page .device h3 { margin: 0; padding-top: 22px; color: var(--dim); font-size: 13.5px; }
+.alerts-page .device .lead { margin: 6px 0 0; font-size: 13px; }
 .alerts-page .plain, .door .turn { flex: none; padding: 8px 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 13.5px; }
 .alerts-page .plain:disabled, .door .go:disabled { opacity: .4; }
 .alerts-page .code { margin: 14px 0 0; text-align: center; }

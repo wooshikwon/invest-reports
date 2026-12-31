@@ -31,7 +31,7 @@ export let query = new URLSearchParams(location.search);
 // 주소에 `alerts`가 있으면 같은 틀에 알림 화면을 그린다.
 // 주소에 `links`가 있으면 같은 틀에 연결된 서버 화면을, `chat`이 있으면 대화 화면을 그린다.
 // 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 자산 상세 내역 화면을 그린다.
-const started = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || query.get("tgWebAppStartParam") || "";
+const started = query.get("tgWebAppStartParam") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
 export const opened = started.replace(/^news-/, ""), news = opened !== started;
 export const trades = ["nasdaq", "biotech"].find((index) => query.get("trades") === index || (!query.get("r") && opened === `trades-${index}`)) || "";
 export let key = query.get("r") || (trades ? "" : opened);
@@ -54,7 +54,7 @@ export function initHistory() {
 // 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 화면(`alerts`), 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
 const address = (target, more) => {
   const params = new URLSearchParams(location.search);
-  ["issue", "at", "stock", "session", "trades", "news", "ticker", "page", "alerts", "links", "chat", "ledger"].forEach((name) => params.delete(name));
+  ["issue", "at", "stock", "session", "trades", "news", "ticker", "page", "alerts", "links", "chat", "talk", "ledger"].forEach((name) => params.delete(name));
   Object.entries({ r: target, ...more }).forEach(([name, value]) => params.set(name, value));
   return params.toString();
 };
@@ -72,6 +72,16 @@ export const descend = (more, state = {}) => {
   history.replaceState({ ...history.state, y: scrollY }, "");
   history.pushState({ depth: depth + 1, from: key, ...state }, "", `?${address(key, more)}`);
   reshow(false);
+};
+// 알림이 여는 화면. `view`는 주소의 `?` 뒤에 쓰는 값이고, 푸시를 눌러도 같은 값으로 문서를 연다. 비어 있으면 홈을 연다. 홈 값으로 그리는 화면은 그 자리에서 그리고, 시장과 거래 내역 화면은 문서를 다시 연다.
+export const follow = (view) => {
+  const more = Object.fromEntries(new URLSearchParams(view));
+  if (!view) return descend({}, { page: HOME });
+  if (more.chat || more.ledger) return descend(more);
+  history.replaceState({ ...history.state, y: scrollY }, "");
+  sessionStorage.setItem("depth", depth + 1);
+  sessionStorage.setItem("from", key);
+  location.search = view;
 };
 export const fail = (message) => { report.innerHTML = `<p class="status">${message}</p>`; };
 // 종목 상세는 리포트 대신 `r/stocks/{티커}.json`을 받아 그린다(`pages/stock.ts`). 거래 내역 화면은 리포트를 받지 않고 계좌 요약으로 그린다(`pages/trades.ts`).
@@ -162,7 +172,7 @@ export function present() {
     if (query.get("chat")) {
       arrive();
       backward(["chat"], HOME);
-      return personal(chatScreen, "대화");
+      return personal(chatScreen, "대화", { talk: Number(query.get("talk")) || null });
     }
     // 뉴스 상세는 리포트 대신 뉴스 Worker의 기사를 받아 그린다(`pages/news.ts`).
     if (query.get("news")) {
