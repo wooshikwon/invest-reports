@@ -350,6 +350,65 @@ def home_busy() -> dict:
     return home_sums(value)
 
 
+# 일정의 줄. 한 줄은 (번호, 제목, 첫날, 마지막 날, 시각, 장소, 주기, 날, 할 일, 프로젝트)이고 값은 모두 지어낸 값이다.
+SCHEDULES = [(1, "아침 운동", "2026-11-01", "", "07:30", "", "매일", "", True, ""), (2, "물 마시기", "2026-11-01", "", "13:00", "", "매일", "", True, ""),
+             (3, "서류 준비", TODAY, "", "", "", "", "", True, ""), (4, "저녁 모임", TODAY, "", "19:00", "모임 장소", "", "", False, ""),
+             (5, "발표 자료 내기", "", "2026-11-23", "", "", "", "", True, "sample"), (6, "그림 수업", "2026-10-01", "2027-02-25", "18:50", "시험 강의실", "매주", "목요일", False, ""),
+             (7, "분리수거", "", "", "", "", "매월", "마지막 금요일", True, ""), (8, "짧은 여행", "2026-11-28", "2026-11-30", "", "바닷가", "", "", False, ""),
+             (9, "새 모임", "2026-11-26", "", "20:00", "", "매년", "11/26", False, "")]
+WEEK = "월화수목금토일"
+
+
+def home_plan(value: dict) -> dict:
+    """`value`에 일정을 고칠 수 있는 서버의 `schedules`를 넣고, 그 줄로 `events`와 `checks`를 다시 만든다. 투자 업무 하나는 번호가 없다."""
+    value["schedules"] = [dict(zip(("id", "title", "first", "last", "time", "place", "cycle", "value", "todo", "project"), row)) for row in SCHEDULES]
+    value["done"], value["ended"] = [["2026-11-18", 1]], []
+    return home_dates(value)
+
+
+def home_dates(value: dict) -> dict:
+    """일정의 줄마다 날짜를 셈해 `events`와 `checks`를 만든다. 한 일(`done`)은 날짜와 번호로 적고, 어제로 끝난 규칙(`ended`)의 지난날은 번호를 `None`으로 쓴다."""
+    value["events"], value["checks"] = [{"date": TODAY, "time": "10:30", "title": "[investment] 정기 회의", "place": "회의실", "state": "", "id": None}], []
+    for row in value["schedules"] + value["ended"]:
+        for day in (dt.date(2026, 11, 1) + dt.timedelta(days=n) for n in range(75)):
+            at, week = day.isoformat(), f"{WEEK[day.weekday()]}요일"
+            hit = {"": at == (row["last"] if not row["first"] else row["first"]) or bool(row["first"]) and row["first"] <= at <= row["last"], "매일": True, "매주": row["value"] == week,
+                   "매월": row["value"] in (f"{day.day}일", f"마지막 {week}" if (day + dt.timedelta(days=7)).month != day.month else ""), "매년": row["value"] == f"{day:%m/%d}"}[row["cycle"]]
+            daily = row["cycle"] == "매일" and row["todo"]
+            if not hit or row["cycle"] and not row["first"] <= at <= (row["last"] or "9") or daily and at > TODAY:
+                continue
+            state = "done" if [at, row["id"]] in value["done"] else "missed" if row["todo"] and at < TODAY else "open" if at <= TODAY or row["todo"] and not row["cycle"] else ""
+            name = f"[{row['project']}] " * bool(row["project"]) + "[마감] " * (not row["first"] and not row["cycle"]) + row["title"]
+            item = {"date": at, "time": row["time"], "title": name, "state": state, "id": None if row in value["ended"] else row["id"]}
+            value["checks" if daily else "events"].append(item if daily else item | {"place": row["place"]})
+    return value
+
+
+def home_schedule(kept: dict, asked: dict) -> None:
+    """일정 요청 하나를 홈 값에 적는다. 이미 시작한 규칙을 고치거나 지우면 어제로 끝내고, 고친 규칙은 새 번호로 더한다."""
+    names = ("title", "first", "last", "time", "place", "cycle", "value", "todo")
+    given = {name: asked[name] for name in names if name in asked}
+    if set(asked) - {"action", "do", "id", "initData"} - set(given):
+        raise ValueError(f"모르는 칸이다: {asked}")
+    rows, yesterday = kept["schedules"], (dt.date.fromisoformat(TODAY) - dt.timedelta(days=1)).isoformat()
+    fresh = max(row["id"] for row in rows + kept["ended"]) + 1
+    old = next((row for row in rows if row["id"] == asked.get("id")), None)
+    begun = old and old["cycle"] and old["first"] < TODAY
+    row = {"id": fresh, **dict.fromkeys(names, ""), "todo": False, "project": ""} | (old or {}) | given
+    if asked["do"] == "add":
+        rows.append(row | {"first": row["first"] or TODAY if row["cycle"] else row["first"]})
+    elif asked["do"] == "edit" and not (begun and given.keys() - {"last"}):
+        old |= given
+    else:
+        rows.remove(old)
+        if begun:
+            kept["ended"].append(old | {"last": yesterday})
+        if asked["do"] == "edit":
+            rows.append(row | {"id": fresh, "first": TODAY})
+            kept["done"] = [[day, fresh if id == old["id"] and day >= TODAY else id] for day, id in kept["done"]]
+    home_dates(kept)
+
+
 def home_sums(value: dict) -> dict:
     """거래 목록에서 달과 날짜의 합계(`months`, `days`)를 다시 셈해 `value`에 넣는다. 본인 이체와 카드 대금은 세지 않는다."""
     months, days = {}, {}
@@ -369,7 +428,7 @@ def home_sums(value: dict) -> dict:
 
 
 def home_act(kept: dict, body: str) -> dict:
-    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다. 날짜의 메모와 사진, 지운 브리핑도 서버처럼 적는다."""
+    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다. 날짜의 메모와 사진, 지운 브리핑, 일정도 서버처럼 적는다."""
     asked = json.loads(body)
     def sort(group, category):
         for e in kept["entries"]:
@@ -389,12 +448,16 @@ def home_act(kept: dict, body: str) -> dict:
     elif asked["action"] == "check":
         found = next(c for c in kept["checks"] + kept["events"] if (c["date"], c["time"], c["title"]) == (asked["date"], asked["time"], asked["title"]))
         found["state"] = "done" if asked["done"] else "open" if asked["date"] == TODAY else "missed"
+        if "schedules" in kept:
+            kept["done"] = [one for one in kept["done"] if one != [asked["date"], found["id"]]] + [[asked["date"], found["id"]]] * asked["done"]
     elif asked["action"] == "memo":
         kept["memos"] = [m for m in kept["memos"] if m["target"] != asked["target"]] + [{"target": asked["target"], "text": asked["text"], "state": "reading", "reply": ""}]
     elif asked["action"] == "briefing":
         kept["briefing"] = None
     elif asked["action"] == "note":
         home_note(kept, asked)
+    elif asked["action"] == "schedule":
+        home_schedule(kept, asked)
     else:
         sort(asked["group"], asked["category"])
     return home_sums(kept)

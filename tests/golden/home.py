@@ -15,6 +15,7 @@
 - 홈의 달력은 주를 넘긴다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓰고, 그 아래에 일정 제안을 알림 카드로 둔다. 거래 절은 누른 날짜의 거래와 거래 예정만 보인다.
 - 오늘 브리핑은 달력 위의 카드다. 지우면 바로 사라지고, 서버가 적지 못하면 다시 보인다. 브리핑이 없으면 자리도 없다.
 - 고른 날짜의 할 일 아래에 날짜마다 하나인 메모를 둔다. 글과 사진을 보이고, 제목 오른쪽의 연필 단추로 쓰고 고친다. 사진은 칸이 화면에 보일 때 한 번만 받고 기기에 남기지 않으며, 누르면 크게 본다. 메모 상자는 사진을 방향에 맞게 긴 변 1600px 이하로 줄여 위치 정보 없이 한 장씩 보낸다. 일부만 보냈으면 남은 사진만 다시 보내고, 홈을 다시 그려도 쓰던 글이 남고, 자판이 올라와도 글 칸과 단추가 보인다.
+- 홈 값에 `schedules`가 있으면 일정 제목 오른쪽의 더하기 단추와 일정의 글씨가 일정 상자를 연다. 하루, 기간, 마감, 되풀이 일정을 더하고, 바꾼 칸만 보내 고치고, 한 번 물은 뒤 지운다. 이미 시작한 규칙을 고치면 답으로 받은 새 번호를 쓴다. 적지 못하면 상자와 적던 값이 남고 이유를 쓴다. `schedules`가 없으면 더하기 단추도 고치기도 없다.
 - 고른 날짜의 제목과 할 일 사이에 날씨 블록을 둔다. 오늘은 현재 날씨를, 앞날은 예보를 쓰고, 지난 날짜와 날씨 값이 없을 때는 두지 않는다. 배경은 해 뜨고 지는 시각으로 나눈 시간대 다섯과 날씨 종류 일곱을 따른다. 흰 글씨와 배경의 대비는 4.5:1을 넘는다. 새 값을 받아도 배경의 움직임은 끊기지 않고, 다른 페이지를 보거나 미니 앱을 떠나면 멈춘다.
 - 자산 상세 내역 화면의 달력 단추는 거래 내역 화면과 같은 달력 상자를 연다. 하루나 기간, 한 달 전체를 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
 - 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
@@ -663,6 +664,272 @@ def briefing(t: Bench) -> None:
     capture.settle(page)
     t.check("새로 열어도 보이지 않는다", "오늘 브리핑" not in page.locator(".page.home").inner_text())
     context.close()
+
+
+# 일정 상자에서 화면이나 상자를 벗어난 요소와 두 줄로 접힌 글씨. 적는 칸 묶음은 위아래로 밀어 보므로 가로만 본다.
+SHEET = """() => { const bad = [], card = document.querySelector(".schedule-sheet .card"), box = card.getBoundingClientRect(), facts = card.querySelector(".facts");
+  if (box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > visualViewport.height + 0.5) bad.push("상자가 화면 밖");
+  if (facts.scrollWidth > facts.clientWidth) bad.push("칸 묶음 폭 " + facts.scrollWidth);
+  for (const node of card.querySelectorAll("*")) {
+    const at = node.getBoundingClientRect(); if (!at.width || node.closest("svg")) continue;
+    if (at.left < box.left - 0.5 || at.right > box.right + 0.5) bad.push(node.className + " 밖으로 " + Math.round(at.right));
+    if (!node.matches("b, span, small, button, p, h3") || !node.textContent.trim() || !node.matches("h3") && node.children.length) continue;
+    const range = document.createRange(); range.selectNodeContents(node.matches("h3") ? node.firstChild : node);
+    if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) bad.push("접힘 " + node.textContent);
+  }
+  return [...new Set(bad)]; }"""
+
+
+def planned(server) -> None:
+    """일정을 고칠 수 있는 서버의 홈 값."""
+    fixtures.home_plan(server.home)
+
+
+def schedule(t: Bench) -> None:
+    """고른 날짜에 일정을 더하고 고치고 지운다."""
+    server, context, page = t.open(setup=planned)
+    day, sheet, ask, add = page.locator(".home-day .list"), page.locator(".schedule-sheet"), page.locator(".home-confirm"), page.locator("[data-add]")
+    save, state = sheet.locator(".send"), sheet.locator("[role=status]")
+    row = lambda name: page.locator(".home-day .task", has_text=name)
+    cell = lambda date: page.locator(f'.home [data-day="{date}"]')
+    acts = lambda: [body for path, body in server.home_asked if path == "/act" and body.get("do") != "photo"]
+    sent = lambda: {name: value for name, value in acts()[-1].items() if name != "action"}
+    kind = lambda name: sheet.locator(".tabs button", has_text=name).click()
+    lines = lambda: page.evaluate("[...document.querySelectorAll('.schedule-sheet .line')].filter((n) => n.offsetHeight).map((n) => [...n.querySelectorAll('span, b, small')].filter((one) => one.offsetHeight && one.textContent).map((one) => one.textContent).join(' '))")
+    def done():
+        save.click()
+        sheet.wait_for(state="detached")
+        capture.settle(page)
+    def fits(name):
+        bad = page.evaluate(SHEET)
+        t.check(f"{name} 상자에 넘침과 접힘이 없다", not bad, bad)
+        t.shot(page, f"schedule-{name}-390")
+
+    page.wait_for_selector(".home-day .task")
+    layout = page.evaluate("[...document.querySelectorAll('.home-day .task')].map((n) => [n.querySelector('strong').textContent, [...n.children].map((c) => c.className || c.tagName).join()])")
+    t.check("고칠 수 있는 일은 글씨와 체크 표시를 나누고, 투자 업무는 누를 수 없다", layout == [["아침 운동", "edit,tick"], ["물 마시기", "edit,tick"], ["[investment] 정기 회의", "DIV"], ["그림 수업", "edit,tick"], ["저녁 모임", "edit,tick"], ["서류 준비", "edit,tick"]], layout)
+    page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+    t.shot(page, "schedule-day-390")
+    sides = page.evaluate("['.home-day .list .write', '.home-notes .write', '.home-day .tick'].map((name) => { const at = document.querySelector(name + ' svg').getBoundingClientRect(), box = document.querySelector(name).getBoundingClientRect(); return [Math.round(at.right), at.width, box.width, box.height]; })")
+    t.check("더하기 단추는 연필 단추와 같은 자리에 같은 크기로 있고, 체크 표시는 40px 넘게 눌린다", sides[0] == sides[1] and sides[2][0] == sides[0][0] and min(sides[2][2:]) >= 40, sides)
+    row("서류 준비").locator(".tick").click()
+    capture.settle(page)
+    t.check("체크 표시를 누르면 체크만 한다", sheet.count() == 0 and acts() == [{"action": "check", "date": fixtures.TODAY, "time": "", "title": "서류 준비", "done": True}] and row("서류 준비").locator(".tick").get_attribute("aria-checked") == "true"
+            and "일정 1/3" in day.inner_text(), (acts(), day.inner_text()))
+
+    cell("2026-11-20").click()
+    t.check("일정이 없는 날에는 제목과 더하기 단추만 있다", day.inner_text().strip() == "일정" and add.count() == 1, day.inner_text())
+    t.shot(page, "schedule-none-390")
+    add.click()
+    t.check("처음에는 고른 날의 하루 일정이고, 제목을 적어야 저장한다", lines() == ["날짜 11월 20일 (금)", "시각 없음", "장소", "할 일 못 하면 다음 날로 넘어가요"] and save.is_disabled() and sheet.locator(".remove").count() == 0, lines())
+    sheet.locator("[name=title]").fill("  치과 진료 ")
+    fits("add")
+    asked = len(server.home_asked)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    t.check("홈을 다시 그려도 적던 제목이 남는다", len(server.home_asked) > asked and sheet.locator("[name=title]").input_value() == "  치과 진료 ")
+    page.mouse.click(5, 5)
+    t.check("저장하지 않고 닫으면 묻는다", "저장하지 않고 닫을까요?" in ask.inner_text())
+    ask.locator(".no").click()
+    sheet.locator("[name=time]").fill("15:00")
+    sheet.locator("[name=place]").fill("시험치과")
+    done()
+    t.check("하루 일정은 채운 칸만 보낸다", sent() == {"do": "add", "title": "치과 진료", "first": "2026-11-20", "time": "15:00", "place": "시험치과"} and "치과 진료" in day.inner_text() and page.locator(".toast").count() == 0, sent())
+
+    add.click()
+    sheet.locator("[name=title]").fill("발표 준비")
+    sheet.locator(".task").click()
+    kind("기간")
+    t.check("기간은 시작과 끝을 고른다", lines()[:2] == ["시작 11월 20일 (금)", "끝 11월 20일 (금)"], lines())
+    sheet.locator("[name=last]").fill("2026-11-18")
+    t.check("끝이 시작보다 빠르면 이유를 쓰고 저장하지 않는다", state.inner_text() == "끝나는 날이 시작하는 날보다 빨라요." and save.is_disabled(), state.inner_text())
+    sheet.locator("[name=last]").fill("2027-01-04")
+    t.check("다른 해의 날짜에는 해를 쓴다", lines()[1] == "끝 2027년 1월 4일 (월)" and not state.is_visible() and save.is_enabled(), lines())
+    sheet.locator("[name=last]").fill("")
+    t.check("비울 수 없는 날짜를 지우면 고르기 전 날짜로 돌아간다", lines()[1] == "끝 2027년 1월 4일 (월)", lines())
+    fits("span")
+    done()
+    t.check("기간 일정이 보내는 값", sent() == {"do": "add", "title": "발표 준비", "first": "2026-11-20", "last": "2027-01-04", "todo": True}, sent())
+
+    add.click()
+    sheet.locator("[name=title]").fill("신청서 내기")
+    kind("마감")
+    t.check("마감은 할 일이라 묻지 않는다", lines() == ["마감 11월 20일 (금)", "시각 없음", "장소"], lines())
+    sheet.locator("[name=last]").fill("2026-12-01")
+    done()
+    t.check("마감은 마지막 날과 할 일로 보내고, 보던 날짜에 없는 일정은 저장한 사실을 알린다", sent() == {"do": "add", "title": "신청서 내기", "last": "2026-12-01", "todo": True} and page.locator(".toast").inner_text() == "저장했어요", sent())
+
+    add.click()
+    sheet.locator("[name=title]").fill("새 수업")
+    kind("되풀이")
+    t.check("되풀이는 고른 날의 요일에서 시작한다", lines() == ["되풀이 매주 금요일", "시작 11월 20일 (금)", "끝 없음", "시각 없음", "장소", "할 일"], lines())
+    seen = []
+    for pace, picks in (("매일", {}), ("매월", {"date": "31일"}), ("매월 마지막", {"weekday": "일요일"}), ("매년", {"month": "3월", "date": "13일"})):
+        sheet.locator("[name=pace]").select_option(pace)
+        for name, value in picks.items():
+            sheet.locator(f"[name={name}]").select_option(value)
+        seen.append(lines()[0])
+        fits({"매일": "daily", "매월": "monthly", "매월 마지막": "last", "매년": "yearly"}[pace])
+    t.check("주기마다 고를 칸만 보인다", seen == ["되풀이 매일", "되풀이 매월 31일", "되풀이 매월 마지막 일요일", "되풀이 매년 3월 13일"], seen)
+    sheet.locator("[name=month]").select_option("2월")
+    sheet.locator("[name=date]").select_option("30일")
+    t.check("없는 날짜는 이유를 쓰고 저장하지 않는다", state.inner_text() == "2월에는 30일이 없어요." and save.is_disabled(), state.inner_text())
+    sent_rules = []
+    for pace, picks in (("매일", {}), ("매주", {"weekday": "화요일"}), ("매월", {"date": "31일"}), ("매월 마지막", {"weekday": "금요일"}), ("매년", {"month": "3월", "date": "13일"})):
+        if not sheet.count():
+            add.click()
+            sheet.locator("[name=title]").fill(f"{pace} 하는 일")
+            kind("되풀이")
+        sheet.locator("[name=pace]").select_option(pace)
+        for name, value in picks.items():
+            sheet.locator(f"[name={name}]").select_option(value)
+        if pace == "매주":
+            sheet.locator("[name=last]").fill("2027-06-15")
+            fits("rule")
+        done()
+        sent_rules.append((sent()["first"], sent().get("last"), sent()["cycle"], sent().get("value")))
+    t.check("되풀이 일정이 보내는 값", sent_rules == [("2026-11-20", None, "매일", None), ("2026-11-20", "2027-06-15", "매주", "화요일"), ("2026-11-20", None, "매월", "31일"), ("2026-11-20", None, "매월", "마지막 금요일"), ("2026-11-20", None, "매년", "03/13")], sent_rules)
+
+    row("치과 진료").locator(".edit").click()
+    t.check("고치는 상자는 적힌 값으로 열리고 되풀이를 고를 수 없다", sheet.locator("[name=title]").input_value() == "치과 진료" and lines()[:2] == ["날짜 11월 20일 (금)", "시각 15:00"] and sheet.locator(".tabs button").all_inner_texts() == ["하루", "기간", "마감"] and sheet.locator(".rule").count() == 0, lines())
+    fits("edit")
+    count = len(acts())
+    done()
+    t.check("바꾼 것이 없으면 보내지 않고 닫는다", len(acts()) == count)
+    row("치과 진료").locator(".edit").click()
+    sheet.locator("[data-wipe=time]").click()
+    sheet.locator("[name=first]").fill("2026-11-21")
+    done()
+    t.check("바꾼 칸만 보내고, 비운 시각은 빈 글자로 보낸다", sent() == {"do": "edit", "id": 10, "first": "2026-11-21", "time": ""} and row("치과 진료").count() == 0, sent())
+    cell("2026-11-21").click()
+    t.check("고친 날짜에 있다", "치과 진료\n시각 미정" in day.inner_text(), day.inner_text())
+
+    row("치과 진료").locator(".edit").click()
+    sheet.locator(".remove").click()
+    count = len(acts())
+    t.check("지우기 전에 한 번 묻는다", "이 일정을 지울까요?" in ask.inner_text() and "지난 기록" not in ask.inner_text())
+    ask.locator(".no").click()
+    t.check("취소하면 보내지 않는다", len(acts()) == count and sheet.count() == 1)
+    sheet.locator(".remove").click()
+    ask.locator(".yes").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("지운다", sent() == {"do": "remove", "id": 10} and row("치과 진료").count() == 0, (sent(), day.inner_text()))
+
+    # 이미 시작한 규칙을 고치면 번호가 바뀐다. 다음 요청은 새 번호로 보낸다.
+    page.locator(".home-key .today").click()
+    row("그림 수업").locator(".edit").click()
+    t.check("시작한 규칙은 시작하는 날과 종류를 보이지 않고 오늘부터 바뀐다고 쓴다", lines()[:2] == ["되풀이 매주 목요일", "끝 2027년 2월 25일 (목)"] and sheet.locator(".tabs").count() == 0 and sheet.locator(".rule").inner_text() == "오늘부터 바뀌고 지난날은 그대로예요.", lines())
+    fits("rule-edit")
+    sheet.locator("[name=last]").fill("2026-11-10")
+    t.check("시작한 규칙은 지난날에 끝낼 수 없다", state.inner_text() == "끝나는 날은 오늘이나 그 뒤여야 해요." and save.is_disabled(), state.inner_text())
+    sheet.locator("[data-wipe=last]").click()
+    sheet.locator("[name=title]").fill("그림 모임")
+    done()
+    first = sent()
+    row("그림 모임").locator(".edit").click()
+    sheet.locator("[name=time]").fill("19:30")
+    done()
+    t.check("규칙을 고친 뒤에는 새 번호로 보낸다", first == {"do": "edit", "id": 6, "title": "그림 모임", "last": ""} and sent()["id"] not in (6, None) and sent() == {"do": "edit", "id": sent()["id"], "time": "19:30"} and "그림 모임" in day.inner_text(), (first, sent()))
+    cell("2026-11-19").click()
+    page.locator(".home .month .prev").click()
+    capture.settle(page, 700)
+    t.check("지난날은 앞 규칙의 이름 그대로이고 고칠 수 없다", "11월 12일" in page.locator(".home-day h3").inner_text() and row("그림 수업").count() == 1 and row("그림 수업").locator(".edit").count() == 0, day.inner_text())
+    page.locator(".home-key .today").click()
+    capture.settle(page, 700)
+    row("물 마시기").locator(".edit").click()
+    t.check("매일 하는 체크리스트도 고친다", lines()[0] == "되풀이 매일" and lines()[-1] == "할 일 체크리스트에 보여요" and sheet.locator(".task").get_attribute("aria-checked") == "true", lines())
+    sheet.locator(".remove").click()
+    t.check("시작한 규칙을 지울 때는 지난 기록이 남는다고 쓴다", "오늘부터 보이지 않고 지난 기록은 남아요." in ask.inner_text(), ask.inner_text())
+    t.shot(page, "schedule-remove-390")
+    ask.locator(".yes").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("지운 체크리스트 항목은 오늘 없다", row("물 마시기").count() == 0, day.inner_text())
+    t.check("일정은 기기에 남지 않는다", "그림 모임" not in stored(page))
+
+    for date, name, want in (("2026-11-23", "발표 자료 내기", ["마감 11월 23일 (월)", "시각 없음", "장소"]), ("2026-11-28", "짧은 여행", ["시작 11월 28일 (토)", "끝 11월 30일 (월)", "시각 없음", "장소", "할 일"]),
+                             ("2026-11-26", "새 모임", ["되풀이 매년 11월 26일", "시작 11월 26일 (목)", "끝 없음", "시각 20:00", "장소", "할 일"])):
+        while not cell(date).is_visible() or not page.evaluate("(date) => { const at = document.querySelector(`.home [data-day='${date}']`).getBoundingClientRect(); return at.left >= 0 && at.right <= innerWidth; }", date):
+            page.locator(".home .month .next").click()
+            capture.settle(page, 700)
+        cell(date).click()
+        row(name).locator(".edit").click()
+        t.check(f"처음 값: {name}", lines() == want and sheet.locator("[name=title]").input_value() == name and sheet.locator(".rule").count() == 0, lines())
+        page.mouse.click(5, 5)
+        t.check(f"바꾸지 않았으면 묻지 않고 닫는다: {name}", sheet.count() == 0 and ask.count() == 0)
+    context.close()
+
+    # 적지 못한 요청.
+    server, context, page = t.open(setup=planned)
+    page.wait_for_selector(".home-day .task")
+    before = page.locator(".home-day .list").inner_html()
+    sheet, ask, state, save = page.locator(".schedule-sheet"), page.locator(".home-confirm"), page.locator(".schedule-sheet [role=status]"), page.locator(".schedule-sheet .send")
+    held = []
+    context.route(f"{capture.HOME_URL}/act", lambda route: route.fallback() if route.request.post_data_json.get("do") == "photo" else held.append(route))
+    page.locator(".home-day .task", has_text="저녁 모임").locator(".edit").click()
+    sheet.locator("[name=title]").fill("바꾼 모임")
+    for number, (status, why) in enumerate(((503, "저장하지 못했어요. 다시 눌러 주세요."), (400, "이 제목이나 날짜로는 저장할 수 없어요."))):
+        save.click()
+        page.wait_for_timeout(200)
+        t.check(f"{status}: 기다리는 동안 단추를 잠근다", save.is_disabled() and sheet.locator(".remove").is_disabled() and state.inner_text() == "저장하고 있어요." and len(held) == number + 1, state.inner_text())
+        held[number].fulfill(status=status, body="{}", headers=capture.JSON_HEAD)
+        capture.settle(page)
+        t.check(f"{status}: 화면은 누르기 전 그대로이고, 상자에 적던 값과 이유가 남는다", page.locator(".home-day .list").inner_html() == before and state.inner_text() == why and sheet.locator("[name=title]").input_value() == "바꾼 모임" and save.is_enabled(), state.inner_text())
+    t.shot(page, "schedule-failed-390")
+    asked = len(server.home_asked)
+    server.home["schedules"] = [one for one in server.home["schedules"] if one["title"] != "저녁 모임"]
+    fixtures.home_dates(server.home)
+    save.click()
+    page.wait_for_timeout(200)
+    held[2].fulfill(status=404, body="{}", headers=capture.JSON_HEAD)
+    capture.settle(page, 300)
+    t.check("404: 상자를 닫고 이유를 알리고 홈 값을 다시 받는다", sheet.count() == 0 and page.locator(".toast").inner_text() == "이미 지웠거나 끝난 일정이에요." and len(server.home_asked) > asked and "저녁 모임" not in page.locator(".home-day .list").inner_text())
+    page.locator(".home-day .task", has_text="서류 준비").locator(".edit").click()
+    sheet.locator(".remove").click()
+    ask.locator(".yes").click()
+    page.wait_for_timeout(200)
+    held[3].fulfill(status=504, body="", headers=capture.JSON_HEAD)
+    capture.settle(page)
+    t.check("지우지 못하면 일정이 남는다", state.inner_text() == "지우지 못했어요. 다시 눌러 주세요." and page.locator(".home-day .task", has_text="서류 준비").count() == 1, state.inner_text())
+    context.close()
+
+    # 일정을 고칠 수 없는 서버의 홈 값.
+    server, context, page = t.open()
+    list_ = page.locator(".home-day .list")
+    page.wait_for_selector(".home-day .task")
+    t.check("`schedules`가 없으면 더하기 단추와 고치기가 없다", page.locator("[data-add], .edit, .tick").count() == 0 and list_.locator(":scope > .head").count() == 0 and list_.locator(".task[role=checkbox]").count() == 4)
+    page.locator('.home [data-day="2026-11-20"]').click()
+    t.check("`schedules`가 없고 할 일도 없는 날의 안내", list_.inner_html() == '<div class="empty">할 일이 없어요</div>', list_.inner_html())
+    context.close()
+
+    # 좁은 화면과 긴 값, 자판이 올라온 화면.
+    for width in (360, 390):
+        def setup(server):
+            tight(server)
+            planned(server)
+            server.home["schedules"][3] |= {"title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 일정의 이름", "place": "이름이 아주 길어서 한 줄에 다 들어가지 않는 모임 장소"}
+            server.home["schedules"][5] |= {"title": "띄어쓰지않고길게이어쓴제목" * 4, "last": "2027-12-23"}
+            fixtures.home_dates(server.home)
+        server, context, page = t.open(width=width, setup=setup)
+        sheet = page.locator(".schedule-sheet")
+        page.wait_for_selector(".home-day .task")
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{width}px 홈에 넘침·접힘·잘림이 없다", not bad, bad)
+        page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+        t.shot(page, f"schedule-tight-{width}")
+        page.locator(".home-day .edit", has_text="띄어쓰지않고").click()
+        for pace in ("매주", "매월 마지막", "매년"):
+            sheet.locator("[name=pace]").select_option(pace)
+            bad = page.evaluate(SHEET)
+            t.check(f"{width}px {pace} 상자에 넘침과 접힘이 없다", not bad, bad)
+        t.shot(page, f"schedule-tight-rule-{width}")
+        sheet.locator("[name=place]").focus()
+        page.evaluate("Object.defineProperty(visualViewport, 'height', { value: 330, configurable: true }); visualViewport.dispatchEvent(new Event('resize'))")
+        ends = page.evaluate("['h3', '[name=place]', '.act'].map((name) => { const at = document.querySelector('.schedule-sheet ' + name).getBoundingClientRect(); return [at.top, at.bottom]; })")
+        t.check(f"{width}px에서 자판이 올라와도 제목, 적던 칸, 단추가 보인다", all(top >= 0 and bottom <= 330 for top, bottom in ends) and all(a[1] <= b[0] for a, b in zip(ends, ends[1:])), ends)
+        t.shot(page, f"schedule-keyboard-{width}")
+        context.close()
 
 
 def picture(size: tuple, turned: bool = False) -> dict:
@@ -1767,7 +2034,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, body, layout360, layout390)}
 
 
 def main() -> int:
