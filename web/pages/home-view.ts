@@ -209,7 +209,7 @@ export function homePage(page, feed) {
   // 할 일 한 줄. 시각과 장소는 이름 아래에 쓰고 오른쪽에는 체크 표시만 둔다. 누르면 체크를 적거나 지운다. 매일 하는 일의 체크는 그날의 일일 노트에, 일정의 체크는 일정을 적은 문서에 claude-svr이 적는다.
   // 체크를 적을 수 없는 일정(`state`가 빈 일정)은 체크 표시를 두지 않는다. 하지 않은 일로 적힌 일은 "안 했어요"로 쓴다.
   const task = (kind, c) => {
-    const text = `<div><strong>${assetText(c.title)}</strong><small>${join(c.time || "시각 미정", assetText(c.place || ""), { done: "했어요", missed: "안 했어요" }[c.state])}</small></div>`;
+    const text = `<div><strong>${assetText(c.title)}</strong><small>${join(c.time || "시각 미정", assetText(c.place || ""), c.state === "missed" && "안 했어요")}</small></div>`;
     return c.state ? `<div class="asset-item task${c.state === "done" ? " on" : ""}" role="checkbox" tabindex="0" aria-checked="${c.state === "done"}" data-check="${last.data[kind].indexOf(c)}" data-kind="${kind}">${text}${CHECK}</div>` : `<div class="asset-item task still">${text}</div>`;
   };
   // 고른 날짜의 목록. 매일 하는 일의 체크리스트와 일정을 시각 순서로 쓴다. 시각을 모르는 일정은 맨 뒤에 둔다.

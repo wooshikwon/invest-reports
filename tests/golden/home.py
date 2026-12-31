@@ -475,7 +475,7 @@ def checks(t: Bench) -> None:
     page.locator('.home [data-day="2026-11-18"]').click()
     t.check("지난 날의 기록을 보인다", "안 했어요" in day.inner_text() and "체크리스트 0/2" in day.inner_text(), day.inner_text())
     page.locator('.home [data-day="2026-11-17"]').click()
-    t.check("지난 날에 한 일", "체크리스트 2/2" in day.inner_text(), day.inner_text())
+    t.check("지난 날에 한 일", "체크리스트 2/2" in day.inner_text() and "했어요" not in day.inner_text(), day.inner_text())
     page.locator('.home [data-day="2026-11-20"]').click()
     t.check("오지 않은 날에는 체크리스트가 없다", "체크리스트" not in day.inner_text(), day.inner_text())
     context.close()
@@ -1257,10 +1257,7 @@ def living(t: Bench) -> None:
     context.close()
 
 
-def unfold(page) -> None:
-    """몸 상태의 갈래를 모두 펼친다."""
-    for part in page.locator(".life-parts .cycle").all():
-        part.click()
+PICKED = "[...document.querySelectorAll('.life-parts button.on')].map((n) => n.firstChild.textContent)"
 
 
 def advised(server) -> None:
@@ -1283,31 +1280,34 @@ def body(t: Bench) -> None:
     t.check("몸 상태는 수면 위에 있다", heads == ["몸 상태", "수면", "운동"], heads)
     text = page.locator(".page.life").inner_text().split("\n수면\n")[0]
     t.check("요약과 쓴 날짜, 해볼 일을 쓰고 병원 안내는 없다", all(word in text for word in ("활동은 4주 전보다 줄었어요.", "11/19에 쓴 글이에요.")) and page.locator(".life > ul li").count() == 2 and page.locator(".life .gate").count() == 0, text)
-    states = [[line for line in name.split("\n") if line] for name in page.locator(".life-parts .cycle").all_inner_texts()]
-    t.check("접힌 갈래는 이름과 상태를 쓴다", states == [["심장", "쉴 때 심박수 등 2개가 평소와 달라요"], ["호흡", "평소와 비슷해요"], ["활동", "걸음 수가 평소보다 적어요"], ["걷기", "기록이 더 필요해요"], ["수면", "깊은 잠이 4주 전보다 늘었어요"]]
-            and page.locator(".life-part").count() == 0, states)
-    t.check("강조색은 살펴볼 갈래에만 쓴다", page.locator(".life-parts .cycle:has(.care)").evaluate_all("(list) => list.map((n) => n.dataset.part)") == ["heart", "active"])
-    page.locator('[data-part="heart"]').click()
-    lines = [[line for line in item.split("\n") if line] for item in page.locator(".metric").all_inner_texts()]
-    t.check("펼친 갈래는 살펴볼 지표부터 최근 값과 평소 범위, 상태를 쓴다", lines == [["쉴 때 심박수", "평소 59~61회/분", "64회/분", "평소보다 높음"], ["걸을 때 심박수", "평소 91~96회/분", "88회/분", "평소보다 낮음"], ["심박 변이", "평소 44~55ms", "48ms", "평소와 비슷함"]], lines)
-    colors = page.locator(".metric .asset-item > :last-child strong").evaluate_all("(list) => list.map((n) => getComputedStyle(n).color)")
-    t.check("좋은 쪽으로 벗어난 지표에는 강조색을 쓰지 않는다", colors[0] == "rgb(255, 159, 10)" and colors[1] == colors[2] != colors[0], colors)
-    t.check("기록이 모자란 지표는 이름만 한 줄로 쓴다", page.locator(".life-part > .life-note").last.inner_text() == "기록이 모자란 지표: 유산소 체력, 운동 뒤 심박수 회복", page.locator(".life-part").inner_text())
-    drawn = page.evaluate("(() => { const svg = document.querySelector('.metric svg'); return [svg.querySelectorAll('circle').length, svg.querySelector('path').getAttribute('d').split('M').length - 1]; })()")
-    t.check("그림은 기록이 없는 날에서 선을 끊는다", drawn == [23, 4], drawn)
+    t.check("갈래는 탭으로 나누고 첫 갈래를 보이며, 살펴볼 갈래에만 점을 찍는다", page.locator(".life-parts .tabs button").all_inner_texts() == ["심장", "호흡", "활동", "걷기", "수면"]
+            and page.locator(".life-parts .tabs button:has(i)").evaluate_all("(list) => list.map((n) => n.dataset.part)") == ["heart", "active"], page.locator(".life-parts").inner_text())
+    t.check("갈래를 열면 살펴볼 지표를 골라 그림 하나로 보인다", page.evaluate(PICKED) == ["심장", "쉴 때 심박수"] and page.locator(".life-parts svg").count() == 1, page.evaluate(PICKED))
+    big = [line for line in page.locator(".metric").inner_text().split("\n") if line][:4]
+    t.check("고른 지표의 최근 값과 상태, 평소 범위를 쓴다", big == ["쉴 때 심박수", "64회/분", "평소보다 높음", "평소 59~61회/분 (회색 띠)"], big)
+    lines = [[line for line in item.split("\n") if line] for item in page.locator(".measures button").all_inner_texts()]
+    t.check("목록은 지표마다 최근 값을 쓰고, 평소와 다른 지표에만 상태를 쓴다", lines == [["심박 변이", "48ms"], ["걸을 때 심박수", "평소보다 낮음", "88회/분"], ["쉴 때 심박수", "평소보다 높음", "64회/분"]], lines)
+    colors = page.locator(".measures small").evaluate_all("(list) => list.map((n) => getComputedStyle(n).color)")
+    t.check("좋은 쪽으로 벗어난 지표에는 강조색을 쓰지 않는다", colors[2] == "rgb(255, 159, 10)" and colors[1] != colors[2], colors)
+    t.check("기록이 모자란 지표는 이름만 한 줄로 쓴다", page.locator(".life-parts > .life-note").inner_text() == "기록이 모자란 지표: 유산소 체력, 운동 뒤 심박수 회복", page.locator(".life-parts").inner_text())
+    drawn = page.evaluate("(() => { const svg = document.querySelector('.metric svg'); return [svg.querySelectorAll('circle').length, svg.querySelector('path').getAttribute('d').split('M').length - 1, [...svg.querySelectorAll('text')].map((n) => n.textContent)]; })()")
+    t.check("그림은 기록이 없는 날에서 선을 끊고 날짜를 쓴다", drawn == [23, 4, ["10/23", "11/01", "11/10", "11/19"]], drawn)
+    page.locator('[data-metric="walking_heart_rate_average"]').click()
+    t.check("목록에서 지표를 누르면 값과 그림이 그 지표로 바뀐다", page.evaluate(PICKED) == ["심장", "걸을 때 심박수"] and "88회/분" in page.locator(".metric").inner_text() and page.locator(".life-parts svg").count() == 1, page.evaluate(PICKED))
     server.home["life"]["body"]["text"] = "새로 쓴 글이에요."
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("새 값을 받아도 펼친 갈래는 그대로 있다", "새로 쓴 글이에요." in page.locator(".life-text").inner_text() and page.locator('[data-part="heart"]').get_attribute("aria-expanded") == "true" and page.locator(".life-part").count() == 1)
-    page.locator('[data-part="heart"]').click()
+    t.check("새 값을 받아도 고른 갈래와 지표는 그대로 있다", "새로 쓴 글이에요." in page.locator(".life-text").first.inner_text() and page.evaluate(PICKED) == ["심장", "걸을 때 심박수"], page.evaluate(PICKED))
+    page.locator('[data-part="sleep"]').click()
+    t.check("다른 갈래를 열면 그 갈래의 앞선 지표를 고르고, 한 시간이 넘는 시간은 시간과 분으로 쓴다", page.evaluate(PICKED) == ["수면", "깊은 잠"] and "평소 48분~1시간 4분" in page.locator(".metric").inner_text()
+            and "6시간 58분" in page.locator('[data-metric="minutes"]').inner_text(), page.locator(".life-parts").inner_text())
     page.locator('[data-part="walk"]').click()
-    t.check("다시 누르면 접고, 판정한 지표가 없는 갈래는 이름만 쓴다", page.locator(".metric").count() == 0 and page.locator(".life-part").inner_text().startswith("기록이 모자란 지표: 걷는 속도, 보폭"), page.locator(".life-parts").inner_text())
+    t.check("판정한 지표가 없는 갈래는 이름만 쓴다", page.locator(".metric, .measures").count() == 0 and page.locator(".life-parts > .life-note").inner_text().startswith("기록이 모자란 지표: 걷는 속도, 보폭"), page.locator(".life-parts").inner_text())
     context.close()
 
     server, context, page = t.open(setup=untold)
     capture.turn(page, "라이프")
-    unfold(page)
-    t.check("글이 없으면 판정한 지표만 보인다", page.locator(".life-text, .life-part > p:not(.life-note), .life > ul").count() == 0 and "쓴 글" not in page.locator(".page.life").inner_text() and page.locator(".metric").count() == 13, page.locator(".metric").count())
+    t.check("글이 없으면 판정한 지표만 보인다", page.locator(".life-text, .life > ul").count() == 0 and "쓴 글" not in page.locator(".page.life").inner_text() and page.locator(".metric").count() == 1, page.locator(".life-parts").inner_text())
     context.close()
 
     server, context, page = t.open(setup=advised)
@@ -1318,7 +1318,7 @@ def body(t: Bench) -> None:
 
     server, context, page = t.open(setup=without("body"))
     capture.turn(page, "라이프")
-    t.check("몸 상태 기록이 모두 모자라면 갈래마다 그 사실을 쓴다", page.locator(".life-parts .cycle small").all_inner_texts() == ["기록이 더 필요해요"] * 5, page.locator(".life-parts").inner_text())
+    t.check("몸 상태 기록이 모두 모자라면 지표의 이름만 쓴다", page.locator(".metric").count() == 0 and page.locator(".life-parts > .life-note").inner_text().startswith("기록이 모자란 지표: 심박 변이"), page.locator(".life-parts").inner_text())
     context.close()
 
 
@@ -1338,10 +1338,11 @@ def fit(t: Bench, width: int) -> None:
         bad = page.evaluate(LAYOUT)
         t.check(f"{name} {width}px 라이프 페이지에 넘침·접힘·잘림이 없다", not bad, bad)
         t.shot(page, f"{name}-life-{width}", True)
-        unfold(page)
-        bad = page.evaluate(LAYOUT)
-        t.check(f"{name} {width}px 몸 상태를 모두 펼쳐도 넘침·접힘·잘림이 없다", not bad, bad)
-        t.shot(page, f"{name}-body-{width}", True)
+        for part in page.locator(".life-parts .tabs button").all()[1:]:
+            part.click()
+            bad = page.evaluate(LAYOUT)
+            t.check(f"{name} {width}px 몸 상태의 {part.inner_text()} 갈래에 넘침·접힘·잘림이 없다", not bad, bad)
+            t.shot(page, f"{name}-body-{part.get_attribute('data-part')}-{width}")
         capture.turn(page, "홈")
         ledger(page)
         bad = page.evaluate(LAYOUT)

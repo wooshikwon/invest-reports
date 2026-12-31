@@ -34,10 +34,10 @@
 .home-day { margin-top: 32px; }
 :is(.home-day, .home-trades) mark { margin-top: 14px; }
 .home-trades :is(.rows, .empty) + mark { margin-top: 24px; }
-:is(.home-regulars, .life-parts) .cycle { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15.5px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-:is(.home-regulars, .life-parts) .cycle small { display: block; margin-top: 2px; color: var(--dim); font-size: 13px; font-weight: 400; }
-:is(.home-regulars, .life-parts) .cycle svg { color: var(--hint); }
-:is(.home-regulars, .life-parts) .cycle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.home-regulars .cycle { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 15.5px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.home-regulars .cycle small { display: block; margin-top: 2px; color: var(--dim); font-size: 13px; font-weight: 400; }
+.home-regulars .cycle svg { color: var(--hint); }
+.home-regulars .cycle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .home-trades .empty { margin-top: 10px; }
 .plans { margin-top: 18px; }
 .plans .act { margin-bottom: 0; }

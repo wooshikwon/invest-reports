@@ -1,6 +1,6 @@
 // @ts-nocheck
 import "./life-view.css";
-import { CARET, assetRow, assetText } from "./asset-view";
+import { assetRow, assetText } from "./asset-view";
 import { STEP, WAITING, card, hours, lost, more, moved, rows, seoulToday, slashDay } from "./home-view";
 import { DIMS, shape } from "../shared/svg";
 import { feelPress } from "../shared/telegram";
@@ -66,59 +66,60 @@ const steadyWords = ({ steady, before }) => {
 };
 const note = (text) => (text ? `<p class="life-note">${text}</p>` : "");
 
-// 지표 하나의 28일. 기록이 있는 날에 점을 두고 이어진 날끼리만 선으로 잇는다. 기록이 없는 날은 빈칸이다. 평소 범위(`usual`)는 회색 띠로 칠한다.
+// 고른 지표의 28일. 기록이 있는 날에 점을 두고 이어진 날끼리만 선으로 잇는다. 기록이 없는 날은 빈칸이다. 평소 범위(`usual`)는 회색 띠로 칠하고, 가로축에는 아흐레마다 날짜(`dates`)를 쓴다.
 // 세로 폭은 평소 범위 폭의 두 배보다 좁히지 않아, 평소와 비슷한 값이 크게 오르내리는 것처럼 보이지 않게 한다.
-const metricChart = ({ days, usual }) => {
+const metricChart = ({ days, usual }, dates) => {
   const known = days.flatMap((value, i) => (value == null ? [] : [[i, value]])), values = [...known.map(([, value]) => value), ...(usual || [])], low = Math.min(...values), high = Math.max(...values);
-  const T = 6, B = 38, svg = canvas(44), at = (i) => 5 + i * (W - 10) / (days.length - 1), span = Math.max(high - low, usual ? 2 * (usual[1] - usual[0]) : 0) || 1, Y = (v) => (T + B) / 2 + ((low + high) / 2 - v) / span * (B - T);
-  if (usual) svg.append(shape("rect", { x: 0, y: Y(usual[1]) - 1, width: W, height: Y(usual[0]) - Y(usual[1]) + 2, fill: "rgba(255, 255, 255, .06)" }));
-  svg.append(shape("path", { d: known.map(([i, v]) => `${days[i - 1] == null ? "M" : "L"}${at(i)} ${Y(v)}`).join(""), fill: "none", stroke: "currentColor", "stroke-width": 1.5, "stroke-linejoin": "round", "stroke-linecap": "round" }));
-  known.forEach(([i, v], n) => svg.append(shape("circle", { cx: at(i), cy: Y(v), r: n === known.length - 1 ? 4 : 2, fill: "currentColor" })));
+  const T = 10, B = 98, end = days.length - 1, svg = canvas(126), at = (i) => 5 + i * (W - 10) / end, span = Math.max(high - low, usual ? 2 * (usual[1] - usual[0]) : 0) || 1, Y = (v) => (T + B) / 2 + ((low + high) / 2 - v) / span * (B - T);
+  if (usual) svg.append(shape("rect", { x: 0, y: Y(usual[1]) - 1, width: W, height: Y(usual[0]) - Y(usual[1]) + 2, rx: 3, fill: "rgba(255, 255, 255, .07)" }));
+  svg.append(shape("path", { d: known.map(([i, v]) => `${days[i - 1] == null ? "M" : "L"}${at(i)} ${Y(v)}`).join(""), fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+  known.forEach(([i, v], n) => svg.append(shape("circle", { cx: at(i), cy: Y(v), r: n === known.length - 1 ? 4.5 : 2.5, fill: "currentColor" })));
+  dates.forEach((date, i) => { if (i % 9 === 0) word(svg, i && i < end ? at(i) : i ? W : 0, 122, slashDay(date), { "text-anchor": i && i < end ? "middle" : i ? "end" : "start" }); });
   return svg;
 };
-// 몸 상태의 갈래(`body.parts`). 갈래마다 이름과 그 아래에 상태 한 줄을 쓴 단추를 두고, 누르면 풀이와 지표를 펼친다(`unfolded`). 평소를 벗어난 지표, 4주 전과 달라진 지표, 비슷한 지표의 차례로 쓰고, 기록이 모자란 지표는 이름만 한 줄로 쓴다.
-// 강조색(`care`)은 살펴볼 쪽으로 벗어난 지표에만 쓴다.
-// 방향을 쓰는 말은 단위에 맞춘다. 수와 시간, 열량은 많고 적다고, 길이는 길고 짧다고, 나머지는 높고 낮다고 쓴다. 앞의 말은 접힌 갈래에, 뒤의 말은 지표에 쓴다.
-const HIGH = { high: ["높아요", "높음"], low: ["낮아요", "낮음"], up: ["높아졌어요", "높아짐"], down: ["낮아졌어요", "낮아짐"] };
-const MANY = { high: ["많아요", "많음"], low: ["적어요", "적음"], up: ["늘었어요", "늘어남"], down: ["줄었어요", "줄어듦"] }, LONG = { ...MANY, high: ["길어요", "김"], low: ["짧아요", "짧음"] };
+// 몸 상태의 갈래(`body.parts`)는 탭으로 나누고, 고른 갈래(`part`)의 풀이와 지표 하나의 값과 그림, 지표 목록을 보인다. 목록에서 지표를 누르면 위의 값과 그림이 그 지표로 바뀐다.
+// 갈래를 열면 살펴볼 지표, 평소를 벗어난 지표, 4주 전과 달라진 지표, 비슷한 지표의 차례로 앞선 지표 하나를 고른다. 기록이 모자란 지표는 이름만 한 줄로 쓴다.
+// 강조색(`care`)은 살펴볼 쪽으로 벗어난 지표의 상태와 그림, 그 지표가 있는 탭의 점에만 쓴다.
+// 방향을 쓰는 말은 단위에 맞춘다. 수와 시간, 열량은 많고 적다고, 길이는 길고 짧다고, 나머지는 높고 낮다고 쓴다.
+const HIGH = { high: "높음", low: "낮음", up: "높아짐", down: "낮아짐" }, MANY = { high: "많음", low: "적음", up: "늘어남", down: "줄어듦" }, LONG = { ...MANY, high: "김", low: "짧음" };
 const WORDS = { "걸음": MANY, "분": MANY, "kcal": MANY, "층": MANY, "회": MANY, "cm": LONG, "m": LONG }, wordOf = ({ unit }, way) => (WORDS[unit] || HIGH)[way];
 const isOut = ({ state }) => state === "high" || state === "low", isChanged = ({ change }) => change === "up" || change === "down";
 const judged = ({ state, change }) => state !== "few" || change != null, rank = (one) => (one.care ? 0 : isOut(one) ? 1 : isChanged(one) ? 2 : 3);
-const subject = (name) => `${name}${(name.charCodeAt(name.length - 1) - 0xac00) % 28 ? "이" : "가"}`;
-const measured = (value, unit) => `${value.toLocaleString("ko-KR")}${assetText(unit)}`;
-const partWords = (items) => {
-  const out = items.filter(isOut), changed = items.filter(isChanged), [first] = [...out, ...changed];
-  if (!first) return items.length ? "평소와 비슷해요" : "기록이 더 필요해요";
-  const count = out.length || changed.length, name = assetText(first.name);
-  if (count > 1) return `${name} 등 ${count}개가 ${out.length ? "평소와" : "4주 전과"} 달라요`;
-  return `${subject(name)} ${out.length ? `평소보다 ${wordOf(first, first.state)[0]}` : `4주 전보다 ${wordOf(first, first.change)[0]}`}`;
+// 지표의 상태. 평소를 벗어나지 않았으면 4주 전과 달라진 것을 쓴다.
+const status = (one) => (isOut(one) ? `평소보다 ${wordOf(one, one.state)}` : isChanged(one) ? `4주 전보다 ${wordOf(one, one.change)}` : "");
+// 값과 단위. 한 시간이 넘는 시간은 "6시간 58분"으로 쓴다. 평소 범위의 단위는 뒤에 한 번만 쓴다.
+const measured = (value, unit) => (unit === "분" && value >= 60 ? hours(value) : `${value.toLocaleString("ko-KR")}${assetText(unit)}`);
+const ranged = ([low, high], unit) => `${low === high ? "" : `${unit === "분" && high >= 60 ? measured(low, unit) : low.toLocaleString("ko-KR")}~`}${measured(high, unit)}`;
+const valueOf = ({ value, unit }) => (value == null ? "기록 부족" : measured(value, unit));
+const metric = (one, dates) => {
+  const { name, unit, usual, state, care } = one;
+  return `<div class="metric${care ? " care" : ""}"><mark>${assetText(name)}</mark><div class="life-sum"><b>${valueOf(one)}</b><span>${status(one) || (state === "same" ? "평소와 비슷함" : "")}</span></div>`
+    + `${note(usual && `평소 ${ranged(usual, unit)} (회색 띠)`)}<div class="life-figure">${metricChart(one, dates).outerHTML}</div></div>`;
 };
-const metric = (one) => {
-  const { name, unit, value, usual, state, care, change, before, after } = one, range = usual && (usual[0] === usual[1] ? measured(usual[0], unit) : `${usual[0].toLocaleString("ko-KR")}~${measured(usual[1], unit)}`);
-  return `<div class="metric${care ? " care" : ""}">${assetRow(assetText(name), range ? `평소 ${range}` : "", value == null ? "기록 부족" : measured(value, unit), isOut(one) ? `평소보다 ${wordOf(one, state)[1]}` : state === "same" ? "평소와 비슷함" : "")}`
-    + `${isChanged(one) ? `<p class="life-note">4주 전보다 ${wordOf(one, change)[1]} ${before.toLocaleString("ko-KR")} → ${measured(after, unit)}</p>` : ""}<div class="life-figure">${metricChart(one).outerHTML}</div></div>`;
+const bodyParts = ({ parts, dates }, seen) => {
+  const { id, text, items } = parts.find((one) => one.id === seen.part) || parts[0], known = items.filter(judged), few = items.filter((one) => !judged(one));
+  const picked = known.find((one) => one.id === seen.metric) || [...known].sort((a, b) => rank(a) - rank(b))[0];
+  return `<div class="tabs">${parts.map((one) => `<button type="button" data-part="${one.id}"${one.id === id ? ' class="on"' : ""} aria-pressed="${one.id === id}">${assetText(one.name)}${one.items.some(({ care }) => care) ? "<i></i>" : ""}</button>`).join("")}</div>`
+    + `${text ? `<p class="life-text">${assetText(text)}</p>` : ""}${picked ? metric(picked, dates) : ""}`
+    + `${known.length > 1 ? `<div class="measures">${known.map((one) => `<button type="button" data-metric="${one.id}"${one === picked ? ' class="on"' : ""} aria-pressed="${one === picked}"><span>${assetText(one.name)}</span><small${one.care ? ' class="care"' : ""}>${status(one)}</small><b>${valueOf(one)}</b></button>`).join("")}</div>` : ""}`
+    + `${few.length ? note(`기록이 모자란 지표: ${few.map((one) => assetText(one.name)).join(", ")}`) : ""}`;
 };
-const parts = (list, unfolded) => list.map(({ id, name, text, items }) => {
-  const known = items.filter(judged).sort((a, b) => rank(a) - rank(b)), few = items.filter((one) => !judged(one)), on = unfolded.includes(id);
-  return `<button type="button" class="cycle" data-part="${id}" aria-expanded="${on}"><span>${assetText(name)}<small${known[0]?.care ? ' class="care"' : ""}>${partWords(known)}</small></span>${CARET}</button>`
-    + (!on ? "" : `<div class="life-part">${text ? `<p>${assetText(text)}</p>` : ""}${known.length ? `${note("값은 최근 7일, 그림은 4주, 띠는 평소 범위예요.")}${known.map(metric).join("")}` : ""}`
-      + `${few.length ? note(`기록이 모자란 지표: ${few.map((one) => assetText(one.name)).join(", ")}`) : ""}</div>`);
-}).join("");
 
 // 라이프 페이지(`page`)를 그리는 함수를 돌려준다. `life.ts`가 홈 값(`data`)과 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다.
 export function lifePage(page) {
   // 보이는 운동 기록 수(`count`)는 기기에 남기지 않는다.
   const FEW = 5;
-  // 펼친 몸 상태 갈래(`unfolded`)도 기기에 남기지 않아 화면을 열 때마다 모두 접혀 있다.
-  let list = [], count = FEW, body = null, unfolded = [];
-  const fold = () => { page.querySelector(".life-parts").innerHTML = parts(body.parts, unfolded); };
+  // 몸 상태에서 고른 갈래와 지표(`seen`)도 기기에 남기지 않아 화면을 열 때마다 첫 갈래를 보인다.
+  let list = [], count = FEW, body = null, seen = {};
+  const parted = () => { page.querySelector(".life-parts").innerHTML = bodyParts(body, seen); };
   const records = () => { page.querySelector(".records").innerHTML = rows(list.slice(0, count).map(workout)) + more(list, "records", count); };
   page.addEventListener("click", (event) => {
-    const part = event.target.closest("[data-part]")?.dataset.part;
-    if (part) {
+    const pressed = event.target.closest(".life-parts button");
+    if (pressed) {
+      if (pressed.classList.contains("on")) return;
       feelPress();
-      unfolded = unfolded.includes(part) ? unfolded.filter((id) => id !== part) : [...unfolded, part];
-      return fold();
+      seen = pressed.dataset.part ? { part: pressed.dataset.part } : { ...seen, metric: pressed.dataset.metric };
+      return parted();
     }
     if (!event.target.closest("[data-more]")) return;
     feelPress();
@@ -144,7 +145,7 @@ export function lifePage(page) {
         const node = page.querySelector(`.${name}`);
         if (svg) node.append(svg); else node.innerHTML = NONE;
       });
-      fold();
+      parted();
       if (list.length) records();
     }
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
