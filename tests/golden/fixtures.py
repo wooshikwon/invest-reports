@@ -16,6 +16,7 @@ import re
 import wave
 import zlib
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode
 
 from PIL import Image, ImageDraw
 
@@ -622,6 +623,42 @@ class Talk:
                 "failed": told and say.get("failed", False), "asks": told and say.get("asks", False), "changes": mine["changes"] if mine else [], "changed": told and bool(say.get("changes")), "links": say.get("links", []) if told else [],
                 "sounds": [{"n": n, **_tone(say["tones"][n])} for n in range(got, ready)], "show": run["show"], "turns": turns, "more": None if rev else len(own) > 30,
                 "screens": [self.card(one, rev) for one in sorted({*deck, *(turn["screen"] for turn in turns if turn["screen"])}, reverse=True)], "deck": deck}
+
+
+PUSH_KEY = "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4"
+
+
+class Device:
+    """홈 화면 앱의 등록과 로그인(`POST /device`)을 흉내 낸다. 코드와 확인 값은 한 번 쓰면 버리고, passkey의 서명은 확인하지 않는다."""
+
+    def __init__(self):
+        self.code, self.open, self.known, self.asked = "", set(), {}, []
+
+    def answer(self, body: dict) -> tuple[int, dict]:
+        self.asked.append(body["do"])
+        if body["do"] in ("code", "list", "drop"):
+            if json.loads(parse_qs(body["initData"])["user"][0])["id"] != 1:
+                return 403, {}
+            if body["do"] == "code":
+                self.code = "12345678"
+                return 200, {"code": self.code, "minutes": 10}
+            self.known.pop(body.get("id"), None)
+            return 200, {"devices": [{"id": id, "at": at} for id, at in self.known.items()]}
+        if body["do"] == "challenge":
+            made = base64.urlsafe_b64encode(f"확인 {len(self.asked)}".encode()).rstrip(b"=").decode()
+            self.open.add(made)
+            return 200, {"challenge": made}
+        said = json.loads(base64.urlsafe_b64decode(body["client"] + "=="))
+        if said["challenge"] not in self.open or said["type"] != {"join": "webauthn.create", "enter": "webauthn.get"}[body["do"]]:
+            return 403, {"error": "확인 시간이 지났어요. 다시 눌러 주세요."}
+        self.open.remove(said["challenge"])
+        if body["do"] == "join":
+            if not self.code or body["code"] != self.code:
+                return 403, {"error": "코드가 다르거나 시간이 지났어요. 텔레그램에서 연 미니 앱에서 새 코드를 만들어 주세요."}
+            self.code, self.known[body["id"]] = "", "2026-11-19T23:45"
+        elif body["id"] not in self.known:
+            return 403, {"error": "등록하지 않은 기기예요."}
+        return 200, {"initData": urlencode({"user": json.dumps({"id": 1}), "auth_date": int(NOW.timestamp()), "hash": "00"})}
 
 
 def goals() -> list:

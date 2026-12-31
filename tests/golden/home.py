@@ -7,6 +7,7 @@
 - 홈의 내 자산은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다. 금액 단위와 가리기는 홈과 투자 페이지가 함께 바뀐다. 은행·카드 알림은 내 자산 아래에 있다.
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
 - 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림을 한 목록에 쓴다. 누르면 자산 상세 내역 화면이나 그 지수의 거래 내역 화면을 연다. 투자 페이지에는 알림을 두지 않는다. 누른 알림은 흐려지고, 읽지 않은 알림이 있는 동안 알림 단추에 빨간 점이 있다. 본인이 아니면 알림 설정만 있다.
+- 홈 화면 앱은 등록 코드와 passkey로 등록하고 하루에 한 번 Face ID로 연다. 로그인하기 전에는 본인 화면의 값을 부르지 않는다. 알림 설정에서 푸시를 켜고 시험 알림을 부탁한다.
 - 본인 화면의 머리 상자는 알림 단추 왼쪽에 연결 단추를 두고, 이름과 시세, 지수 단추와 겹치지 않는다. 누르면 연결된 서버 화면을 연다. 화면은 정상인 항목의 수와 확인할 연결을 쓰고, 묶음을 누르면 항목을 펼친다. 받은 값은 기기에 남지 않는다. 받지 못하면 이유와 다시 시도 단추를 쓰고, 본인이 아니면 단추도 값도 없다.
 - 머리 상자의 별 단추는 대화 화면을 연다. 음성 모드는 마이크로 듣고, 답을 문장 순서대로 재생하고, 띄운 화면을 옆으로 넘긴다. 글 모드는 지난 말과 그 말의 화면을 보이고 글로 묻는다. 오른쪽으로 밀면 대화의 목록이 있는 사이드바가 열리고, 고른 대화나 새 대화로 바뀐다. 두 모드는 같은 대화를 쓰고, 말과 화면은 기기에 남지 않는다. 연결이 끊기면 같은 번호로 다시 보내고, 화면을 떠나거나 가리면 마이크를 끈다.
 - 거래 상자는 화면의 60%를 넘지 않고, 띄운 동안 뒤의 페이지는 움직이지 않는다.
@@ -159,6 +160,15 @@ class Bench:
             capture.settle(page, 800)
         page.screenshot(path=str(self.shots / f"{name}.png"), animations="disabled", caret="hide")
         page.set_viewport_size(size)
+
+
+def soon(page, ask) -> bool:
+    """`ask`가 참이 될 때까지 5초까지 기다린다. 받은 값으로 다시 그리는 화면에 쓴다."""
+    for _ in range(50):
+        if ask():
+            return True
+        page.wait_for_timeout(100)
+    return False
 
 
 def names(page):
@@ -329,7 +339,7 @@ def failures(t: Bench) -> None:
         t.check(f"{status} 뒤 받은 값으로 라이프도 그린다", page.locator(".life .beds svg").count() == 1)
         context.close()
     server, context, page = t.open(flag=False, setup=lambda server: setattr(server, "home_status", 503))
-    t.check("투자를 연 적 없는 본인 기기도 503이면 홈을 보인다", names(page) == WITHOUT_GOALS and page.locator(".home [data-retry]").count() == 1, names(page))
+    t.check("투자를 연 적 없는 본인 기기도 503이면 홈을 보인다", soon(page, lambda: names(page) == WITHOUT_GOALS) and page.locator(".home [data-retry]").count() == 1, names(page))
     context.close()
     server, context, page = t.open()
     page.clock.install(time=fixtures.NOW)
@@ -1276,9 +1286,10 @@ def alerts(t: Bench) -> None:
     server.home["accounts"][0]["balance"] += 1000
     tabs.nth(1).click()
     capture.settle(page, 900)
-    box, high = page.locator(".alert-tabs .rows").bounding_box(), page.locator(".alert-tabs .track").bounding_box()["height"]
+    box, track = page.locator(".alert-tabs .rows").bounding_box(), page.locator(".alert-tabs .track").bounding_box()
+    spare = track["y"] + track["height"] - box["y"] - box["height"]
     t.check("설정 탭으로 넘긴다", tabs.nth(1).get_attribute("class") == "on" and box["x"] >= 0 and box["x"] + box["width"] <= 390 and page.locator(".alerts-page .switch").count() == 5, box)
-    t.check("설정 탭의 높이가 줄에 맞는다", box["height"] < high < box["height"] + 140, (box["height"], high))
+    t.check("설정 탭의 높이가 줄에 맞는다", -1 < spare < 60, spare)
     t.shot(page, "alerts-set-390")
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
@@ -1307,7 +1318,7 @@ def alerts(t: Bench) -> None:
         capture.settle(page)
         seen = page.locator("#issue-bar").inner_text() if want == "알림" else page.locator("nav.jump button.on").inner_text().strip()
         t.check(f"거래 내역 화면에서 뒤로 가면 {want}", seen == want, seen)
-    t.check("하나라도 읽지 않았으면 빨간 점이 남는다", fresh())
+    t.check("하나라도 읽지 않았으면 빨간 점이 남는다", soon(page, fresh))
     for i in range(len(titles)):
         bell(page)
         if "read" in pick.nth(i).get_attribute("class").split():
@@ -1347,7 +1358,8 @@ def alerts(t: Bench) -> None:
     context.close()
 
     server, context, page = t.open(uid=2)
-    bell(page)
+    page.goto(f"{capture.APP}?alerts=1", wait_until="networkidle")
+    capture.settle(page)
     t.check("본인이 아니면 알림 화면에 값도 설정도 없다", "본인 계정에서만 볼 수 있어요." in page.locator(".alerts-page").inner_text() and page.locator(".alert-tabs, .alerts-page .switch").count() == 0 and not any("home-view" in request.url for request in page.requests))
     t.shot(page, "alerts-other-390")
     context.close()
@@ -3458,6 +3470,137 @@ def fit(t: Bench, width: int) -> None:
         context.close()
 
 
+# 텔레그램 밖에서 연 홈 화면 앱. 푸시를 받는 곳(`pushManager`)은 Chromium에 없으므로 흉내 낸다.
+STANDALONE = """(() => { delete window.Telegram; Object.defineProperty(navigator, "standalone", { value: true });
+  let held = null; const made = { endpoint: "https://web.push.apple.com/try", toJSON: () => ({ endpoint: made.endpoint, keys: { p256dh: "p", auth: "a" } }), unsubscribe: async () => { held = null; return true; } };
+  window.pushManager = { getSubscription: async () => held, subscribe: async ({ applicationServerKey, userVisibleOnly }) => { window.__sub = [applicationServerKey.length, userVisibleOnly]; return (held = made); } };
+  window.Notification = { requestPermission: async () => window.__deny ? "denied" : "granted" }; })();"""
+
+
+# 받아 둔 서명을 하루가 지난 것으로 바꾼다.
+YESTERDAY = "localStorage.setItem('pass', localStorage.getItem('pass').replace(/auth_date=[0-9]+/, 'auth_date=1000'))"
+
+
+def passkey(context, page):
+    """Face ID를 대신하는 가상 인증 장치를 단다."""
+    page.set_default_timeout(10000)
+    link = context.new_cdp_session(page)
+    link.send("WebAuthn.enable")
+    options = {"protocol": "ctap2", "transport": "internal", "hasResidentKey": True, "hasUserVerification": True, "isUserVerified": True, "automaticPresenceSimulation": True}
+    return link, link.send("WebAuthn.addVirtualAuthenticator", {"options": options})["authenticatorId"]
+
+
+def device(t: Bench) -> None:
+    """홈 화면 앱의 등록, Face ID 로그인, 푸시 알림과 텔레그램에서 만드는 등록 코드."""
+    server, context, page = t.open(flag=False, script=STANDALONE)
+    link, key = passkey(context, page)
+    door = page.locator(".door:visible")
+    t.check("로그인하지 않은 홈 화면 앱은 홈과 시장만 두고 홈에 등록 상자를 보인다", names(page) == ["홈", "시장"] and door.locator("input").is_visible() and not page.locator("#masthead.own").count(), names(page))
+    t.check("로그인하기 전에는 홈 값과 계좌를 부르지 않는다", not server.home_asked and server.device.asked == ["challenge"], (server.home_asked, server.device.asked))
+    go, field = door.locator(".go"), door.locator("input")
+    t.shot(page, "door-join-390")
+    field.fill("1234 567")
+    t.check("코드를 다 적어야 등록할 수 있다", go.is_disabled())
+    server.device.code = "87654321"
+    field.fill("1234 5678")
+    go.click()
+    page.wait_for_function("document.querySelector('.door .note').textContent")
+    t.check("틀린 코드면 이유를 쓰고 다시 누를 수 있다", "코드가 다르거나" in door.locator(".note").inner_text() and go.is_enabled(), door.locator(".note").inner_text())
+    server.device.code = "12345678"
+    with page.expect_navigation():
+        go.click()
+    capture.settle(page)
+    t.check("등록하면 본인 화면이 모두 열린다", names(page) == PAGES and page.locator("#masthead.own .alert-bell").count() == 1, names(page))
+    t.check("기기에는 서명과 등록 여부만 남는다", set(page.evaluate("Object.keys(localStorage)")) - {"asset", "goals", "aim"} == {"pass", "joined"}, page.evaluate("Object.keys(localStorage)"))
+    t.shot(page, "door-home-390")
+    page.locator(".alert-bell").click()
+    capture.settle(page)
+    page.locator(".alerts-page .tabline button").nth(1).click()
+    capture.settle(page, 900)
+    flip, trial = page.locator(".device .switch"), page.locator(".device .plain")
+    pushed = lambda: [body for path, body in server.home_asked if path == "/push"]
+    t.check("푸시를 켜기 전에는 시험 알림을 보낼 수 없다", flip.get_attribute("aria-checked") == "false" and trial.is_disabled())
+    page.evaluate("window.__deny = 1")
+    flip.click()
+    capture.settle(page, 300)
+    t.check("알림을 허용하지 않으면 켜지 않고 방법을 쓴다", flip.get_attribute("aria-checked") == "false" and "설정 → 알림" in page.locator(".device .note").inner_text(), page.locator(".device .note").inner_text())
+    page.evaluate("window.__deny = 0")
+    flip.click()
+    capture.settle(page, 300)
+    t.check("켜면 받을 주소와 키를 맡긴다", flip.get_attribute("aria-checked") == "true" and pushed()[-1] == {"do": "add", "endpoint": "https://web.push.apple.com/try", "key": "p", "auth": "a"} and page.evaluate("window.__sub") == [65, True], pushed())
+    trial.click()
+    capture.settle(page, 300)
+    t.check("시험 알림을 부탁한다", pushed()[-1] == {"do": "trial"} and page.locator(".device .note").inner_text() == "10초 뒤에 보내요.", pushed())
+    t.shot(page, "door-push-390")
+    flip.click()
+    capture.settle(page, 300)
+    t.check("끄면 주소를 지운다", flip.get_attribute("aria-checked") == "false" and pushed()[-1] == {"do": "remove", "endpoint": "https://web.push.apple.com/try"}, pushed())
+
+    # 알림을 눌러 연 화면에서도 Face ID를 먼저 묻는다.
+    old = "localStorage.setItem('pass', localStorage.getItem('pass').replace(/auth_date=\\d+/, 'auth_date=1000'))"
+    link.send("WebAuthn.setUserVerified", {"authenticatorId": key, "isUserVerified": False})
+    page.evaluate(YESTERDAY)
+    server.home_asked.clear()
+    page.goto(f"{capture.APP}?alerts=1", wait_until="networkidle")
+    capture.settle(page)
+    door = page.locator(".door:visible")
+    t.check("하루가 지나면 알림 화면에도 로그인 상자를 두고 값을 부르지 않는다", door.locator(".go").inner_text() == "Face ID로 열기" and page.locator("#issue-bar").inner_text() == "알림" and not server.home_asked, server.home_asked)
+    t.check("스스로 띄운 Face ID가 실패하면 이유를 쓰지 않는다", "enter" not in server.device.asked and door.locator(".note").inner_text() == "" and door.locator(".go").is_enabled(), server.device.asked)
+    t.shot(page, "door-enter-390")
+    door.locator(".go").click()
+    page.wait_for_function("document.querySelector('.door .note').textContent")
+    t.check("누른 Face ID가 실패하면 이유를 쓴다", "마치지 못했어요" in door.locator(".note").inner_text(), door.locator(".note").inner_text())
+    link.send("WebAuthn.setUserVerified", {"authenticatorId": key, "isUserVerified": True})
+    with page.expect_navigation():
+        door.locator(".go").click()
+    capture.settle(page)
+    t.check("Face ID로 열면 보려던 알림 화면이 열린다", page.locator(".alerts-page .tabline button").count() == 2 and "alerts=1" in page.url, page.url)
+    server.device.known.clear()
+    page.evaluate(YESTERDAY)
+    page.reload(wait_until="networkidle")
+    capture.settle(page)
+    page.locator(".door .go").click()
+    page.wait_for_function("document.querySelector('.door .note').textContent")
+    t.check("지운 기기는 로그인하지 못한다", "등록하지 않은 기기" in page.locator(".door .note").inner_text(), page.locator(".door .note").inner_text())
+    page.locator(".door .turn").click()
+    t.check("다시 등록할 수 있다", page.locator(".door input").is_visible())
+    context.close()
+
+
+def device_again(t: Bench) -> None:
+    """열어 둔 채 하루가 지난 홈 화면 앱과, 텔레그램에서 만드는 등록 코드."""
+    server, context, page = t.open(flag=False, script=STANDALONE)
+    passkey(context, page)
+    server.device.code = "12345678"
+    page.locator(".door input").fill("12345678")
+    with page.expect_navigation():
+        page.locator(".door .go").click()
+    capture.settle(page)
+    page.evaluate(YESTERDAY)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_timeout(1500)
+    capture.settle(page)
+    t.check("돌아온 앱은 스스로 Face ID를 묻고 다시 연다", server.device.asked.count("enter") == 1 and names(page) == PAGES, (server.device.asked, names(page)))
+    context.close()
+
+    server, context, page = t.open()
+    server.device.known["a" * 20] = "2026-11-18T09:05"
+    page.locator(".alert-bell").click()
+    capture.settle(page)
+    page.locator(".alerts-page .tabline button").nth(1).click()
+    capture.settle(page, 900)
+    t.check("텔레그램에서는 등록 코드와 등록한 기기를 보인다", page.locator(".device .joined span").all_inner_texts() == ["11/18 09:05"] and page.locator(".device .switch").count() == 0, page.locator(".device").inner_text())
+    page.locator("[data-code]").click()
+    page.locator(".device .code:visible").wait_for()
+    t.check("코드는 네 자리씩 띄어 쓴다", page.locator(".device .code b").inner_text() == "1234 5678" and "10분" in page.locator(".device .code").inner_text(), page.locator(".device .code").inner_text())
+    capture.settle(page, 400)
+    t.shot(page, "door-code-390")
+    page.locator("[data-drop]").click()
+    capture.settle(page, 300)
+    t.check("등록한 기기를 지운다", not page.locator(".device .joined .row").count() and not server.device.known, server.device.known)
+    context.close()
+
+
 def layout360(t: Bench) -> None:
     fit(t, 360)
 
@@ -3466,7 +3609,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, living, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, living, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:

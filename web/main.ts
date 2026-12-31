@@ -2,6 +2,7 @@
 import "./styles.css";
 import { initPress } from "./shared/press";
 import { initTelegram } from "./shared/telegram";
+import { initDevice } from "./shared/device";
 import { initPull } from "./shared/pull";
 import { initRoute, initHistory, initPopstate, present } from "./shared/route";
 import { initChrome } from "./shared/chrome";
@@ -11,6 +12,7 @@ import { initLive } from "./shared/live";
 initPress();
 initTelegram();
 initPull();
+initDevice();
 initRoute();
 initChrome();
 initHistory();

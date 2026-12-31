@@ -1,6 +1,7 @@
 // @ts-nocheck
 import * as alertsScreen from "../pages/alerts";
 import * as chatScreen from "../pages/chat";
+import * as doorScreen from "../pages/door";
 import * as ledgerScreen from "../pages/ledger";
 import * as linksScreen from "../pages/links";
 import * as newsScreen from "../pages/news";
@@ -11,6 +12,7 @@ import { ASSET, HOME } from "./account";
 import { backEdge, backward } from "./back";
 import { INDEX, latest, masthead, pageName, paint, ticker, topGlass, unglos } from "./chrome";
 import { listed, parts, reportPart, reportText, texts } from "./data";
+import { locked } from "./device";
 import { kept } from "./keep";
 import { forget } from "./live";
 import { unpress } from "./press";
@@ -111,6 +113,8 @@ const mount = (next, ctx) => {
   screen = next;
   return next.mount(report, { signal: life.signal, ...ctx });
 };
+// 본인만 보는 화면은 로그인하지 않은 홈 화면 앱에서는 로그인 상자로 그린다.
+const personal = (next, title, ctx = {}) => (locked() ? mount(doorScreen, { title }) : mount(next, ctx));
 // 리포트 화면이 아닌 화면은 머리 상자 대신 제목 띠를 쓰는 틀(`issue`)에 그린다.
 const framed = () => !!(["issue", "stock", "news", "alerts", "links", "chat", "ledger"].some((name) => query.get(name)) || trades);
 export function present() {
@@ -138,27 +142,27 @@ export function present() {
       arrive();
       if (!query.get("trades")) history.replaceState(history.state, "", `?r=${key}&trades=${trades}`);
       backward(["trades"], ASSET);
-      return mount(tradesScreen, { index: trades });
+      return personal(tradesScreen, "거래 내역", { index: trades });
     }
     if (ledger) {
       arrive();
       backward(["ledger"], HOME);
-      return mount(ledgerScreen, { month: ledger });
+      return personal(ledgerScreen, "자산 상세 내역", { month: ledger });
     }
     if (query.get("alerts")) {
       arrive();
       backward(["alerts"], "시장", "지수");
-      return mount(alertsScreen, {});
+      return personal(alertsScreen, "알림");
     }
     if (query.get("links")) {
       arrive();
       backward(["links"], HOME);
-      return mount(linksScreen, {});
+      return personal(linksScreen, "연결된 서버");
     }
     if (query.get("chat")) {
       arrive();
       backward(["chat"], HOME);
-      return mount(chatScreen, {});
+      return personal(chatScreen, "대화");
     }
     // 뉴스 상세는 리포트 대신 뉴스 Worker의 기사를 받아 그린다(`pages/news.ts`).
     if (query.get("news")) {

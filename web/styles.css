@@ -25,6 +25,8 @@
   /* 좌우 여백이 16px보다 넓어진 만큼의 폭. 바탕을 칠한 상자는 안쪽 좌우 여백을 이만큼 줄여, 상자 안의 글과 그림을 여백이 16px일 때의 자리에 둔다. */
   --inset: calc(var(--gutter) - 16px);
 }
+/* 홈 화면에 추가한 앱은 상태 표시줄 아래까지 그리므로 그 높이만큼 비운다. */
+@media (display-mode: standalone) { :root { --top-inset: env(safe-area-inset-top, 0px); } }
 /* 단추를 빠르게 두 번 눌러도 화면을 확대하지 않는다. 두 손가락 확대와 스크롤은 그대로 되고, 따로 touch-action을 정한 요소는 그 값을 쓴다. */
 * { box-sizing: border-box; touch-action: manipulation; }
 /* 누를 수 있는 요소(`PRESSABLE`)는 누르고 있는 동안 3% 줄인다. 자리를 옮기는 transform을 쓰는 요소는 그 규칙에서 옮김과 줄임을 함께 적는다. */
@@ -180,6 +182,22 @@ main.unveil { animation: unveil .2s ease-out; }
 .alerts-page .row span { display: block; margin-top: 3px; font-size: 13px; line-height: 1.45; color: var(--hint); }
 .alerts-page .note { margin-top: 14px; font-size: 13px; color: var(--hint); }
 .alerts-page .note:empty { display: none; }
+/* 알림 설정 맨 위의 홈 화면 앱 절과 홈 화면 앱의 로그인 상자 */
+.alerts-page .device { margin-bottom: 30px; }
+.alerts-page .device h3 { margin: 0; padding-top: 22px; color: var(--dim); font-size: 13.5px; }
+.alerts-page .plain, .door .turn { flex: none; padding: 8px 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 13.5px; }
+.alerts-page .plain:disabled, .door .go:disabled { opacity: .4; }
+.alerts-page .code { margin: 14px 0 0; text-align: center; }
+.alerts-page .code b { display: block; font-size: 30px; letter-spacing: .06em; color: #fff; font-variant-numeric: tabular-nums; }
+.alerts-page .code span { font-size: 13px; color: var(--hint); }
+.door { display: grid; justify-items: center; gap: 14px; max-width: 320px; margin: 0 auto; padding: 72px 0; text-align: center; }
+.door p { margin: 0; }
+.door .lead { color: var(--hint); font-size: 14.5px; }
+.door input { width: 100%; padding: 13px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); color: #fff; font: inherit; font-size: 20px; letter-spacing: .1em; text-align: center; }
+.door input::placeholder { color: var(--dim); font-size: 16px; letter-spacing: 0; }
+.door .go { width: 100%; padding: 14px; border: 0; border-radius: 14px; background: #fff; color: var(--bg); font: inherit; font-weight: 700; }
+.door .turn { background: none; color: var(--hint); }
+.door .note { font-size: 13px; color: var(--hint); }
 .switch { position: relative; flex: 0 0 auto; width: 47px; height: 26px; padding: 0; border: 0; border-radius: 13px; background: rgba(255, 255, 255, .14);
           cursor: pointer; transition: background .2s; }
 .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: #fff;

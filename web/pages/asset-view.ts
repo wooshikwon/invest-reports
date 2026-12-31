@@ -11,7 +11,8 @@ import { READ, keep, kept } from "../shared/keep";
 import { homeHeld } from "../shared/homefeed";
 import { key, life, visit } from "../shared/route";
 import { DIMS, PRICE, nearest, nowMark, onTap, shape } from "../shared/svg";
-import { feelPress, feelSlide, tg } from "../shared/telegram";
+import { pass } from "../shared/device";
+import { feelPress, feelSlide } from "../shared/telegram";
 // 투자 조각. 투자 페이지와 거래 내역 화면의 글씨와 그림은 모두 이 파일에 있고, 공개 화면(`asset.ts`, `trades.ts`)은 Worker가 계좌 요약을 건넨 뒤에만
 // 이 파일을 `import()`로 불러온다. 빌드는 이 파일과 `asset-view.css`를 `assets/asset-view-*.js`·`assets/asset-view-*.css`로 따로 낸다.
 // 투자 페이지와 거래 내역 화면이 함께 쓰는 글씨. 달러는 `$`와 소수 둘째 자리까지, 원화는 원 단위 정수로 쓰고, `bare`면 원화 뒤 "원"을 뺀다.
@@ -663,7 +664,7 @@ export function tradesView(page, index) {
     let error = "결정을 적지 못했다. 다시 눌러 달라.";
     try {
       const response = await fetch(`${ASSET_URL}/decide`, { method: "POST", cache: "no-store",
-        body: JSON.stringify({ initData: tg.initData, date: card.dataset.date, sector: card.dataset.sector, decision: button.dataset.decision }) });
+        body: JSON.stringify({ initData: pass(), date: card.dataset.date, sector: card.dataset.sector, decision: button.dataset.decision }) });
       const answer = await response.json().catch(() => null);
       if (response.ok && answer) return render({ ...last, decisions: answer });
       if (response.status === 403) error = "본인 확인에 실패했다. 미니 앱을 다시 열어 달라.";

@@ -88,7 +88,7 @@ class Server:
         self.moves = fixtures.moves()
         self.news_asked = []
         self.home, self.links, self.home_status, self.home_asked, self.prefs = fixtures.home(), fixtures.links(), None, [], {}
-        self.chat = fixtures.Talk()
+        self.chat, self.device = fixtures.Talk(), fixtures.Device()
 
     def file(self, path: str, overlay: dict) -> bytes | None:
         if path in overlay:
@@ -131,6 +131,9 @@ class Server:
                         return route.fulfill(status=403, body="", headers=JSON_HEAD)
                     self.prefs.update(body.get("set", {}))
                     return route.fulfill(status=200, body=json.dumps({"prefs": self.prefs}), headers=JSON_HEAD)
+                if urlparse(url).path == "/device":
+                    status, answer = self.device.answer(json.loads(request.post_data))
+                    return route.fulfill(status=status, body=json.dumps(answer), headers=JSON_HEAD)
                 decide = urlparse(url).path.rstrip("/").endswith("/decide")
                 init = json.loads(request.post_data or "{}").get("initData", "") if decide else request.post_data or ""
                 if json.loads(parse_qs(init).get("user", ["{}"])[0]).get("id") != 1:
@@ -151,6 +154,9 @@ class Server:
                     if self.home_status or found:
                         return route.fulfill(status=self.home_status or found[0], body=json.dumps(found[1]) if found else "", headers=JSON_HEAD)
                     return route.abort()
+                if path == "/push":
+                    answer = {"key": {"key": fixtures.PUSH_KEY}, "trial": {"after": 10}}.get(body["do"], {})
+                    return route.fulfill(status=self.home_status or 200, body=json.dumps(answer), headers=JSON_HEAD)
                 if path == "/act" and body.get("do") == "photo":
                     return route.fulfill(status=self.home_status or 200, body=json.dumps({"data": fixtures.photo(body["photo"])}), headers=JSON_HEAD)
                 if path == "/act":

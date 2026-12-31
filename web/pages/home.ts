@@ -3,9 +3,11 @@ import { HOME_DENIED, account, assetFlagged, assetSaved, refused } from "../shar
 import { linkMark, ownButtons, unreadDot } from "../shared/chrome";
 import { homeCut, homeFeed, homeHeld } from "../shared/homefeed";
 import { READ } from "../shared/keep";
+import { locked } from "../shared/device";
 import { beat } from "../shared/live";
 import { rolled } from "../shared/roll";
 import { life } from "../shared/route";
+import { doorway } from "./door";
 import { feelPress } from "../shared/telegram";
 // 홈 페이지를 만들고 본인 계정이면 `show(page, true)`로 리포트 화면에 넣는다(`report.ts` `owned`). 머리 상자의 대화 단추와 연결 단추, 알림 단추도 홈과 함께 달고 뗀다.
 // 투자 페이지의 표시(`ASSET_FLAG`)가 있는 기기는 리포트 화면을 열자마자 홈을 넣고, 표시가 없는 기기는 invest-home Worker가 본인으로 확인한 뒤에 넣는다. Worker가 403을 답하면 홈을 빼고 받아 둔 값을 지운다.
@@ -13,6 +15,10 @@ import { feelPress } from "../shared/telegram";
 export function homes(show) {
   const { signal } = life;
   const page = Object.assign(document.createElement("div"), { className: "page home" });
+  if (locked()) {
+    doorway(page, signal);
+    return show(page, true);
+  }
   let shown = false, arm = () => {};
   const put = (on) => {
     if (on === shown) return;
