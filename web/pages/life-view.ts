@@ -3,9 +3,10 @@ import "./life-view.css";
 import { assetRow, assetText } from "./asset-view";
 import { STEP, WAITING, card, hours, lost, more, moved, rows, seoulToday, slashDay } from "./home-view";
 import { MEAL_HEAD, mealPart } from "./meal-view";
+import { PEOPLE_HEAD, peoplePart } from "./people-view";
 import { DIMS, shape } from "../shared/svg";
 import { feelPress } from "../shared/telegram";
-// 라이프 조각. 라이프 페이지의 글씨와 그림은 모두 이 파일과 식사와 술 절(`meal-view.ts`)에 있고, 공개 화면(`life.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
+// 라이프 조각. 라이프 페이지의 글씨와 그림은 모두 이 파일과 식사와 술 절(`meal-view.ts`), 사람 절(`people-view.ts`)에 있고, 공개 화면(`life.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 몸 상태, 수면, 운동의 값과 평균, 판정은 claude-svr의 home-agent가 정하고, 이 파일은 받은 값을 그린다. 기록이 없는 날의 값은 `null`이다.
 const NONE = '<div class="empty">아직 기록이 없어요</div>';
 // 그림은 폭 `W`에 그린다. 수면과 운동의 그림은 왼쪽에 세로축 글씨를 쓰고, `L`부터 오른쪽 끝까지 선을 긋는다. 2주 그림의 `i`번째 날은 가로 자리 `X(i)`에 둔다.
@@ -106,13 +107,13 @@ const bodyParts = ({ parts, dates }, seen) => {
     + `${few.length ? note(`기록이 모자란 지표: ${few.map((one) => assetText(one.name)).join(", ")}`) : ""}`;
 };
 
-// 라이프 페이지(`page`)를 그리는 함수를 돌려준다. `life.ts`가 홈 값(`data`)과 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다. `feed.act(body)`는 식사의 기록과 물음의 답을 서버에 보낸다.
+// 라이프 페이지(`page`)를 그리는 함수를 돌려준다. `life.ts`가 홈 값(`data`)과 홈 값을 받지 못한 이유(`failed`)로 이 함수를 부른다. `feed.act(body)`는 식사와 사람의 기록, 물음의 답을 서버에 보낸다. 홈 값에 `life.people`이 없으면 사람 절을 두지 않는다.
 export function lifePage(page, feed) {
   // 보이는 운동 기록 수(`count`)는 기기에 남기지 않는다.
   const FEW = 5;
   // 몸 상태에서 고른 갈래와 지표(`seen`)도 기기에 남기지 않아 화면을 열 때마다 첫 갈래를 보인다.
   let list = [], count = FEW, body = null, seen = {};
-  const meals = mealPart(page, feed.act);
+  const meals = mealPart(page, feed.act), people = peoplePart(page, feed.act);
   const parted = () => { page.querySelector(".life-parts").innerHTML = bodyParts(body, seen); };
   const records = () => { page.querySelector(".records").innerHTML = rows(list.slice(0, count).map(workout)) + more(list, "records", count); };
   page.addEventListener("click", (event) => {
@@ -129,11 +130,11 @@ export function lifePage(page, feed) {
     records();
   });
   return ({ data, failed }) => {
-    const { heard, goal, sleep, move } = data.life, today = seoulToday(), y = scrollY;
+    const { heard, goal, sleep, move } = data.life, tail = `${MEAL_HEAD}<div class="meals"></div>${data.life.people ? `${PEOPLE_HEAD}<div class="people"></div>` : ""}`, today = seoulToday(), y = scrollY;
     const notices = failed ? `<div class="notices">${lost(failed, data.time)}</div>` : "";
     list = move.list;
     body = data.life.body;
-    if (!heard) page.innerHTML = `${notices}<p class="status">${WAITING}</p>${MEAL_HEAD}<div class="meals"></div>`;
+    if (!heard) page.innerHTML = `${notices}<p class="status">${WAITING}</p>${tail}`;
     else {
       const night = sleep.nights.find((n) => n.date === today && n.minutes != null), week = move.weeks.at(-1), kinds = move.kinds.filter((kind) => move.weeks.some((one) => one.minutes[kind]));
       page.innerHTML = `${notices}<h2>몸 상태</h2>${body.at ? `<p class="life-text">${assetText(body.text)}</p>${note(`${slashDay(body.at.slice(0, 10))}에 쓴 글이에요.`)}` : ""}${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}`
@@ -142,7 +143,7 @@ export function lifePage(page, feed) {
         + `<mark>2주 동안 잠든 시각과 깬 시각</mark><div class="life-figure beds"></div>${note(steadyWords(sleep))}`
         + `<h2>운동</h2><div class="life-sum"><b>${moved(week)}분</b><span>이번 주 목표 ${goal.move}분</span></div>${note(`근력 운동은 ${week.strength}번 했어요. 목표는 ${goal.strength}번이에요.`)}`
         + `<mark>주마다 한 운동</mark><div class="life-figure moves"></div>`
-        + (list.length ? `<p class="life-legend">${kinds.map((kind) => `<span><i style="background: ${kindColor(kind)}"></i>${assetText(kind)}</span>`).join("")}</p><mark>기록</mark><div class="records"></div>` : "") + `${MEAL_HEAD}<div class="meals"></div>`;
+        + (list.length ? `<p class="life-legend">${kinds.map((kind) => `<span><i style="background: ${kindColor(kind)}"></i>${assetText(kind)}</span>`).join("")}</p><mark>기록</mark><div class="records"></div>` : "") + tail;
       Object.entries({ beds: bedChart(sleep.nights, today), moves: list.length ? moveChart(move, goal.move) : null }).forEach(([name, svg]) => {
         const node = page.querySelector(`.${name}`);
         if (svg) node.append(svg); else node.innerHTML = NONE;
@@ -151,6 +152,7 @@ export function lifePage(page, feed) {
       if (list.length) records();
     }
     meals(data.life.meals);
+    if (data.life.people) people(data.life.people);
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
   };
 }

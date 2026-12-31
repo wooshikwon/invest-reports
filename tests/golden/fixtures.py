@@ -294,6 +294,41 @@ def meal_sums(value: dict) -> dict:
     return value
 
 
+# 챙기는 사람. 한 줄은 (번호, 이름, 별명, 관계, 간격, 생일, 만난 날, 약속)이고 값은 모두 지어낸 값이다. 둘째 사람은 정한 간격을 넘겼다.
+PEOPLE = [(1, "김하나", ["하나"], "대학 동기", 60, "12-03", ["2026-11-16", "2026-10-11", "2026-08-02", "2025-12-20"], {"date": "2026-11-28", "time": "18:00", "title": "저녁 하나(김하나)"}),
+          (2, "박두리", [], "", 30, "", ["2026-10-04"], None), (3, "최세나", ["세나", "나나"], "옆자리 동료", 45, "11-23", ["2026-11-19"], None),
+          (4, "정다온", [], "", None, "", [], None), (5, "오가람", [], "사촌", 180, "07-14", ["2025-12-27"], None), (6, "한누리", [], "", None, "", ["2026-11-18"], None)]
+
+
+def home_people(value: dict) -> dict:
+    """`value`에 사람을 적는 서버의 `people`과, 오늘과 내일 일정의 나갈 시각(`leave`)을 넣는다. 첫 일정은 오늘 이미 시작했고, 둘째 일정은 전날 나간다."""
+    fields = ("id", "name", "nicks", "relation", "every", "birthday", "met", "next")
+    link = "https://m.map.kakao.com/scheme/route?sp=0,0&ep=0,0&by=publictransit"
+    value["life"]["people"] = people_sums({"list": [dict(zip(fields, row)) for row in PEOPLE], "others": [{"id": 7, "name": "윤마루", "last": "2026-11-14"}, {"id": 8, "name": "서아라", "last": ""}],
+                                           "friends": [{"id": f"f{n:011d}", "name": name, "birthday": birthday} for n, (name, birthday) in enumerate([("정네오 시험회사", "05-01"), ("강다섯", "02-29"), ("하나로", "")])]})
+    leave = lambda date, time, minutes: {"date": date, "time": time, "minutes": minutes, "from": "시험역", "to": "시험 도착지", "link": link}
+    value["events"][1]["leave"] = leave(TODAY, "18:15", 35)
+    value["events"] += [{"date": "2026-11-20", "time": "00:20", "title": "밤 기차", "place": "시험역 승강장", "state": "open", "leave": leave(TODAY, "23:50", 20)},
+                        {"date": "2026-11-20", "time": "15:00", "title": "진료", "place": "시험의원", "state": "open", "leave": leave("2026-11-20", "13:25", 85)},
+                        {"date": "2026-11-20", "time": "18:00", "title": "산책", "place": "", "state": "open"}]
+    return value
+
+
+def people_sums(people: dict) -> dict:
+    """사람마다 마지막으로 만난 날과 다음 생일, 정한 간격을 넘겼는지를, 그리고 가장 가까운 생일이나 약속(`near`)을 다시 셈한다."""
+    today = dt.date.fromisoformat(TODAY)
+    near = []
+    for one in people["list"]:
+        one["turn"] = one["birthday"] and next(day for day in (f"{year}-{one['birthday']}" for year in (2026, 2027)) if day >= TODAY)
+        one["last"] = one["met"][0] if one["met"] else ""
+        one["due"] = bool(one["every"] and one["met"] and not one["next"]) and (today - dt.date.fromisoformat(one["last"])).days > one["every"]
+        near += [{"kind": "birthday", "id": one["id"], "name": one["name"], "date": one["turn"], "time": "", "title": ""}] * bool(one["turn"])
+        near += [{"kind": "plan", "id": one["id"], "name": one["name"], **(one["next"] or {})}] * bool(one["next"])
+    first = min(near, key=lambda one: (one["date"], one["time"] or "99"), default=None)
+    people["near"] = first and first | {"days": (dt.date.fromisoformat(first["date"]) - today).days}
+    return people
+
+
 def life_empty() -> dict:
     """기록을 한 번도 받지 않은 홈 값의 `life`."""
     value = life()
@@ -453,7 +488,7 @@ def home_sums(value: dict) -> dict:
 
 
 def home_act(kept: dict, body: str) -> dict:
-    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다. 날짜의 메모와 사진, 지운 브리핑, 일정, 식사와 물음의 답도 서버처럼 적는다."""
+    """`/act`가 돌려주는 홈 값. 결정하거나 분류한 묶음은 `reviews`에서 빼고, 승인한 일정은 일정에 더하고, 체크는 그날 그 일의 상태에, 고른 분류는 묶음의 거래에 모두 적는다. 메모는 읽는 중으로 적는다. 날짜의 메모와 사진, 지운 브리핑, 일정, 식사, 사람, 물음의 답도 서버처럼 적는다."""
     asked = json.loads(body)
     def sort(group, category):
         for e in kept["entries"]:
@@ -487,6 +522,8 @@ def home_act(kept: dict, body: str) -> dict:
         home_meal(kept["life"]["meals"], asked)
     elif asked["action"] == "answer":
         home_answer(kept["life"]["meals"], asked)
+    elif asked["action"] == "person":
+        home_person(kept["life"]["people"], asked)
     else:
         sort(asked["group"], asked["category"])
     return home_sums(kept)
@@ -528,6 +565,33 @@ def home_meal(meals: dict, asked: dict) -> None:
         width, height = Image.open(io.BytesIO(base64.b64decode(asked["data"]))).size
         meal["photos"].append({"id": asked["photo"], "width": width, "height": height})
     meal_sums(meals)
+
+
+def home_person(people: dict, asked: dict) -> None:
+    """사람 요청 하나를 홈 값에 적는다. 더하는 이름이 만난 적 있는 사람이면 그 사람을 챙기고, 고른 친구의 이름과 생일은 보내지 않은 때만 쓴다. 고칠 때는 보낸 칸만 고친다."""
+    names = ("name", "nicks", "relation", "every", "birthday")
+    given = {name: asked[name] for name in names if name in asked}
+    if set(asked) - {"action", "do", "initData"} - set(given) != {"add": {"friend"} & set(asked), "edit": {"id"}, "care": {"id", "care"}, "remove": {"id"}}[asked["do"]]:
+        raise ValueError(f"모르는 칸이다: {asked}")
+    held, others = people["list"], people["others"]
+    if asked["do"] == "add":
+        friend = next(one for one in people["friends"] if one["id"] == asked["friend"]) if "friend" in asked else None
+        name = given.get("name") or friend["name"]
+        old = next((one for one in others if one["name"] == name), None)
+        if old:
+            others.remove(old)
+        if friend:
+            people["friends"].remove(friend)
+        held.append({"id": old["id"] if old else 100 + len(held), "name": name, "nicks": [], "relation": "", "every": None, "birthday": friend["birthday"] if friend else "", "met": [old["last"]] if old and old["last"] else [], "next": None} | given)
+    else:
+        one = next(one for one in held + others if one["id"] == asked["id"])
+        if asked["do"] == "edit":
+            one |= given
+        else:
+            held.remove(one)
+            if asked["do"] == "care":
+                others.append({name: one[name] for name in ("id", "name", "last")})
+    people_sums(people)
 
 
 def home_answer(meals: dict, asked: dict) -> None:

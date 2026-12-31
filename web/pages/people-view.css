@@ -1,0 +1,22 @@
+/* 라이프 페이지의 사람 절은 챙기는 사람을 한 줄씩 둔다. 제목과 줄은 식사와 술 절과 같은 모양이다(`meal-view.css`). */
+/* 사람 상자는 일정 상자와 같은 틀이다(`home-view.css`). 챙길 사람을 고르는 동안에는 찾는 칸 아래에 사람의 목록을 두고, 목록만 위아래로 민다. 만난 날과 약속은 고칠 수 없으므로 바탕 없이 글로 쓴다. */
+.person-sheet .find:not([hidden]) { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+.person-sheet .find input { flex: none; }
+.person-sheet .found { min-height: 0; height: 420px; margin: 0 -20px; padding: 0 20px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.person-sheet .found mark { margin: 16px 0 2px; }
+.person-sheet .found button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.person-sheet .found button:first-child { margin-top: 6px; }
+.person-sheet .found button:disabled { color: var(--dim); cursor: default; }
+.person-sheet .found span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-sheet .found small { flex: none; color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; }
+.schedule-sheet.person-sheet .line > span { flex-basis: 48px; }
+.person-sheet .line p { min-width: 0; padding: 8px 0; color: var(--text); font-size: 15px; line-height: 1.5; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.person-sheet .line:first-child { margin-top: 0; }
+.person-sheet .line .wipe { margin-right: -12px; }
+.person-sheet input:read-only { background: none; padding: 0; }
+.person-sheet .pace { margin: 14px 0 0; font-size: 14px; line-height: 1.5; }
+.person-sheet .tabs { flex-wrap: wrap; margin: 8px 0 0; }
+.person-sheet .send { grid-column: 1 / -1; }
+/* 자판이 올라와 화면이 줄면 챙기지 않기와 지우기 단추를 감춰 칸을 넓게 둔다. */
+.person-sheet { container-type: size; }
+@container (height < 480px) { .person-sheet :is(.rest, .remove) { display: none; } }

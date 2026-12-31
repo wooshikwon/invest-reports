@@ -22,6 +22,8 @@
 - 제안의 승인과 거절, 분류 고르기, 메모는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
 - 홈의 라이프 절은 어젯밤 수면, 이번 주 운동, 이번 주 술을 쓰고, 칸을 누르면 라이프 페이지를 연다. 라이프 페이지는 몸 상태의 글과 갈래, 수면과 운동의 값, 그림, 기록을 보이고, 기록이 없는 밤과 날은 비운다. 몸 상태의 갈래는 접혀 있고, 누르면 지표를 펼친다. 두 페이지는 홈 값을 한 번만 받는다.
 - 라이프 페이지의 식사와 술 절은 이번 주 술 마신 날수와 요일, 답을 기다리는 물음, 최근 식사 다섯 개를 보인다. 답은 `answer`로, 식사 상자에서 적고 고치고 지운 값은 `meal`로 보낸다. 상자는 메모 상자처럼 일부만 보냈으면 남은 것만 다시 보내고, 저장하지 않고 닫을 때 묻는다. 식사와 사람, 사진은 기기에 남지 않는다.
+- 라이프 페이지의 사람 절은 챙기는 사람 다섯 명의 이름, 마지막으로 만난 날, 가장 가까운 약속이나 생일을 보인다. 정한 간격보다 오래 만나지 못한 사람에는 배지를 단다. 사람 상자는 카카오톡 친구와 만난 적 있는 사람을 이름으로 찾아 고르거나 적은 이름을 그대로 쓰고, 채운 칸이나 바꾼 칸만 보낸다. 홈의 라이프 절에는 가장 가까운 생일이나 약속 한 칸을 둔다. `people`이 없는 홈 값에는 두 곳 모두 없다. 사람과 친구는 기기에 남지 않는다.
+- 걸리는 시간을 아는 일정 아래에는 나갈 시각을 쓰고, 누르면 카카오맵을 연다. 일정이 시작하면 사라진다.
 - 폭 360px와 390px에서 가로로 넘치는 요소, 접힌 단추 글씨, 잘린 금액이 없다.
 """
 import argparse
@@ -82,6 +84,13 @@ def tight(server):
     meals["list"][1]["ask"] = {"id": "x2", "text": "12:10에 배달로 점심을 먹었어요?", "choices": ["네, 먹었어요", "먹지 않았어요"]}
     meals["list"][3]["ask"] = {"id": "x3", "text": "12:30에 점심을 먹었어요?", "choices": ["네, 먹었어요", "먹지 않았어요"]}
     meals["list"][2] |= {**long, "drinks": [{"kind": f"이름이 아주 아주 긴 술의 종류 {n}", "amount": "작은 잔으로 여러 잔"} for n in range(5)], "photos": [{"id": f"m{n}", "width": 1200, "height": 900} for n in range(7)]}
+    fixtures.home_people(value)
+    people = value["life"]["people"]
+    people["list"][0] |= {"name": "이름이아주길어서한줄에다들어가지않는사람" * 2, "nicks": ["긴 별명 하나", "긴 별명 둘", "긴 별명 셋"], "relation": "이름이 긴 모임에서 만난 사람들", "every": 1234, "next": {"date": "2026-11-20", "time": "18:00", "title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 일정의 이름(이름이 긴 사람)"}}
+    people["list"][1] |= {"name": "정한 간격을 넘긴 이름이 아주 긴 사람", "birthday": "12-19"}
+    people["others"][0]["name"] = people["friends"][0]["name"] = "이름이 아주 길어서 한 줄에 다 들어가지 않는 사람"
+    people["friends"] += [{"id": f"g{n:011d}", "name": f"시험 친구 {n}", "birthday": f"{n % 12 + 1:02d}-{n % 28 + 1:02d}"} for n in range(130)]
+    fixtures.people_sums(people)
     fixtures.home_sums(value)
 
 
@@ -2080,6 +2089,280 @@ def meals(t: Bench) -> None:
     context.close()
 
 
+# 사람 상자의 넘침과 접힘. 만난 날과 약속은 여러 줄로 쓸 수 있다.
+PERSON = SHEET.replace(".schedule-sheet .card", ".person-sheet .card").replace("small, button, p, h3", "small, button, h3")
+
+
+def people(t: Bench) -> None:
+    """라이프 페이지의 사람 절과 사람 상자, 홈의 가까운 생일이나 약속, 일정의 나갈 시각."""
+    has = lambda server: fixtures.home_people(server.home)
+    server, context, page = t.open()
+    capture.turn(page, "라이프")
+    t.check("`people`이 없는 홈 값에는 사람 절과 홈의 칸, 나갈 시각이 없다", page.locator(".people, .people-head, .home-life .near, .leave").count() == 0 and page.locator(".home-life .tile").count() == 3)
+    context.close()
+
+    # 홈.
+    server, context, page = t.open(setup=has)
+    tile = page.locator(".home-life .tile").last
+    t.check("홈에 가장 가까운 생일 한 칸", page.locator(".home-life .tile").count() == 4 and [line for line in tile.inner_text().split("\n") if line] == ["가까운 생일", "4일 뒤", "최세나", "11/23"], tile.inner_text())
+    page.evaluate("document.querySelector('.home-life').scrollIntoView({ block: 'center' })")
+    t.shot(page, "people-home-390")
+    t.check("이미 시작한 일정의 나갈 시각은 보이지 않는다", page.locator(".leave").count() == 0 and page.locator(".home-day .task", has_text="저녁 모임").count() == 1)
+    page.locator('.home [data-day="2026-11-20"]').click()
+    leave = page.locator(".home-day .leave")
+    t.check("나갈 시각과 걸리는 시간을 쓰고, 나갈 날이 다르면 전날을 붙인다", leave.all_inner_texts() == ["전날 23:50에 출발해요 (대중교통 20분)", "13:25에 출발해요 (대중교통 1시간 25분)"], leave.all_inner_texts())
+    t.check("나갈 시각은 그 일정 바로 아래에 있다", leave.evaluate_all("(list) => list.map((n) => n.previousElementSibling.querySelector('strong').textContent)") == ["밤 기차", "진료"])
+    page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+    t.shot(page, "people-leave-390")
+    page.evaluate("Telegram.WebApp.openLink = (url) => { window.opened = url; }")
+    leave.last.click()
+    t.check("누르면 텔레그램이 카카오맵 주소를 연다", page.evaluate("window.opened") == server.home["events"][-2]["leave"]["link"] and page.url.startswith(capture.APP) and page.locator(".help-card").count() == 0, page.evaluate("window.opened"))
+    tile.click()
+    capture.settle(page)
+    t.check("칸을 누르면 라이프 페이지를 연다", page.locator("nav.jump button.on").inner_text().strip() == "라이프")
+
+    # 사람 절.
+    part, head, sheet, ask = page.locator(".people"), page.locator(".people-head .write"), page.locator(".person-sheet"), page.locator(".home-confirm")
+    field, save, state = (lambda name: sheet.locator(f'[name="{name}"]')), sheet.locator(".send"), sheet.locator("[role=status]")
+    lines = lambda: [[line for line in text.split("\n") if line] for text in part.locator(".asset-item").all_inner_texts()]
+    row = lambda name: part.locator(".asset-item", has_text=name)
+    acts = lambda: [{name: value for name, value in body.items() if name != "action"} for path, body in server.home_asked if path == "/act" and body["action"] == "person"]
+    on = lambda: sheet.locator("[data-every].on").all_inner_texts()
+    found = lambda: [[line for line in text.split("\n") if line] for text in sheet.locator(".found button").all_inner_texts()]
+    heads = [text.split("\n")[0] for text in page.locator(".page.life h2").all_inner_texts()]
+    t.check("사람 절은 식사와 술 다음이다", [head for head in heads if head][-2:] == ["식사와 술", "사람"], heads)
+    first = [["박두리", "오랜만", "10/04에 만났어요 (46일 전)"], ["오가람", "오랜만", "2025/12/27에 만났어요 (327일 전)"], ["최세나", "11/19에 만났어요 (오늘)", "4일 뒤", "생일 11/23"],
+             ["김하나", "11/16에 만났어요 (3일 전)", "9일 뒤", "약속 11/28 18:00"], ["정다온", "아직 만난 기록이 없어요"]]
+    t.check("오래 만나지 못한 사람, 날짜가 가까운 사람의 차례로 다섯 명을 보인다", lines() == first, lines())
+    page.evaluate("document.querySelector('.people-head').scrollIntoView()")
+    t.shot(page, "people-390")
+    part.locator(".more").click()
+    t.check("더 보기를 누르면 나머지 사람을 보인다", len(lines()) == 6 and lines()[5] == ["한누리", "11/18에 만났어요 (어제)"] and part.locator(".more").count() == 0, lines()[5:])
+
+    # 상자에서 보고 고친다.
+    def fits(name):
+        bad = page.evaluate(PERSON)
+        t.check(f"{name} 상자에 넘침과 접힘이 없다", not bad, bad)
+        t.shot(page, f"people-{name}")
+    def done():
+        save.click()
+        sheet.wait_for(state="detached")
+        capture.settle(page)
+    row("김하나").click()
+    chips = lambda: [text for text in sheet.locator(".chip b").evaluate_all("(list) => list.filter((n) => n.offsetHeight).map((n) => n.textContent)")]
+    facts = [" ".join(text.split()) for text in sheet.locator(".line", has=page.locator("p")).all_inner_texts()]
+    t.check("상자는 만난 날 세 번과 약속, 적어 둔 값을 보인다", facts == ["만난 날 11/16 (3일 전), 10/11, 08/02", "약속 11/28 18:00 저녁 하나(김하나)"] and [field(name).input_value() for name in ("name", "nicks", "relation")] == ["김하나", "하나", "대학 동기"] and chips() == ["12월", "3일"] and on() == ["두 달"], (facts, chips(), on()))
+    fits("sheet-390")
+    page.mouse.click(5, 5)
+    t.check("바꾼 것이 없으면 묻지 않고 닫는다", sheet.count() == 0 and ask.count() == 0 and not acts())
+    row("김하나").click()
+    field("relation").fill("동네 친구")
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    page.mouse.click(5, 5)
+    t.check("저장하지 않은 값이 있으면 닫기 전에 묻고, 새 값을 받아도 적던 값이 남는다", "저장하지 않고 닫을까요?" in ask.inner_text() and field("relation").input_value() == "동네 친구")
+    ask.locator(".no").click()
+    field("nicks").fill("하나, 하나둘")
+    sheet.locator("[data-every]", has_text="안 정함").click()
+    field("month").select_option("")
+    t.check("생일을 비우면 날을 고르는 칸이 없다", chips() == ["없음"], chips())
+    done()
+    t.check("바꾼 칸만 보낸다", acts() == [{"do": "edit", "id": 1, "nicks": ["하나", "하나둘"], "relation": "동네 친구", "every": None, "birthday": ""}], acts())
+    row("정다온").click()
+    field("month").select_option("02")
+    field("date").select_option("29")
+    t.check("2월 29일까지 고를 수 있다", chips() == ["2월", "29일"] and field("date").locator("option").count() == 29 and "아직 기록이 없어요" in sheet.inner_text(), chips())
+    field("month").select_option("04")
+    field("date").select_option("30")
+    field("month").select_option("02")
+    t.check("그 달에 없는 날은 고를 수 없다", chips() == ["2월", "1일"], chips())
+    field("nicks").fill("가 람, 하 나")
+    t.check("다른 사람의 이름이나 별명이면 이유를 쓰고 저장하지 않는다", state.inner_text() == "이미 챙기는 사람의 이름이에요." and save.is_disabled(), state.inner_text())
+    field("nicks").fill("다온" * 21)
+    t.check("별명이 40자를 넘으면 저장하지 않는다", state.inner_text() == "별명은 40자까지 적을 수 있어요." and save.is_disabled(), state.inner_text())
+    field("nicks").fill("")
+    field("name").fill(" ")
+    t.check("이름을 비우면 저장하지 않는다", save.is_disabled())
+    field("name").fill("정다온")
+    done()
+    t.check("생일은 MM-DD로 보낸다", acts()[-1] == {"do": "edit", "id": 4, "birthday": "02-01"}, acts()[-1])
+
+    # 카카오톡 친구를 찾아 더한다.
+    head.click()
+    everyone = [["윤마루", "11/14에 만났어요"], ["서아라"], ["정네오 시험회사", "생일 05/01"], ["강다섯", "생일 02/29"], ["하나로"]]
+    t.check("만난 적 있는 사람과 카카오톡 친구에서 고른다", found() == everyone and sheet.locator("mark").all_inner_texts() == ["만난 적 있는 사람", "카카오톡 친구"] and not save.is_visible(), found())
+    fits("find-390")
+    field("find").fill("정네")
+    t.check("이름의 일부로 찾는다", found() == [["정네", "이 이름으로 더하기"], everyone[2]], found())
+    field("find").fill("정네ㅇ")
+    t.check("쓰는 중인 자음이 있어도 찾던 사람이 남는다", found()[1:] == [everyone[2]], found())
+    field("find").fill("하 나")
+    t.check("이미 챙기는 사람은 고를 수 없다", found()[0] == ["하 나", "이미 챙기는 사람이에요"] and sheet.locator(".found button").first.is_disabled() and found()[1:] == [["하나로"]], found())
+    field("find").fill("네오")
+    sheet.locator("[data-friend]").click()
+    t.check("고른 친구의 이름과 생일을 채운다", field("name").input_value() == "정네오 시험회사" and chips() == ["5월", "1일"] and on() == ["안 정함"] and sheet.locator(".act button").all_inner_texts() == ["저장"], chips())
+    field("name").fill("정네오")
+    sheet.locator("[data-every]", has_text="석 달").click()
+    fits("add-390")
+    done()
+    t.check("친구의 번호와 이름, 채운 칸만 보낸다", acts()[-1] == {"do": "add", "friend": "f00000000000", "name": "정네오", "every": 90} and row("정네오").count() == 1, (acts()[-1], lines()))
+    head.click()
+    sheet.locator("[data-friend]", has_text="강다섯").click()
+    field("month").select_option("")
+    done()
+    t.check("친구의 생일을 지우면 빈 생일을 보낸다", acts()[-1] == {"do": "add", "friend": "f00000000001", "name": "강다섯", "birthday": ""}, acts()[-1])
+
+    # 만난 적 있는 사람과 적은 이름.
+    head.click()
+    sheet.locator("[data-other]", has_text="서아라").click()
+    t.check("만난 적 있는 사람의 이름은 바꾸지 않는다", field("name").evaluate("(node) => node.readOnly") and field("name").input_value() == "서아라")
+    sheet.locator(".wipe").click()
+    t.check("다른 사람을 다시 고를 수 있다", len(found()) == 3 and not sheet.locator(".facts").is_visible(), found())
+    sheet.locator("[data-other]", has_text="윤마루").click()
+    done()
+    t.check("만난 적 있는 사람을 챙긴다", acts()[-1] == {"do": "add", "name": "윤마루"} and row("윤마루").count() == 1, (acts()[-1], lines()))
+    head.click()
+    field("find").fill("  새 사람 ")
+    sheet.locator("[data-typed]").click()
+    field("nicks").fill("새, 사람")
+    done()
+    t.check("적은 이름으로 더한다", acts()[-1] == {"do": "add", "name": "새 사람", "nicks": ["새", "사람"]}, acts()[-1])
+
+    # 챙기지 않기와 지우기.
+    row("한누리").click()
+    sheet.locator(".rest").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page, 300)
+    t.check("챙기지 않으면 목록에서 빠지고, 다시 고를 수 있다고 알린다", acts()[-1] == {"do": "care", "id": 6, "care": False} and row("한누리").count() == 0 and page.locator(".toast").last.inner_text() == "더하기 단추에서 다시 고를 수 있어요", acts()[-1])
+    row("박두리").click()
+    sheet.locator(".remove").click()
+    t.check("지우기 전에 한 번 묻는다", "이 사람을 지울까요?" in ask.inner_text() and acts()[-1]["do"] == "care", ask.inner_text())
+    t.shot(page, "people-remove-390")
+    ask.locator(".yes").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("지운 사람은 목록에 없다", acts()[-1] == {"do": "remove", "id": 2} and row("박두리").count() == 0, acts()[-1])
+    memory = stored(page)
+    t.check("사람과 친구, 생일은 기기와 주소에 남지 않는다", not any(word in memory + page.url for word in ("김하나", "정네오", "윤마루", "12-03", "대학 동기", "kakao")), memory[:200])
+    context.close()
+
+    # 적지 못한 요청.
+    server, context, page = t.open(setup=has)
+    capture.turn(page, "라이프")
+    part, sheet, ask = page.locator(".people"), page.locator(".person-sheet"), page.locator(".home-confirm")
+    save, state = sheet.locator(".send"), sheet.locator("[role=status]")
+    page.locator(".people-head .write").click()
+    sheet.locator("[name=find]").fill("새 사람")
+    sheet.locator("[data-typed]").click()
+    save.click()
+    sheet.wait_for(state="detached")
+    capture.settle(page, 300)
+    t.check("더한 사람이 더 보기 아래에 있으면 저장한 사실을 알린다", page.locator(".toast").last.inner_text() == "저장했어요" and "새 사람" not in part.inner_text(), part.inner_text())
+    before, held = part.inner_html(), []
+    context.route(f"{capture.HOME_URL}/act", lambda route: held.append(route))
+    def answer(button, status):
+        button.click()
+        page.wait_for_timeout(200)
+        locked = save.is_disabled()
+        held[-1].fulfill(status=status, body='{"error": "name taken"}', headers=capture.JSON_HEAD)
+        capture.settle(page, 300)
+        return locked
+    part.locator(".asset-item", has_text="김하나").click()
+    sheet.locator("[name=name]").fill("김새로")
+    for status, why in ((503, "저장하지 못했어요. 다시 눌러 주세요."), (400, "이 이름이나 별명으로는 저장할 수 없어요.")):
+        locked = answer(save, status)
+        t.check(f"{status}: 화면은 누르기 전 그대로이고, 상자에 적던 값과 이유가 남는다", locked and part.inner_html() == before and state.inner_text() == why and sheet.locator("[name=name]").input_value() == "김새로" and save.is_enabled(), state.inner_text())
+    t.shot(page, "people-refused-390")
+    answer(sheet.locator(".rest"), 504)
+    t.check("챙기지 않기를 적지 못하면 그대로 있다", part.inner_html() == before and sheet.count() == 1 and "저장하지 못했어요" in state.inner_text())
+    sheet.locator(".remove").click()
+    answer(ask.locator(".yes"), 504)
+    t.check("지우지 못하면 사람이 남는다", part.inner_html() == before and state.inner_text() == "지우지 못했어요. 다시 눌러 주세요.", state.inner_text())
+    server.home["life"]["people"]["list"].pop(0)
+    answer(save, 404)
+    t.check("404: 상자를 닫고 이유를 알리고 홈 값을 다시 받는다", sheet.count() == 0 and page.locator(".toast").last.inner_text() == "이미 지운 사람이에요." and "김하나" not in part.inner_text(), part.inner_text())
+    page.locator(".people-head .write").click()
+    sheet.locator("[data-friend]").first.click()
+    answer(save, 404)
+    t.check("없어진 친구면 다시 고르게 한다", sheet.count() == 0 and page.locator(".toast").last.inner_text() == "친구 목록이 바뀌었어요. 다시 골라 주세요.")
+    context.close()
+
+    # 사람도 친구도 없으면 바로 이름을 적는다. 건강 기록이 없어도 사람 절은 있다.
+    def bare(server):
+        server.home["life"] = fixtures.life_empty()
+        has(server)
+        server.home["life"]["people"] = {"list": [], "others": [], "friends": [], "near": None}
+    server, context, page = t.open(setup=bare)
+    page.wait_for_selector(".home-life .tile")
+    t.check("가까운 생일이나 약속이 없으면 홈에 칸이 없다", page.locator(".home-life .tile").count() == 1 and page.locator(".home-life .near").count() == 0, page.locator(".home-life").inner_html())
+    capture.turn(page, "라이프")
+    t.check("챙기는 사람이 없으면 한 줄과 더하기 단추만 있다", page.locator(".people").inner_text().strip() == "아직 챙기는 사람이 없어요" and page.locator(".people-head .write").is_visible(), page.locator(".people").inner_text())
+    t.shot(page, "people-none-390")
+    page.locator(".people-head .write").click()
+    sheet = page.locator(".person-sheet")
+    t.check("친구를 읽지 못했으면 바로 이름을 적는다", sheet.locator("[name=name]").is_visible() and not sheet.locator(".find").is_visible() and not sheet.locator(".wipe").is_visible() and sheet.locator(".send").is_disabled())
+    t.shot(page, "people-typed-390")
+    sheet.locator("[name=name]").fill("정다온")
+    sheet.locator(".send").click()
+    sheet.wait_for(state="detached")
+    capture.settle(page)
+    t.check("더한 사람이 목록에 있다", page.locator(".people .asset-item").count() == 1 and ("/act", {"action": "person", "do": "add", "name": "정다온"}) in server.home_asked, server.home_asked)
+    context.close()
+
+    # 홈을 열어 둔 동안 일정이 시작하면 나갈 시각이 사라진다.
+    begins = fixtures.NOW + dt.timedelta(minutes=35)
+    server, context, page = t.open(setup=has, clock=begins - dt.timedelta(minutes=2))
+    page.wait_for_selector(".home-day .leave")
+    page.clock.pause_at(begins - dt.timedelta(minutes=1))
+    count = [page.locator(".home-day .leave").count()]
+    page.clock.run_for(70000)
+    count.append(page.locator(".home-day .leave").count())
+    t.check("일정이 시작하면 나갈 시각이 사라진다", count == [2, 1], count)
+    context.close()
+
+    # 좁은 화면과 긴 값, 자판이 올라온 화면.
+    for width in (360, 390):
+        server, context, page = t.open(width=width, setup=tight)
+        sheet = page.locator(".person-sheet")
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{width}px 홈에 넘침·접힘·잘림이 없다", not bad, bad)
+        page.evaluate("document.querySelector('.home-life').scrollIntoView({ block: 'center' })")
+        t.shot(page, f"people-tight-home-{width}")
+        page.locator('.home [data-day="2026-11-20"]').click()
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{width}px 나갈 시각에 넘침·접힘·잘림이 없다", not bad, bad)
+        page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+        t.shot(page, f"people-tight-leave-{width}")
+        capture.turn(page, "라이프")
+        page.locator(".people .more").click()
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{width}px 라이프에 넘침·접힘·잘림이 없다", not bad, bad)
+        page.evaluate("document.querySelector('.people-head').scrollIntoView()")
+        t.shot(page, f"people-tight-{width}")
+        short = "Object.defineProperty(visualViewport, 'height', { value: %d, configurable: true }); visualViewport.dispatchEvent(new Event('resize'))"
+        def shown(*names):
+            ends = page.evaluate("(names) => names.map((name) => { const at = document.querySelector('.person-sheet ' + name).getBoundingClientRect(); return [at.top, at.bottom]; })", names)
+            t.check(f"{width}px에서 자판이 올라와도 {', '.join(names)}이 보인다", all(top >= 0 and bottom <= 330 for top, bottom in ends) and all(a[1] <= b[0] for a, b in zip(ends, ends[1:])), ends)
+        page.locator(".people .asset-item", has_text="이름이아주길어서").click()
+        t.check(f"{width}px 목록에 없는 간격도 단추로 보인다", sheet.locator("[data-every].on").inner_text() == "1234일")
+        fits(f"tight-sheet-{width}")
+        sheet.locator("[name=relation]").focus()
+        page.evaluate(short % 330)
+        shown("h3", "[name=relation]", ".send")
+        t.shot(page, f"people-keyboard-{width}")
+        page.evaluate(short % 800)
+        page.mouse.click(5, 5)
+        page.locator(".people-head .write").click()
+        t.check(f"{width}px 친구가 백 명이 넘어도 상자가 화면 안에 있다", sheet.locator(".found button").count() == 135 and sheet.locator(".card").bounding_box()["height"] <= 752, sheet.locator(".card").bounding_box())
+        fits(f"tight-find-{width}")
+        sheet.locator("[name=find]").fill("친구 12")
+        sheet.locator("[name=find]").focus()
+        page.evaluate(short % 330)
+        shown("h3", "[name=find]", ".found button:nth-of-type(2)")
+        t.shot(page, f"people-find-keyboard-{width}")
+        context.close()
+
+
 PICKED = "[...document.querySelectorAll('.life-parts button.on')].map((n) => n.firstChild.textContent)"
 
 
@@ -2182,7 +2465,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, meals, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:

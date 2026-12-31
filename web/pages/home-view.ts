@@ -13,13 +13,13 @@ import { shrink } from "../shared/photo";
 import { roll } from "../shared/roll";
 import { descend, key, life, visit } from "../shared/route";
 import { DIMS, legend, nearest, onTap, shape } from "../shared/svg";
-import { feelPress, feelSlide } from "../shared/telegram";
+import { feelPress, feelSlide, tg } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
 import { WEATHER, weather } from "./weather-view";
 // 홈 조각. 홈의 글씨와 그림은 모두 이 파일과 날씨 블록(`weather-view.ts`)에 있고, 공개 화면(`home.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 빌드는 이 파일과 `home-view.css`를 `assets/home-view-*.js`·`assets/home-view-*.css`로 따로 낸다. 금액·날짜 글씨와 종목 줄은 투자 조각(`asset-view.ts`)의 것을 쓴다.
 // 홈 값의 뜻(거래, 분류, 잔고, 카드 미결제액, 거래 예정)은 claude-svr의 home-agent가 정하고, 이 파일은 고른 기간의 합계와 그림에 쓰는 누적 지출, 지금 총자산만 셈한다.
-// 홈 페이지(`homePage`)는 오늘 브리핑, 한 주씩 넘기는 달력과 고른 날짜의 날씨와 할 일, 메모, 일정 제안, 어젯밤 수면과 이번 주 운동, 이번 주 술, 고른 날짜의 거래와 거래 예정, 내 자산, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
+// 홈 페이지(`homePage`)는 오늘 브리핑, 한 주씩 넘기는 달력과 고른 날짜의 날씨와 할 일, 메모, 일정 제안, 어젯밤 수면과 이번 주 운동, 이번 주 술, 챙기는 사람의 가장 가까운 생일이나 약속, 고른 날짜의 거래와 거래 예정, 내 자산, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
 const won = (v) => `${v < 0 ? "−" : ""}${assetMoney(v, "KRW")}`;
 // 막대 위의 짧은 금액. 만 원부터는 만 단위, 억 원부터는 억 단위로 쓰고, 백만 원 미만과 억 단위는 소수 첫째 자리까지 쓰며 그 아래는 버린다.
 const brief = (v) => v < 1e4 ? v.toLocaleString("ko-KR") : v < 1e6 ? `${Math.floor(v / 1e3) / 10}만` : v < 1e8 ? `${Math.floor(v / 1e4).toLocaleString("ko-KR")}만` : `${Math.floor(v / 1e7) / 10}억`;
@@ -77,7 +77,7 @@ export const sender = (act) => (body) => act(body).then((heard) => {
   return heard;
 });
 // 확인 모달. 거래 상자 위에 물음(`title`)과 저장할 내용(`body`)을 띄우고, [확인]을 눌러야 `run`을 부른다. [취소]나 모달 바깥을 누르면 아무것도 저장하지 않는다. 닫는 함수를 돌려준다.
-const confirming = (title, body, run) => {
+export const confirming = (title, body, run) => {
   const ask = Object.assign(document.createElement("div"), { className: "help-card home home-confirm" });
   ask.innerHTML = `<div class="card" role="alertdialog" aria-label="${title}"><h3>${title}</h3><div class="rows">${body}</div><div class="act"><button type="button" class="no">취소</button><button type="button" class="yes">확인</button></div></div>`;
   ask.addEventListener("click", (event) => {
@@ -272,7 +272,7 @@ const noteSheet = (day, note, act) => recordSheet({
 }, act);
 export const seoulToday = () => seoul(new Date().toISOString()).slice(0, 10);
 const later = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
-const apart = (from, to) => (Date.parse(to) - Date.parse(from)) / 864e5;
+export const apart = (from, to) => (Date.parse(to) - Date.parse(from)) / 864e5;
 const dayOf = (day) => new Date(day).getUTCDay();
 const weekOf = (day) => later(day, -dayOf(day));
 const daysIn = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
@@ -282,7 +282,7 @@ const stretch = (from, to) => `${+from.slice(5, 7)}월 ${+from.slice(8)}일 ~ ${
 // 일정 상자. 일정(`one`, 홈 값의 `schedules` 항목)을 고치거나, `one`이 없으면 고른 날짜(`day`)의 일정을 새로 적는다. 날짜와 시각, 되풀이하는 날은 글씨 위에 투명하게 겹친 휴대폰의 고르기 칸으로 고른다.
 // 한 번 하는 일정과 되풀이하는 일정은 서로 바꾸지 못하므로, 고칠 때는 한 번 하는 일정의 종류만 고른다. 이미 시작한 되풀이 일정은 오늘부터 바뀌므로 시작하는 날을 보이지 않는다.
 // 새 일정은 채운 칸만, 고친 일정은 바꾼 칸만 보낸다. 서버가 적지 못하면 상자를 그대로 두고 이유를 쓰고, 그사이 없어진 일정이면 상자를 닫는다.
-const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+export const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 const KINDS = { once: "하루", span: "기간", due: "마감", rule: "되풀이" }, LAST = "마지막 ";
 const PACES = ["매일", "매주", "매월", "매월 마지막", "매년"], WEEKDAYS = [..."일월화수목금토"].map((d) => `${d}요일`), MONTHS = Array.from({ length: 12 }, (_, i) => `${i + 1}월`), DATES = Array.from({ length: 31 }, (_, i) => `${i + 1}일`);
 const scheduleSheet = (day, one, act) => {
@@ -442,14 +442,18 @@ export const drinkWeek = (days, today) => {
     return `<i class="${[days.includes(day) && "on", day === today && "today", day > today && "next"].filter(Boolean).join(" ")}">${name}</i>`;
   }).join("")}</span>`;
 };
-// 홈의 라이프 절. 어젯밤 수면과 지난 7일의 막대, 이번 주 운동과 목표까지의 진행 막대, 이번 주 술 마신 날수와 요일을 한 칸씩 쓰고, 칸을 누르면 라이프 페이지를 연다. 오늘 깬 밤이나 식사의 기록이 없으면 "기록 없음"으로 쓰고, 기록이 없는 날의 막대 자리는 비운다.
-const living = ({ heard, goal, sleep, move, meals }, today) => {
+// 오늘부터 `n`일 뒤의 날을 쓴 글.
+export const until = (n) => (n > 1 ? `${n}일 뒤` : n === 1 ? "내일" : "오늘");
+const CAKE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12M3.3 13.5V9a1.2 1.2 0 0 1 1.2-1.2h7A1.2 1.2 0 0 1 12.7 9v4.5M3.3 10.7c1.6 1.2 3.1 1.2 4.7 0 1.6 1.2 3.1 1.2 4.7 0M8 7.8V5M8 2.4v.8"/></svg>';
+// 홈의 라이프 절. 어젯밤 수면과 지난 7일의 막대, 이번 주 운동과 목표까지의 진행 막대, 이번 주 술 마신 날수와 요일, 챙기는 사람의 가장 가까운 생일이나 약속(`people.near`)을 한 칸씩 쓰고, 칸을 누르면 라이프 페이지를 연다. 오늘 깬 밤이나 식사의 기록이 없으면 "기록 없음"으로 쓰고, 기록이 없는 날의 막대 자리는 비운다. 가까운 생일이나 약속이 없으면 그 칸을 두지 않는다.
+const living = ({ heard, goal, sleep, move, meals, people }, today) => {
   const none = '<span class="none">기록 없음</span>', tile = (name, value, figure) => `<button type="button" class="tile"><small>${name}</small><strong>${value}</strong>${figure}</button>`;
-  const drink = tile("이번 주 술", meals.list.length ? `${meals.drink.count}일` : none, drinkWeek(meals.drink.days, today));
-  if (!heard) return `<div class="empty">${WAITING}</div><div class="tiles">${drink}</div>`;
+  const drink = tile("이번 주 술", meals.list.length ? `${meals.drink.count}일` : none, drinkWeek(meals.drink.days, today)), near = people?.near;
+  const soonest = near ? tile(near.kind === "birthday" ? "가까운 생일" : "가까운 약속", until(apart(today, near.date)), `<span class="near">${near.kind === "birthday" ? CAKE : CALENDAR}<b>${assetText(near.name)}</b><time>${slashDay(near.date)}${near.time && ` ${near.time}`}</time></span>`) : "";
+  if (!heard) return `<div class="empty">${WAITING}</div><div class="tiles">${drink}${soonest}</div>`;
   const nights = sleep.nights.slice(-7), last = nights.find((n) => n.date === today)?.minutes, high = Math.max(1, ...nights.map((n) => n.minutes)), minutes = moved(move.weeks.at(-1));
   return `<div class="tiles">${tile("어젯밤 수면", last == null ? none : hours(last), `<span class="nights">${nights.map((n) => `<i${n.date === today ? ' class="on"' : ""} style="--share: ${n.minutes / high}"></i>`).join("")}</span>`)}`
-    + `${tile("이번 주 운동", `${minutes}분 <small>/ ${goal.move}분</small>`, `<span class="reach"><i style="--share: ${Math.min(1, minutes / goal.move)}"></i></span>`)}${drink}</div>`;
+    + `${tile("이번 주 운동", `${minutes}분 <small>/ ${goal.move}분</small>`, `<span class="reach"><i style="--share: ${Math.min(1, minutes / goal.move)}"></i></span>`)}${drink}${soonest}</div>`;
 };
 // 홈의 달력에서 고른 날짜. 자산 상세 내역 화면에서 돌아온 홈은 이 날짜로 연다. 알림 화면에서 누른 일정 제안(`plan`)이 있으면 홈을 그 카드가 보이는 자리에서 연다. 문서가 열려 있는 동안만 기억한다.
 const seat = { day: "", plan: "" };
@@ -471,6 +475,11 @@ export function homePage(page, feed) {
     if (last.data.schedules?.some((one) => one.id === c.id)) return `<div class="asset-item task${on}"><button type="button" class="edit" data-edit="${c.id}">${text}</button>${c.state ? `<button type="button" class="tick" ${tick} aria-label="${assetText(c.title).replace(/"/g, "&quot;")}">${CHECK}</button>` : ""}</div>`;
     return c.state ? `<div class="asset-item task${on}" ${tick}><div>${text}</div>${CHECK}</div>` : `<div class="asset-item task still"><div>${text}</div></div>`;
   };
+  // 걸리는 시간을 아는 일정(`leave`)의 나갈 시각과 걸리는 시간. 일정 줄 아래에 쓰고, 누르면 카카오맵의 길을 새 화면으로 연다. 나갈 날이 일정의 전날이면 "전날"을 붙인다.
+  const going = ({ date, time, leave }) => (leave ? `<a class="leave" href="${assetText(leave.link).replace(/"/g, "&quot;")}" target="_blank" rel="noreferrer" data-begins="${date} ${time}">${leave.date < date ? "전날 " : ""}${leave.time}에 출발해요 (대중교통 ${hours(leave.minutes)})${CHEVRON}</a>` : "");
+  // 일정이 시작하면 나갈 시각을 지운다. 홈을 보는 동안 1분마다 다시 가린다.
+  const begun = () => page.querySelectorAll(".leave").forEach((node) => { if (node.dataset.begins <= seoul(new Date().toISOString()).slice(0, 16).replace("T", " ")) node.remove(); });
+  beat(1, begun, () => true, life.signal)();
   // 고른 날짜의 날씨. 배경의 시간대가 바뀌도록 홈을 보는 동안 1분마다 다시 쓰고, 미니 앱을 떠나 있는 동안에는 배경의 움직임을 멈춘다.
   const skyView = () => {
     const node = page.querySelector(".home-day .weather");
@@ -498,11 +507,12 @@ export function homePage(page, feed) {
     const block = (name, kind, add = "") => {
       const list = data[kind].filter((item) => item.date === day).sort((a, b) => (a.time || "99").localeCompare(b.time || "99")), able = list.filter((c) => c.state);
       const head = `<mark>${join(name, able.length && `${able.filter((c) => c.state === "done").length}/${able.length}`).replace(" · ", " ")}</mark>`;
-      return (add ? `<div class="head">${head}${add}</div>` : list.length ? head : "") + (list.length ? rows(list.map((c) => task(kind, c))) : "");
+      return (add ? `<div class="head">${head}${add}</div>` : list.length ? head : "") + (list.length ? rows(list.map((c) => task(kind, c) + going(c))) : "");
     };
     page.querySelector(".home-day h3").textContent = longDay(day);
     skyView();
     node.innerHTML = block("체크리스트", "checks") + block("일정", "events", data.schedules && `<button type="button" class="write" data-add aria-label="일정 더하기">${PLUS}</button>`) || '<div class="empty">할 일이 없어요</div>';
+    begun();
     noteList();
   };
   // 거래 절. 고른 날짜의 거래와 그날의 거래 예정을 작은 제목으로 나눠 쓴다.
@@ -640,6 +650,14 @@ export function homePage(page, feed) {
     if (hit(".write")) {
       feelPress();
       return noteSheet(view.day, last.data.notes.find((one) => one.day === view.day), feed.act);
+    }
+    const route = hit(".leave");
+    if (route) {
+      feelPress();
+      // 텔레그램 안에서는 텔레그램이 기기의 브라우저로 연다. 텔레그램 밖에서는 브라우저가 새 탭으로 연다.
+      if (!tg?.initData || !tg.openLink) return;
+      event.preventDefault();
+      return tg.openLink(route.href);
     }
     const total = hit(".asset-sum"), pick = hit("[data-unit]");
     if (total) return hush(total);
