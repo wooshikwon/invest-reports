@@ -149,23 +149,19 @@ main.unveil { animation: unveil .2s ease-out; }
 .index-menu .item .name { flex: none; width: 3.6em; text-align: left; }
 .index-menu .item .sub { color: var(--hint); font-size: 12px; font-weight: 600; text-align: left; }
 .index-menu .item .check { flex: none; margin-left: auto; padding-left: 10px; color: var(--index); box-sizing: content-box; }
-/* 텔레그램 앱 안에서 연 리포트 화면은 지수 단추 오른쪽에 알림 단추(`.alert-bell`)를 두고, 지수 단추와 지수 메뉴, 머리 줄을 그만큼 왼쪽으로 옮긴다. */
-#masthead.belled header { right: 44px; }
-#masthead.belled:has(.index-pick) header { right: 146px; }
-#masthead.belled :is(.index-pick, .index-menu) { right: 38px; }
-/* 본인 화면은 알림 단추 왼쪽에 연결 단추(`.link-button`)와 대화 단추(`.chat-button`)를 두고, 지수 단추와 지수 메뉴, 머리 줄을 그만큼 더 왼쪽으로 옮긴다. 좁은 화면에서는 지수 단추의 안쪽 여백을 줄이고,
+/* 본인 화면은 지수 단추 오른쪽에 대화 단추(`.chat-button`)와 연결 단추(`.link-button`), 알림 단추(`.alert-bell`)를 두고, 지수 단추와 지수 메뉴, 머리 줄을 그만큼 왼쪽으로 옮긴다. 좁은 화면에서는 지수 단추의 안쪽 여백을 줄이고,
    지수 단추에 있는 지수 이름을 시세에서 뺀다. 그래도 폭이 모자라면 값과 등락률만 남도록 장 이름을 가려진 둘째 줄로 내린다. */
-#masthead.linked header { right: 112px; }
-#masthead.linked:has(.index-pick) header { right: 214px; }
-#masthead.linked :is(.index-pick, .index-menu) { right: 106px; }
+#masthead.own header { right: 112px; }
+#masthead.own:has(.index-pick) header { right: 214px; }
+#masthead.own :is(.index-pick, .index-menu) { right: 106px; }
 @media (max-width: 430px) {
-  #masthead.linked:has(.index-pick) header { right: 204px; }
-  #masthead.linked .index-pick { gap: 5px; padding: 0 9px 0 10px; }
-  #masthead.linked #ticker .name { display: none; }
-  #masthead.linked #ticker { display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; gap: 0 5px; height: 36px; }
-  #masthead.linked #ticker > * { margin: 0; }
-  #masthead.linked #ticker .rate { order: -2; }
-  #masthead.linked #ticker .kind { order: 1; }
+  #masthead.own:has(.index-pick) header { right: 204px; }
+  #masthead.own .index-pick { gap: 5px; padding: 0 9px 0 10px; }
+  #masthead.own #ticker .name { display: none; }
+  #masthead.own #ticker { display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; gap: 0 5px; height: 36px; }
+  #masthead.own #ticker > * { margin: 0; }
+  #masthead.own #ticker .rate { order: -2; }
+  #masthead.own #ticker .kind { order: 1; }
 }
 :is(.alert-bell, .link-button, .chat-button) { position: absolute; top: 50%; right: -6px; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -18px; padding: 0; border: 0;
               background: none; color: var(--hint); cursor: pointer; }

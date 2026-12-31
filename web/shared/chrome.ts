@@ -136,35 +136,22 @@ export function indexPick(listing) {
   addEventListener("scroll", () => menu.hidden || close(), { passive: true, signal });
   setTimeout(() => signal.aborted || reportText(target).catch(() => {}), 1500);
 }
-// 텔레그램 앱 안에서 연 리포트 화면은 머리 상자 오른쪽 끝, 지수 단추 오른쪽에 알림 단추를 단다. 누르면 알림 화면(`?alerts=1`, `pages/alerts.ts`)을 연다.
-// 알림은 사람마다 봇 대화창으로 오므로 브라우저로 연 화면에는 단추를 달지 않는다.
-export function alertBell() {
-  if (!(tg && tg.initData)) return;
-  const bell = masthead.appendChild(Object.assign(document.createElement("button"), { type: "button", className: "alert-bell",
-    innerHTML: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6a5 5 0 0 0-5 5v3.2L3.6 13.6h12.8L15 10.8V7.6a5 5 0 0 0-5-5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 16.2a2.1 2.1 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>' }));
-  bell.setAttribute("aria-label", "알림");
-  masthead.classList.add("belled");
-  bell.addEventListener("click", () => {
-    feelPress();
-    descend({ alerts: "1" });
-  });
-}
-// 본인 화면은 알림 단추 왼쪽에 연결 단추를, 그 왼쪽에 대화 단추를 단다. 연결 단추는 연결된 서버 화면(`?links=1`, `pages/links.ts`)을, 대화 단추는 대화 화면(`?chat=1`, `pages/chat.ts`)을 연다.
-// 본인 계정인지는 홈 페이지와 함께 정하므로, 홈을 넣고 뺄 때 `on`으로 두 단추도 달고 뗀다(`pages/home.ts`). 대화를 음성 모드로 여는 때는 누른 자리에서 소리를 켠다(`wake`).
+// 본인 화면은 머리 상자의 지수 단추 오른쪽에 대화 단추와 연결 단추, 알림 단추를 차례로 단다. 누르면 대화 화면(`?chat=1`, `pages/chat.ts`), 연결된 서버 화면(`?links=1`, `pages/links.ts`), 알림 화면(`?alerts=1`, `pages/alerts.ts`)을 연다.
+// 본인 계정인지는 홈 페이지와 함께 정하므로, 홈을 넣고 뺄 때 `on`으로 세 단추도 달고 뗀다(`pages/home.ts`). 대화를 음성 모드로 여는 때는 누른 자리에서 소리를 켠다(`wake`).
 const OWN = [
-  ["chat", "대화", '<path d="M10 1.7c.8 5.2 3.1 7.5 8.3 8.3-5.2.8-7.5 3.1-8.3 8.3-.8-5.2-3.1-7.5-8.3-8.3 5.2-.8 7.5-3.1 8.3-8.3Z"/>', () => { if (chatMode() === "voice") wake(); }],
-  ["links", "연결된 서버", '<circle cx="4.6" cy="10" r="2.4"/><circle cx="15.4" cy="4.9" r="2.4"/><circle cx="15.4" cy="15.1" r="2.4"/><path d="M7 10h1.4a4.9 4.9 0 0 0 3.8-1.8l1.6-2M8.4 10a4.9 4.9 0 0 1 3.8 1.8l1.6 2"/>', () => {}],
+  ["chat", "chat-button", "대화", '<path d="M10 1.7c.8 5.2 3.1 7.5 8.3 8.3-5.2.8-7.5 3.1-8.3 8.3-.8-5.2-3.1-7.5-8.3-8.3 5.2-.8 7.5-3.1 8.3-8.3Z"/>', () => { if (chatMode() === "voice") wake(); }],
+  ["links", "link-button", "연결된 서버", '<circle cx="4.6" cy="10" r="2.4"/><circle cx="15.4" cy="4.9" r="2.4"/><circle cx="15.4" cy="15.1" r="2.4"/><path d="M7 10h1.4a4.9 4.9 0 0 0 3.8-1.8l1.6-2M8.4 10a4.9 4.9 0 0 1 3.8 1.8l1.6 2"/>', () => {}],
+  ["alerts", "alert-bell", "알림", '<path d="M10 2.6a5 5 0 0 0-5 5v3.2L3.6 13.6h12.8L15 10.8V7.6a5 5 0 0 0-5-5Z"/><path d="M8 16.2a2.1 2.1 0 0 0 4 0" stroke-linecap="round"/>', () => {}],
 ];
 export function ownButtons(on) {
-  const bell = masthead.querySelector(".alert-bell"), own = on && !!bell;
-  masthead.querySelectorAll(".chat-button, .link-button").forEach((node) => node.remove());
-  masthead.classList.toggle("linked", own);
-  if (!own) return;
-  OWN.forEach(([name, label, figure, press]) => {
-    const button = Object.assign(document.createElement("button"), { type: "button", className: name === "chat" ? "chat-button" : "link-button",
+  masthead.querySelectorAll(".chat-button, .link-button, .alert-bell").forEach((node) => node.remove());
+  masthead.classList.toggle("own", on);
+  if (!on) return;
+  OWN.forEach(([name, kind, label, figure, press]) => {
+    const button = Object.assign(document.createElement("button"), { type: "button", className: kind,
       innerHTML: `<svg viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">${figure}</g></svg>` });
     button.setAttribute("aria-label", label);
-    bell.before(button);
+    masthead.append(button);
     button.addEventListener("click", () => {
       feelPress();
       press();

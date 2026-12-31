@@ -10,7 +10,7 @@ import { indexMap } from "./market";
 import { marketTabs } from "./news";
 import { figures } from "./outlook";
 import { ASSET, GOAL, HOME, LIFE } from "../shared/account";
-import { alertBell, indexPick, latest, masthead, pageName, stick } from "../shared/chrome";
+import { indexPick, latest, masthead, pageName, stick } from "../shared/chrome";
 import { marketed, relist } from "../shared/data";
 import { keep, kept } from "../shared/keep";
 import { subscribe } from "../shared/live";
@@ -89,7 +89,6 @@ function reportPage(body, listing, cards, history, given) {
   const date = entry ? entry.date : `${key.slice(0, 4)}-${key.slice(4, 6)}-${key.slice(6, 8)}`;
   report.innerHTML = body;
   indexPick(listing);
-  alertBell();
   const focus = +query.get("issue") || 0;
   const { page, outlook, glance } = focus ? {} : gather();
   if (!focus) {

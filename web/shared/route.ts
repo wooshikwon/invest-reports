@@ -88,7 +88,7 @@ export const leave = () => {
   document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .link-button, .chat-button, .back-edge, .back-ring, nav.jump, body > .bubble").forEach((node) => node.remove());
   document.getElementById("index-ink")?.ownerSVGElement.remove();
   document.documentElement.classList.remove("edging");
-  masthead.classList.remove("stuck", "belled", "linked", "plain");
+  masthead.classList.remove("stuck", "own", "plain");
   topGlass.classList.remove("off");
   report.classList.remove("flow");
   ticker.textContent = "";

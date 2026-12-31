@@ -505,7 +505,12 @@ class Talk:
 
     def talks(self) -> list:
         last = {turn["talk"]: turn for turn in self.turns}
-        return [{"id": id, "title": self.titles[id], "at": turn["at"], "unread": any(one["unread"] for one in self.turns if one["talk"] == id)} for id, turn in sorted(last.items(), key=lambda item: -item[1]["id"])]
+        return [{"id": id, "title": self.titles[id], "at": turn["at"], "state": self.standing(id, turn)} for id, turn in sorted(last.items(), key=lambda item: -item[1]["id"])]
+
+    def standing(self, talk: int, last: dict) -> str:
+        if any(run["talk"] == talk and run["stage"] in ("hear", "think") for run in self.runs.values()):
+            return "work"
+        return "wait" if last["kind"] == "ask" or any(turn["unread"] for turn in self.turns if turn["talk"] == talk) else "idle"
 
     def show(self, name: str, id: int = 0, talk: int = 1) -> int:
         self.rev += 1

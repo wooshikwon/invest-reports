@@ -10,7 +10,7 @@
 
 모든 요청은 가짜 주소 `https://app.local/`과 아래 여섯 곳만 답하고, 나머지 외부 요청은 abort한 뒤 실패로 끝낸다.
 - `telegram.org`: 빈 스크립트. 텔레그램 WebApp은 init 스크립트가 흉내 낸다(사용자 ID는 1이나 2).
-- `invest-account`: initData의 사용자가 1이면 `fixtures.account()`의 지어낸 계좌 요약과 `/decide` 결정, 아니면 403. 그래서 사용자 1이 본인이고 사용자 2는 남이다. `/alerts`는 두 사용자 모두에게 알림 설정을 답한다.
+- `invest-account`: initData의 사용자가 1이면 `fixtures.account()`의 지어낸 계좌 요약과 `/decide` 결정, 아니면 403. 그래서 사용자 1이 본인이고 사용자 2는 남이다. `/alerts`는 사용자 1에게 알림 설정을 답한다.
 - `invest-home`: 사용자가 1이면 `Server.home`(`fixtures.home()`)과 `/act` 결정, 메모와 식사의 사진(`fixtures.photo()`), `/links`의 `Server.links`(`fixtures.links()`), 아니면 403. `Server.home_status`가 있으면 그 상태로 답하고(`/act`는 결정을 적용한 뒤 답한다), 받은 요청의 경로와 본문은 `Server.home_asked`에 차례로 적는다. `/chat`은 `Server.chat`(`fixtures.Talk`)이 답한다.
 - `image.example.com`: 대화 화면의 상품 사진. `a.png`만 있고 나머지는 404다.
 - `invest-live`: `GET /`은 세 값을 묶은 객체, `GET /{이름}`은 그 값 하나(`fixtures.live()`).
@@ -127,9 +127,10 @@ class Server:
                     return route.fulfill(status=204, headers=JSON_HEAD)
                 if urlparse(url).path == "/alerts":
                     body = json.loads(request.post_data)
+                    if json.loads(parse_qs(body["initData"]).get("user", ["{}"])[0]).get("id") != 1:
+                        return route.fulfill(status=403, body="", headers=JSON_HEAD)
                     self.prefs.update(body.get("set", {}))
-                    owner = json.loads(parse_qs(body["initData"]).get("user", ["{}"])[0]).get("id") == 1
-                    return route.fulfill(status=200, body=json.dumps({"owner": owner, "prefs": self.prefs}), headers=JSON_HEAD)
+                    return route.fulfill(status=200, body=json.dumps({"prefs": self.prefs}), headers=JSON_HEAD)
                 decide = urlparse(url).path.rstrip("/").endswith("/decide")
                 init = json.loads(request.post_data or "{}").get("initData", "") if decide else request.post_data or ""
                 if json.loads(parse_qs(init).get("user", ["{}"])[0]).get("id") != 1:
