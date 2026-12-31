@@ -8,6 +8,7 @@
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
 - 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림, 일정 제안을 한 목록에 쓴다. 누르면 자산 상세 내역 화면, 그 지수의 거래 내역 화면, 그 날짜를 고른 홈을 연다. 투자 페이지에는 알림을 두지 않는다. 누른 알림은 흐려지고, 읽지 않은 알림이 있는 동안 알림 단추에 빨간 점이 있다. 본인이 아니면 알림 설정만 있다.
 - 본인 화면의 머리 상자는 알림 단추 왼쪽에 연결 단추를 두고, 이름과 시세, 지수 단추와 겹치지 않는다. 누르면 연결된 서버 화면을 연다. 화면은 정상인 항목의 수와 확인할 연결을 쓰고, 묶음을 누르면 항목을 펼친다. 받은 값은 기기에 남지 않는다. 받지 못하면 이유와 다시 시도 단추를 쓰고, 본인이 아니면 단추도 값도 없다.
+- 머리 상자의 별 단추는 대화 화면을 연다. 음성 모드는 마이크로 듣고, 답을 문장 순서대로 재생하고, 띄운 화면을 옆으로 넘긴다. 글 모드는 지난 말과 그 말의 화면을 보이고 글로 묻는다. 두 모드는 같은 대화를 쓰고, 말과 화면은 기기에 남지 않는다. 연결이 끊기면 같은 번호로 다시 보내고, 화면을 떠나거나 가리면 마이크를 끈다.
 - 거래 상자는 화면의 60%를 넘지 않고, 띄운 동안 뒤의 페이지는 움직이지 않는다.
 - 자산 상세 내역 단추는 보던 달의 자산 상세 내역 화면을 열고, 뒤로 가면 보던 달의 홈으로 돌아온다. 자산 상세 내역 화면은 고른 기간의 그림 카드 세 장과 거래를 보인다. 마지막 절의 정기 지출 항목은 어느 달에서나 같다.
 - 지수 밖 종목은 나스닥 화면의 상세 보유 종목에만 있고, 지수 금액에 들어가지 않는다.
@@ -35,7 +36,10 @@ import json
 import re
 import shutil
 import sys
+import tempfile
+import wave
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -49,7 +53,7 @@ PAGES = ["홈", "목표", "라이프", "투자", "시장"]
 # 홈 값에 `goals`가 있는지 아직 모르는 기기의 탭.
 WITHOUT_GOALS = [name for name in PAGES if name != "목표"]
 # 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대, 상자 안에서 잘라 쓰는 날씨 배경은 보지 않는다.
-LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .goals, .life):not(.off), .ledger, .links-page");
+LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .goals, .life):not(.off), .ledger, .links-page, .chat-page");
   if (document.documentElement.scrollWidth > wide) bad.push("문서 폭 " + document.documentElement.scrollWidth);
   for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("nav.jump *")]) {
     const box = node.getBoundingClientRect(); if (!box.width || node.closest("svg")) continue;
@@ -120,14 +124,16 @@ class Bench:
         self.failed += not ok
         print(f"{'통과' if ok else '실패'} {name}{'' if ok else f'  본 값: {seen}'}")
 
-    def open(self, uid=1, width=390, setup=None, flag=True, broken=False, clock=None):
-        """가짜 서버를 새로 두고 앱을 연다. `flag`가 거짓이면 투자 페이지를 연 적이 없는 기기이고, `broken`이면 계좌 요약이 500을 답한다."""
+    def open(self, uid=1, width=390, setup=None, flag=True, broken=False, clock=None, script="", **more):
+        """가짜 서버를 새로 두고 앱을 연다. `flag`가 거짓이면 투자 페이지를 연 적이 없는 기기이고, `broken`이면 계좌 요약이 500을 답한다. `script`는 앱보다 먼저 돌고, `more`는 브라우저 문맥의 설정을 바꾼다."""
         server = capture.Server(self.code, self.data)
         if setup:
             setup(server)
-        context = self.browser.new_context(viewport={"width": width, "height": 800}, device_scale_factor=2, reduced_motion="reduce", locale="ko-KR", timezone_id="Asia/Seoul")
+        context = self.browser.new_context(**{"viewport": {"width": width, "height": 800}, "device_scale_factor": 2, "reduced_motion": "reduce", "locale": "ko-KR", "timezone_id": "Asia/Seoul", **more})
         context.clock.install(time=clock) if clock else context.clock.set_fixed_time(fixtures.NOW)
         context.add_init_script(capture.mock(uid))
+        if script:
+            context.add_init_script(script)
         if uid == 1 and flag:
             context.add_init_script("try { localStorage.setItem('asset', '1'); } catch {}")
         context.route("**/*", server.handler({}, fixtures.account()))
@@ -1346,15 +1352,15 @@ def alerts(t: Bench) -> None:
     context.close()
 
 
-# 머리 상자에서 보이는 이름이나 시세, 지수 단추, 연결 단추, 알림 단추의 [이름, 왼쪽 끝, 오른쪽 끝, 세로 가운데]. 연결 단추와 알림 단추는 그림의 자리로 잰다.
-BAR = """() => ["#page-name", "#ticker", ".index-pick", ".link-button svg", ".alert-bell svg"].map((name) => [name, document.querySelector(name)]).filter(([, node]) => node?.getClientRects().length && getComputedStyle(node).opacity !== "0")
+# 머리 상자에서 보이는 이름이나 시세, 지수 단추, 별 단추, 연결 단추, 알림 단추의 [이름, 왼쪽 끝, 오른쪽 끝, 세로 가운데]. 별, 연결, 알림 단추는 그림의 자리로 잰다.
+BAR = """() => ["#page-name", "#ticker", ".index-pick", ".chat-button svg", ".link-button svg", ".alert-bell svg"].map((name) => [name, document.querySelector(name)]).filter(([, node]) => node?.getClientRects().length && getComputedStyle(node).opacity !== "0")
   .map(([name, node]) => { const box = node.getBoundingClientRect(); return [name, box.left, box.right, box.top + box.height / 2]; })"""
 
 
 def links(t: Bench) -> None:
     """머리 상자의 연결 단추와 연결된 서버 화면."""
     apart = lambda bar: all(a[2] <= b[1] for a, b in zip(bar, bar[1:])) and max(one[3] for one in bar) - min(one[3] for one in bar) <= 1
-    ends = [".link-button svg", ".alert-bell svg"]
+    ends = [".chat-button svg", ".link-button svg", ".alert-bell svg"]
     for width in (360, 390):
         server, context, page = t.open(width=width)
         for name in PAGES:
@@ -1362,7 +1368,7 @@ def links(t: Bench) -> None:
                 capture.turn(page, name)
             bar = page.evaluate(BAR)
             want = ["#page-name", *([] if name in PAGES[:3] else [".index-pick"]), *ends]
-            t.check(f"{width}px {name} 페이지의 머리 상자는 연결 단추 오른쪽에 알림 단추를 두고 겹치지 않는다", [one[0] for one in bar] == want and apart(bar), bar)
+            t.check(f"{width}px {name} 페이지의 머리 상자는 별, 연결, 알림 단추를 차례로 두고 겹치지 않는다", [one[0] for one in bar] == want and apart(bar), bar)
         page.evaluate("scrollTo(0, 500)")
         page.wait_for_timeout(400)
         bar = page.evaluate(BAR)
@@ -1372,7 +1378,7 @@ def links(t: Bench) -> None:
         t.shot(page, f"links-bar-{width}")
         look = "(node) => { const box = node.getBoundingClientRect(), at = getComputedStyle(node); return [box.width, box.height, at.color, node.querySelector('[stroke-width]').getAttribute('stroke-width')]; }"
         seen = [page.locator(name).evaluate(look) for name in ends]
-        t.check("두 단추의 그림은 크기, 색, 선 굵기가 같다", seen[0] == seen[1], seen)
+        t.check("세 단추의 그림은 크기, 색, 선 굵기가 같다", seen[0] == seen[1] == seen[2], seen)
         page.evaluate("window.__same = 1")
         page.locator(".link-button").click()
         capture.settle(page)
@@ -1449,6 +1455,408 @@ def links(t: Bench) -> None:
     capture.settle(page)
     t.check("본인이 아니면 주소로 열어도 연결 상태와 조각을 받지 않는다", "본인 계정에서만 볼 수 있어요." in page.locator(".links-page").inner_text() and not any("-view" in request.url for request in page.requests), page.locator(".links-page").inner_text())
     t.shot(page, "links-other-360")
+    context.close()
+
+
+# 대화 화면의 시험이 앱보다 먼저 돌리는 글. 켠 마이크(`__mics`), 재생한 소리의 길이(`__played`), 텔레그램으로 연 주소(`__opened`)를 적는다. `__deaf`가 참이면 마이크가 아무 소리도 듣지 못한다.
+EARS = """(() => {
+  window.__mics = []; window.__played = []; window.__opened = [];
+  Telegram.WebApp.openLink = (url) => __opened.push(url);
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...args) { if (this.buffer.duration > .1) __played.push(+this.buffer.duration.toFixed(2)); return start.apply(this, args); };
+  const hush = () => { const quiet = new AudioContext(), out = quiet.createMediaStreamDestination(), tone = quiet.createConstantSource(); tone.offset.value = 0; tone.connect(out); tone.start(); return out.stream; };
+  const devices = navigator.mediaDevices, take = devices.getUserMedia.bind(devices);
+  devices.getUserMedia = async (wish) => { const stream = window.__deaf ? hush() : await take(wish); __mics.push(...stream.getTracks()); return stream; };
+})();"""
+MICS = "__mics.map((track) => track.readyState)"
+
+
+def microphone(path: Path) -> None:
+    """가짜 마이크가 되풀이해 듣는 소리. 0.5초 조용하고, 1초 말하고, 3.5초 조용하다."""
+    rate = 48000
+    wave_ = np.concatenate([np.zeros(rate // 2), .4 * np.sin(np.arange(rate) * 2 * np.pi * 220 / rate), np.zeros(rate * 7 // 2)])
+    with wave.open(str(path), "wb") as sound:
+        sound.setnchannels(1), sound.setsampwidth(2), sound.setframerate(rate)
+        sound.writeframes((wave_ * 32767).astype("<i2").tobytes())
+
+
+def talking(test):
+    """가짜 마이크가 있는 브라우저를 따로 띄워 돌리는 시험."""
+    def run(t: Bench) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            microphone(Path(folder) / "said.wav")
+            browser = capture.launch(SimpleNamespace(chromium=t.browser.browser_type), ["--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={folder}/said.wav"])
+            mic = Bench(browser, t.code, t.data, t.shots)
+            try:
+                test(mic)
+            finally:
+                browser.close()
+                t.failed += mic.failed
+    run.__name__ = test.__name__
+    return run
+
+
+def chat_page(t: Bench, mode: str = "voice", script=(), setup=None, mic: bool = True, before: str = "", **more):
+    """대화 화면을 연다. `script`는 부탁마다의 답(`fixtures.SAYS`)이고, `before`는 별을 누르기 전에 돌리는 글이다."""
+    def ready(server):
+        server.chat.script = list(script)
+        if setup:
+            setup(server)
+    server, context, page = t.open(setup=ready, script=EARS + f"try {{ localStorage.getItem('chat-mode') || localStorage.setItem('chat-mode', '\"{mode}\"'); }} catch {{}}", permissions=["microphone"] if mic else [], **more)
+    if before:
+        page.evaluate(before)
+    page.locator(".chat-button").click()
+    page.wait_for_selector(".chat-row .chat-tool")
+    return server, context, page
+
+
+def phase(page, name: str, wait: int = 15000) -> None:
+    page.wait_for_selector(f'.chat-orb[data-phase="{name}"]', timeout=wait)
+
+
+def sent(server, *kinds) -> list:
+    return [body for body in server.chat.asked if body["kind"] in kinds]
+
+
+def slide(page) -> str:
+    """음성 모드에서 보이는 화면의 제목."""
+    return " / ".join(page.locator(".chat-slide:visible > h3").all_inner_texts())
+
+
+def swipe(page, dx: int, y: int = 250) -> None:
+    x = 195 - dx // 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + dx, y, steps=6)
+    page.mouse.up()
+    page.wait_for_timeout(500)
+
+
+@talking
+def chat(t: Bench) -> None:
+    """음성 모드. 마이크, 소리, 상태, 되돌리기, 다시 보내기."""
+    server, context, page = t.open(setup=lambda server: server.home.update(asks=1), script=EARS)
+    dot = lambda: "new" in page.locator(".chat-button").get_attribute("class")
+    t.check("답하지 않은 물음이 있으면 별 단추에 빨간 점이 있다", dot())
+    page.locator(".chat-button").click()
+    page.wait_for_selector(".chat-row .chat-tool")
+    t.check("처음에는 글 모드로 열고 마이크를 묻지 않는다", page.locator(".chat-input").is_visible() and page.evaluate("__mics.length") == 0 and "chat=1" in page.url, page.url)
+    context.close()
+
+    ask = lambda server: server.chat.say("agent", "어제 저녁은 어디에서 드셨어요?", "server-1", "ask", question={"id": "q1", "choices": [], "answer": None})
+    server, context, page = chat_page(t, script=["move"], setup=ask)
+    phase(page, "speak")
+    t.check("음성 모드로 열면 마이크 허용을 묻고, 답하지 않은 물음을 말한다", sent(server, "open")[0]["voice"] is True and page.locator(".chat-words .reply").inner_text() == "어제 저녁은 어디에서 드셨어요?", server.chat.asked[:2])
+    t.check("소리를 내는 동안 마이크는 꺼져 있다", set(page.evaluate(MICS)) == {"ended"}, page.evaluate(MICS))
+    phase(page, "hear")
+    t.check("물음을 다 말한 뒤에 듣는다", page.evaluate("__played") == [.5] and page.evaluate(MICS)[-1] == "live", page.evaluate("[__played, __mics.map((one) => one.readyState)]"))
+    t.shot(page, "chat-hear")
+    server.chat.hold = True
+    phase(page, "think")
+    page.wait_for_selector(".chat-words .doing")
+    heard = sent(server, "hear")[0]
+    t.check("말이 끝나면 저절로 녹음을 보내고 마이크를 끈다", len(base64.b64decode(heard["data"])) > 3000 and heard["voice"] is True and heard["screen"] is None and page.evaluate(MICS)[-1] == "ended", {name: str(value)[:40] for name, value in heard.items()})
+    t.check("처리하는 동안 알아들은 말과 지금 하는 일을 쓴다", page.locator(".chat-words .heard").inner_text() == "내일 치과 토요일로 미뤄 줘" and page.locator(".chat-words .doing").inner_text() == "일정을 적고 있어요", page.locator(".chat-words").inner_text())
+    t.shot(page, "chat-think")
+    server.chat.hold = False
+    phase(page, "speak")
+    t.shot(page, "chat-speak")
+    phase(page, "rest")
+    t.check("되묻지 않는 답 뒤에는 쉰다", page.evaluate("__played") == [.5, .5] and page.evaluate(MICS)[-1] == "ended", page.evaluate("__played"))
+    page.wait_for_timeout(300)
+    last = [body for body in sent(server, "state") if body["id"] == heard["id"]][-1]
+    t.check("받은 소리의 수를 알린다", last["got"] == 1, last)
+    page.locator(".chat-words .changes button").click()
+    page.wait_for_selector(".chat-words .changes button", state="detached")
+    undone = sent(server, "undo")[0]
+    t.check("되돌리기는 그 요청의 번호를 보내고 되돌린 것을 긋는다", undone["id"] == heard["id"] and page.locator(".chat-words .changes .undone").inner_text().endswith("되돌렸어요"), (undone, page.locator(".chat-words").inner_html()[-400:]))
+    t.shot(page, "chat-undone")
+    t.check("기기에 대화가 남지 않는다", not any(word in stored(page) for word in ("치과", "저녁", "토요일")), stored(page)[:300])
+    context.close()
+
+    server, context, page = chat_page(t, script=["goods", "goods", "plain", "plain"])
+    phase(page, "hear")
+    t.check("물음이 없으면 여는 말 없이 바로 듣는다", page.evaluate("__played") == [])
+    page.wait_for_timeout(400)
+    page.locator(".chat-orb").click()
+    phase(page, "speak")
+    phase(page, "hear")
+    t.check("문장마다의 소리를 순서대로 이어 재생하고, 되묻는 답 뒤에는 바로 듣는다", page.evaluate("__played") == [.6, .3, .45], page.evaluate("__played"))
+    gots = [body["got"] for body in sent(server, "state") if body["id"] == sent(server, "hear")[0]["id"]]
+    t.check("상태를 받을 때마다 받은 소리의 수를 적는다", gots == sorted(gots) and gots[-1] == 3 and len(set(gots)) > 2, gots)
+    page.locator(".chat-orb").click()
+    phase(page, "speak")
+    count = page.evaluate("__played.length")
+    page.locator(".chat-orb").click()
+    phase(page, "hear")
+    page.wait_for_timeout(1600)
+    t.check("답하는 동안 누르면 멈추고 들으며, 뒤에 온 소리는 재생하지 않는다", page.evaluate(MICS)[-1] == "live" and page.evaluate("__played.length") == count == 4 and page.locator('.chat-orb[data-phase="hear"]').count() == 1, (page.evaluate(MICS), page.evaluate("__played")))
+    page.locator(".chat-row .back").click()
+    page.wait_for_timeout(600)
+    t.check("화면을 떠나면 마이크가 꺼지고 홈으로 돌아온다", set(page.evaluate(MICS)) == {"ended"} and page.locator(".page.home").is_visible() and page.locator(".chat-page").count() == 0 and "chat" not in page.url, (page.evaluate(MICS), page.url))
+    page.locator(".chat-button").click()
+    phase(page, "hear")
+    page.evaluate("Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))")
+    phase(page, "rest")
+    t.check("화면이 가려지면 마이크가 꺼진다", set(page.evaluate(MICS)) == {"ended"}, page.evaluate(MICS))
+    context.close()
+
+    server, context, page = chat_page(t, script=["plain"])
+    server.chat.hold = True
+    phase(page, "think")
+    page.wait_for_selector(".chat-words .doing")
+    page.locator(".chat-row .back").click()
+    page.wait_for_timeout(500)
+    server.chat.hold = False
+    page.locator(".chat-button").click()
+    phase(page, "speak")
+    t.check("처리하는 동안 떠났다가 다시 열면 그 말의 답을 들려준다", len(sent(server, "hear")) == 1 and page.locator(".chat-words .reply").inner_text() == "내일은 비가 오지 않아요.", page.locator(".chat-words").inner_text())
+    context.close()
+
+    server, context, page = chat_page(t, before="window.__deaf = true")
+    phase(page, "hear")
+    phase(page, "rest")
+    t.check("아무 말이 없으면 보내지 않고 쉰다", not sent(server, "hear") and set(page.evaluate(MICS)) == {"ended"}, server.chat.asked)
+    page.locator(".chat-orb").click()
+    phase(page, "hear")
+    context.close()
+
+    server, context, page = chat_page(t, script=["plain"], before="(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('', 'NotAllowedError'); }; })()")
+    page.wait_for_selector(".chat-words .trouble")
+    t.check("마이크를 거절하면 켜는 방법과 다시 시도 단추를 보인다", "마이크를 켠 뒤" in page.locator(".trouble").inner_text() and page.locator(".chat-again").inner_text() == "다시 시도", page.locator(".chat-words").inner_text())
+    t.shot(page, "chat-denied")
+    context.close()
+
+    server, context, page = chat_page(t, script=["plain"])
+    phase(page, "hear")
+    server.chat.down = 2
+    phase(page, "speak", 20000)
+    ids = {body["id"] for body in sent(server, "hear")}
+    t.check("연결이 끊기면 같은 번호로 다시 보내고 한 번만 답한다", len(sent(server, "hear")) == 3 and len(ids) == 1 and len(server.chat.turns) == 2, [(body["kind"], body["id"][:4]) for body in server.chat.asked])
+    context.close()
+
+
+@talking
+def chat_cards(t: Bench) -> None:
+    """음성 모드에서 넘기는 화면."""
+    server, context, page = chat_page(t, script=["goods", "search", "goods", "booking", "plain"], before="window.__deaf = true")
+    ask = lambda: (page.locator(".chat-orb").click() if page.locator('.chat-orb[data-phase="hear"]').count() else (page.locator(".chat-orb").click(), phase(page, "hear"), page.wait_for_timeout(300), page.locator(".chat-orb").click()))
+    settled = lambda: (page.wait_for_function("!document.querySelector('.chat-orb').matches('[data-phase=think], [data-phase=speak]')", timeout=15000), page.wait_for_timeout(500))
+    phase(page, "hear")
+    page.wait_for_timeout(300)
+    ask(), phase(page, "think"), settled()
+    t.check("상품 비교 화면을 그린다", slide(page) == "세탁 세제 비교" and page.locator(".a2ui .box").count() == 2 and page.locator(".a2ui .tabs button.on").inner_text() == "시험세제 3L", page.locator(".chat-slide:visible").inner_html()[:500])
+    images = page.locator(".chat-slide:visible .a2ui").evaluate("(node) => [...node.querySelectorAll('img')].map((one) => [one.getAttribute('referrerpolicy'), one.getClientRects().length])")
+    t.check("받지 못한 그림은 접고, 그림에는 주소를 알리지 않는다", [one for one in images if one[1]] == [["no-referrer", 1]] and all(one[0] == "no-referrer" for one in images), images)
+    t.check("화면이 하나면 점이 없다", not page.locator(".chat-dots").is_visible())
+    star = page.locator(".chat-orb").bounding_box()
+    t.check("화면이 있으면 빛 덩어리는 아래 줄에 있다", star["y"] > 700 and star["width"] >= 44, star)
+    page.locator(".a2ui button", has_text="상품 보기").first.click()
+    page.wait_for_timeout(200)
+    t.check("링크 단추는 텔레그램의 브라우저로 연다", page.evaluate("__opened") == ["https://shop.example.com/a"], page.evaluate("__opened"))
+    page.locator(".a2ui .tabs button", has_text="가짜세제").click()
+    t.shot(page, "chat-goods")
+    ask(), phase(page, "think"), settled()
+    t.check("새 화면이 앞 화면의 왼쪽에 놓인다", slide(page) == "성수 와인바" and page.locator(".chat-dots button").count() == 2 and page.locator(".chat-dots button.on").evaluate("(node) => [...node.parentNode.children].indexOf(node)") == 0, slide(page))
+    t.check("보던 화면을 함께 보낸다", sent(server, "hear")[1]["screen"] == {"id": 12, "data": {"pick": ["b"]}}, sent(server, "hear")[1]["screen"])
+    t.check("화면에 단추가 있는 출처는 글 아래에 다시 쓰지 않는다", page.locator(".chat-words .links button").count() == 0 and page.locator(".chat-slide:visible [data-url]").count() == 1)
+    t.shot(page, "chat-search")
+    swipe(page, -240)
+    t.check("왼쪽으로 밀면 지난 화면이 고른 값 그대로 보인다", slide(page) == "세탁 세제 비교" and page.locator(".chat-slide:visible .tabs button.on").inner_text() == "가짜세제 2L", slide(page))
+    swipe(page, -240)
+    t.check("더 넘길 화면이 없으면 제자리에 있다", slide(page) == "세탁 세제 비교", slide(page))
+    page.locator(".chat-slide:visible button", has_text="고른 상품 담기").click()
+    phase(page, "think"), settled()
+    press = sent(server, "press")[0]
+    t.check("화면의 단추는 누른 요소와 고른 값을 보낸다", press["screen"] == {"id": 12, "data": {"pick": ["b"]}} and {k: v for k, v in press["action"].items() if k != "timestamp"} == {"name": "ask", "surfaceId": "screen_12", "sourceComponentId": "go", "context": {}} and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", press["action"]["timestamp"]) and press["voice"] is True, press)
+    swipe(page, -240), swipe(page, -240)
+    t.check("화면 셋을 끝까지 넘긴다", page.locator(".chat-dots button").count() == 3 and page.locator(".chat-dots button.on").evaluate("(node) => [...node.parentNode.children].indexOf(node)") == 2, slide(page))
+    ask(), phase(page, "think"), settled()
+    said = sent(server, "hear")[-1]
+    t.check("지난 화면을 보며 말하면 그 화면을 보낸다", said["screen"] == {"id": 12, "data": {"pick": ["b"]}}, said["screen"])
+    t.check("예약 확인 화면을 그린다", slide(page) == "예약 확인" and "20,000원" in page.locator(".chat-slide:visible").inner_text(), slide(page))
+    t.shot(page, "chat-booking")
+    page.locator(".chat-slide:visible button", has_text="예약 요청").click()
+    phase(page, "think"), settled()
+    press = sent(server, "press")[-1]
+    t.check("승인 단추는 받은 값을 그대로 보낸다", press["action"]["name"] == "approve" and press["action"]["context"] == {"approval": "ab12cd34", "total": 20000} and press["screen"]["id"] == 15, press)
+    t.check("승인한 화면은 같은 자리에서 결제 링크로 바뀐다", slide(page) == "예약 확인" and page.locator(".chat-slide:visible .a2ui button").all_inner_texts() == ["예약금 내기"] and page.locator(".chat-dots button").count() == 4, slide(page))
+    t.shot(page, "chat-booked")
+    page.locator(".chat-row .back").click()
+    page.wait_for_timeout(500)
+    page.locator(".chat-button").click()
+    phase(page, "hear")
+    t.check("다시 열면 빛 덩어리가 가운데 있고 지난 화면으로 넘길 수 있다", slide(page) == "" and page.locator(".chat-dots button.orb.on").count() == 1 and page.locator(".chat-dots button").count() == 5, page.locator(".chat-dots").inner_html())
+    swipe(page, -240)
+    t.check("빛 덩어리에서 왼쪽으로 밀면 마지막 화면이 보인다", slide(page) == "예약 확인", slide(page))
+    swipe(page, 240)
+    t.check("오른쪽으로 밀면 빛 덩어리로 돌아온다", slide(page) == "" and page.locator(".chat-orb").bounding_box()["y"] < 400, slide(page))
+    context.close()
+
+
+@talking
+def chat_text(t: Bench) -> None:
+    """글 모드. 보내기, 지난 말, 끼운 화면, 물음과 제안, 모드 바꾸기, 자판."""
+    def setup(server):
+        server.chat.past(days=6, each=6)
+        server.chat.say("agent", "어제 저녁은 시험식당에서 드셨어요?", "server-1", "ask", question={"id": "q1", "choices": ["네", "아니요"], "answer": None})
+        server.chat.say("agent", "시험마트가 새 연결 방식을 열었어요.\n장바구니를 바로 읽을 수 있어요. 연결할까요?", "server-2", "proposal", links=[{"name": "시험마트 공지", "url": "https://news.example.com/open"}])
+        server.home["asks"] = 2
+    server, context, page = chat_page(t, "voice", ["goods", "move", "booking", "secret", "chart", "every", "plain"], setup)
+    page.wait_for_selector(".turn.proposal")
+    bottom = lambda: page.evaluate("(({ scrollHeight, scrollTop, clientHeight }) => Math.round(scrollHeight - scrollTop - clientHeight))(document.querySelector('.chat-text'))")
+    done = lambda: (page.wait_for_function("!document.querySelector('.turn.wait') && document.querySelector('.chat-tool').disabled === false", timeout=10000), page.wait_for_timeout(300))
+    def write(text):
+        page.locator(".chat-input").fill(text)
+        page.locator(".chat-tool").click()
+    t.check("물음이나 제안이 있으면 음성 모드를 쓰던 기기도 글 모드로 연다", page.locator(".chat-input").is_visible() and sent(server, "open")[0]["voice"] is False and page.evaluate("__mics.length") == 0, sent(server, "open"))
+    t.check("마지막 말이 보이게 연다", bottom() <= 1 and page.locator(".turn.proposal").is_visible(), bottom())
+    t.shot(page, "text-open")
+    count = page.locator(".turn").count()
+    keep = page.locator(".turn").first
+    first = keep.inner_text()
+    page.evaluate("document.querySelector('.chat-text').scrollTop = 60")
+    page.wait_for_function("(count) => document.querySelectorAll('.turn').length > count", arg=count)
+    page.wait_for_timeout(300)
+    moved = page.locator(".turn", has_text=first.split("\n")[0]).first.bounding_box()["y"]
+    history = sent(server, "history")
+    t.check("위로 밀면 앞의 말을 더 받고 보던 말은 제자리에 있다", history[0]["before"] == server.chat.turns[-30]["id"] and 0 < moved < 300, (history[:2], moved))
+    t.shot(page, "text-past")
+    page.evaluate("document.querySelector('.chat-text').scrollTop = 0")
+    page.wait_for_function("(count) => document.querySelectorAll('.turn').length === count", arg=len(server.chat.turns))
+    dates = page.locator(".chat-list .day").all_inner_texts()
+    t.check("날이 바뀌는 곳에 날짜를 쓴다", len(dates) == 7 and dates[0] == "11월 13일 금요일" and len(set(dates)) == 7, dates)
+    page.evaluate("document.querySelector('.chat-text').scrollTop = 1e6")
+    sides = page.evaluate("['user', 'agent'].map((who) => { const box = [...document.querySelectorAll(`.turn.${who} .said`)].at(-1).getBoundingClientRect(); return [Math.round(box.left), Math.round(innerWidth - box.right)]; })")
+    t.check("내 말은 오른쪽, 답은 왼쪽에 있다", sides[0][1] <= 24 < sides[0][0] and sides[1][0] <= 40, sides)
+    page.locator(".turn.ask button", has_text="아니요").click()
+    page.wait_for_function("document.querySelectorAll('.turn.ask .tabs button').length === 1")
+    act = next(json.loads(json.dumps(body)) for path, body in server.home_asked[::-1] if path == "/act")
+    t.check("물음의 답은 단추로 고르고 고른 답만 남는다", act.get("action") == "answer" and act.get("id") == "q1" and act.get("choice") == "아니요" and page.locator(".turn.ask .tabs button.on").inner_text() == "아니요", act)
+
+    server.home["asks"] = 0
+    server.chat.hold = True
+    write("세탁 세제\n골라 줘")
+    page.wait_for_selector(".turn.wait")
+    t.check("보낸 말은 바로 그리고 답 자리에 지금 하는 일을 쓴다", page.locator(".turn.user").last.inner_text() == "세탁 세제\n골라 줘" and page.locator(".chat-input").input_value() == "", page.locator(".turn.user").last.inner_text())
+    page.wait_for_function("document.querySelector('.turn.wait')?.innerText.trim() === '상품을 찾고 있어요'")
+    t.shot(page, "text-wait")
+    server.chat.hold = False
+    done()
+    say = sent(server, "say")[0]
+    t.check("글은 소리 없이 묻고, 같은 말을 두 번 그리지 않는다", say["voice"] is False and say["screen"] is None and say["text"] == "세탁 세제\n골라 줘" and page.locator(".turn.user", has_text="세탁 세제").count() == 1 and page.evaluate("__played.length") == 0, say)
+    t.check("화면은 그 말 아래에 폭을 채워 끼운다", page.locator(".turn .a2ui").count() == 1 and page.locator(".turn .a2ui").evaluate("(node) => innerWidth - node.getBoundingClientRect().width") <= 48 and bottom() <= 1, (page.locator(".turn .a2ui").evaluate("(node) => node.getBoundingClientRect().width"), bottom()))
+    page.locator(".a2ui .tabs button", has_text="가짜세제").click()
+    t.shot(page, "text-goods")
+    write("내일 치과 토요일로 미뤄 줘")
+    page.wait_for_selector(".turn.wait"), done()
+    t.check("값을 고친 화면을 다음 말에 함께 보낸다", sent(server, "say")[1]["screen"] == {"id": 12, "data": {"pick": ["b"]}}, sent(server, "say")[1]["screen"])
+    server.chat.stay = True
+    page.locator(".turn .changes button").click()
+    page.wait_for_selector(".turn .note, .turn .trouble")
+    t.check("되돌릴 수 없으면 서버가 준 이유를 그 말에 쓴다", "그 뒤에 다시 바뀌어서 되돌리지 않았어요." in page.locator(".turn.agent").last.inner_text(), page.locator(".turn.agent").last.inner_text())
+    server.chat.stay = False
+    page.locator(".turn .changes button").click()
+    page.wait_for_selector(".turn .changes button", state="detached")
+    t.shot(page, "text-undone")
+    page.locator(".a2ui button", has_text="고른 상품 담기").click()
+    page.wait_for_selector(".turn.wait"), done()
+    press = sent(server, "press")[0]
+    t.check("끼운 화면의 단추는 단추의 글자를 내 말로 그리고 답을 받는다", press["voice"] is False and press["screen"]["id"] == 12 and page.locator(".turn.user").last.inner_text() == "고른 상품 담기" and page.locator(".turn .a2ui").count() == 2, press)
+    t.shot(page, "text-booking")
+    write("0000-0000-0000-0000")
+    page.wait_for_selector(".chat-brief:visible")
+    t.check("남기지 않은 말은 이유만 잠깐 보인다", "카드 번호로 보이는 말" in page.locator(".chat-brief").inner_text() and "0000-0000" not in page.locator(".chat-list").inner_text(), page.locator(".chat-list").inner_text()[-200:])
+    t.shot(page, "text-brief")
+    write("외식비 석 달 비교해 줘")
+    page.wait_for_selector(".turn.wait"), done()
+    frame = page.locator("iframe.sheet")
+    source = frame.get_attribute("srcdoc")
+    t.check("즉석 그림은 스크립트를 막은 틀에 그린다", frame.get_attribute("sandbox") == "" and "default-src 'none'; style-src 'unsafe-inline'" in source and frame.bounding_box()["height"] == 200 and frame.get_attribute("title") == "석 달의 외식비 막대그래프", source[:300])
+    t.shot(page, "text-chart")
+    write("여행 준비 정리해 줘")
+    page.wait_for_selector(".turn.wait"), done()
+    every = page.locator(".a2ui").last
+    every.locator("input[type=text], input:not([type])").last.fill("바꾼 이름")
+    t.check("입력을 고치면 같은 값을 쓰는 글이 바뀐다", "바꾼 이름" in every.inner_text(), every.inner_text())
+    t.shot(page, "text-every")
+    server.chat.down = 4
+    write("내일 비 와?")
+    page.wait_for_selector(".turn.lost .chat-again", timeout=15000)
+    t.shot(page, "text-lost")
+    page.locator(".turn.lost .chat-again").click()
+    page.wait_for_selector(".turn.wait"), done()
+    ids = [body["id"] for body in sent(server, "say") if body["text"] == "내일 비 와?"]
+    t.check("끝내 받지 못하면 다시 시도 단추를 두고 같은 번호로 보낸다", len(ids) == 5 and len(set(ids)) == 1 and page.locator(".turn.agent").last.inner_text() == "내일은 비가 오지 않아요.", ids)
+    t.check("기기에는 모드의 이름만 남는다", not any(word in stored(page) for word in ("세제", "치과", "시험식당")) and page.evaluate("localStorage.getItem('chat-mode')") == '"voice"', stored(page)[:300])
+
+    # 자판이 화면 아래 300px을 가린다.
+    page.locator(".chat-input").focus()
+    page.evaluate("(() => { const seen = visualViewport; Object.defineProperty(seen, 'height', { get: () => innerHeight - 300, configurable: true }); seen.dispatchEvent(new Event('resize')); })()")
+    page.wait_for_timeout(300)
+    page.locator(".chat-input").fill("여러 줄로\n늘어나는\n글을\n적어요")
+    page.wait_for_timeout(300)
+    seen = page.evaluate("[document.querySelector('.chat-input').getBoundingClientRect(), [...document.querySelectorAll('.turn')].at(-1).getBoundingClientRect(), document.querySelector('#issue-bar').getBoundingClientRect()].map((box) => [Math.round(box.top), Math.round(box.bottom)])")
+    t.check("자판이 올라와도 마지막 말과 입력 칸이 보인다", seen[0][1] <= 500 and seen[1][1] <= seen[0][0] and seen[1][0] >= seen[2][1] and seen[0][1] - seen[0][0] > 80, seen)
+    t.shot(page, "text-typing")
+    page.evaluate("(() => { delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); })()")
+    page.locator(".chat-input").fill("")
+    page.locator(".chat-tool").click()
+    phase(page, "hear")
+    t.check("마이크 단추는 음성 모드로 바꾸고 듣는다", page.locator(".chat-input").count() == 0 and page.evaluate(MICS) == ["live"] and len(sent(server, "open")) == 1, page.evaluate(MICS))
+    page.locator(".chat-tool").click()
+    page.wait_for_selector(".chat-input")
+    page.wait_for_timeout(300)
+    t.check("자판 단추는 마이크를 끄고 글 모드로 바꾼다", page.evaluate(MICS) == ["ended"] and page.evaluate("localStorage.getItem('chat-mode')") == '"text"' and bottom() <= 1, (page.evaluate(MICS), bottom()))
+    context.close()
+
+    # 처리하는 동안 화면을 떠났다가 다시 열면 이어서 답을 받는다.
+    server, context, page = chat_page(t, "text", ["plain"])
+    page.locator(".chat-input").fill("내일 비 와?")
+    page.locator(".chat-tool").click()
+    page.wait_for_selector(".turn.wait")
+    page.locator(".chat-row .back").click()
+    page.wait_for_timeout(500)
+    page.locator(".chat-button").click()
+    page.wait_for_selector(".turn.agent:not(.wait)")
+    t.check("다시 열면 처리하던 말의 답을 받는다", page.locator(".turn").all_inner_texts() == ["내일 비 와?", "내일은 비가 오지 않아요."] and len(sent(server, "say")) == 1, page.locator(".turn").all_inner_texts())
+    context.close()
+
+
+@talking
+def chat_fit(t: Bench) -> None:
+    """두 모드가 360px과 390px에서 넘치지 않는다."""
+    for width in (360, 390):
+        def setup(server):
+            server.chat.past(days=1, each=1)
+            server.chat.say("agent", "어제 저녁은 이름이 아주 길어서 한 줄에 다 들어가지 않는 식당에서 드셨어요?", "server-1", "ask", question={"id": "q1", "choices": ["네, 거기에서 먹었어요", "아니요, 다른 곳이에요", "먹지 않았어요"], "answer": None})
+            for name in ("goods", "search", "booking", "chart", "every"):
+                say = fixtures.SAYS[name]
+                server.chat.say("user", say["heard"], f"old-{name}")
+                server.chat.say("agent", say["reply"], f"old-{name}", "answer", screen=server.chat.show(name), links=say.get("links", []), changes=[{**fixtures.MOVED, "text": "일정 변경: 이름이 아주 길어서 한 줄에 다 들어가지 않는 일정"}])
+        server, context, page = chat_page(t, "text", setup=setup, before="window.__deaf = true", width=width)
+        page.wait_for_selector(".a2ui >> nth=4")
+        page.wait_for_timeout(500)
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{width}px 글 모드에 넘침·접힘·잘림이 없다", not bad, bad)
+        for n in range(5):
+            page.locator(".a2ui").nth(n).scroll_into_view_if_needed()
+            t.shot(page, f"fit-text-{n}-{width}")
+        page.locator(".chat-tool").click()
+        phase(page, "hear")
+        t.shot(page, f"fit-voice-{width}")
+        for n in range(5):
+            page.locator(".chat-dots button").nth(n + 1).click()
+            page.wait_for_timeout(450)
+            bad = page.evaluate(LAYOUT)
+            t.check(f"{width}px {slide(page)} 화면에 넘침·접힘·잘림이 없다", not bad, bad)
+            t.shot(page, f"fit-voice-{n}-{width}")
+        context.close()
+    server, context, page = t.open(uid=2)
+    page.goto(f"{capture.APP}?chat=1", wait_until="networkidle")
+    page.wait_for_timeout(500)
+    t.check("본인이 아니면 별 단추도 대화도 없다", page.locator(".chat-button:visible, .chat-row, .chat-orb, .chat-text").count() == 0 and not server.chat.asked and not any("chat-view" in request.url for request in page.requests), page.locator("body").inner_text()[:200])
+    t.shot(page, "chat-nonowner")
     context.close()
 
 
@@ -2741,7 +3149,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, goals, living, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, links, chat, chat_cards, chat_text, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, goals, living, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:

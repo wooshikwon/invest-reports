@@ -1,13 +1,13 @@
 // @ts-nocheck
 import { HOME_DENIED, account, assetFlagged, assetSaved, refused } from "../shared/account";
-import { linkButton, linkMark } from "../shared/chrome";
+import { askDot, linkMark, ownButtons } from "../shared/chrome";
 import { homeCut, homeFeed, homeHeld } from "../shared/homefeed";
 import { READ } from "../shared/keep";
 import { beat } from "../shared/live";
 import { rolled } from "../shared/roll";
 import { life } from "../shared/route";
 import { feelPress } from "../shared/telegram";
-// 홈 페이지를 만들고 본인 계정이면 `show(page, true)`로 리포트 화면에 넣는다(`report.ts` `owned`). 머리 상자의 연결 단추도 홈과 함께 달고 뗀다.
+// 홈 페이지를 만들고 본인 계정이면 `show(page, true)`로 리포트 화면에 넣는다(`report.ts` `owned`). 머리 상자의 대화 단추와 연결 단추도 홈과 함께 달고 뗀다.
 // 투자 페이지의 표시(`ASSET_FLAG`)가 있는 기기는 리포트 화면을 열자마자 홈을 넣고, 표시가 없는 기기는 invest-home Worker가 본인으로 확인한 뒤에 넣는다. Worker가 403을 답하면 홈을 빼고 받아 둔 값을 지운다.
 // 리포트 화면을 열 때와 미니 앱으로 돌아올 때, 홈이 보이는 동안 1분마다 홈 값과, 내 자산과 알림 단추가 쓰는 계좌 요약을 새로 받는다.
 export function homes(show) {
@@ -18,7 +18,7 @@ export function homes(show) {
     if (on === shown) return;
     shown = on;
     show(page, on);
-    linkButton(on);
+    ownButtons(on);
     linkMark(!!homeCut());
     arm();
   };
@@ -59,8 +59,8 @@ export function homes(show) {
     linkMark(!!homeCut());
     draw();
   });
-  // 알림 단추의 빨간 점은 홈 값과 계좌 요약을 받을 때마다, 알림을 읽을 때마다 다시 그린다.
-  const ring = () => { if (homeHeld()) import("./home-view").then((chunk) => signal.aborted || !homeHeld() || chunk.ring(homeHeld(), stock)); };
+  // 대화 단추와 알림 단추의 빨간 점은 홈 값과 계좌 요약을 받을 때마다, 알림을 읽을 때마다 다시 그린다.
+  const ring = () => { askDot(homeHeld()?.asks); if (homeHeld()) import("./home-view").then((chunk) => signal.aborted || !homeHeld() || chunk.ring(homeHeld(), stock)); };
   document.addEventListener(READ, ring, { signal });
   const load = () => {
     account().catch(() => null).then((data) => {

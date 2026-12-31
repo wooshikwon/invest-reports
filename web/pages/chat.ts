@@ -1,0 +1,31 @@
+// @ts-nocheck
+import { homeAsk } from "../shared/account";
+import { homeHeld, why } from "../shared/homefeed";
+import { feelPress } from "../shared/telegram";
+import { chatMode, quiet } from "../shared/voice";
+// 대화 화면(`?chat=1`)은 머리 상자의 대화 단추가 여는 화면이다. 한 대화를 음성 모드와 글 모드로 쓴다.
+// 말과 화면은 invest-home Worker(`POST /chat`)가 본인을 확인한 뒤에만 건네고, 기기에는 마지막에 고른 모드의 이름만 적는다. 화면을 그리는 글씨는 대화 조각(`chat-view.ts`)에 있고, 본인을 확인한 뒤에야 조각을 불러온다.
+// 홈 값을 받아 둔 문서는 본인을 이미 확인했으므로 조각을 바로 불러오고, 대화를 여는 요청(`open`)은 조각이 보낸다.
+export function mount(root, { signal }) {
+  const title = "대화";
+  document.title = title;
+  document.getElementById("issue-bar").textContent = title;
+  const page = Object.assign(document.createElement("div"), { className: "chat-page" });
+  root.replaceChildren(page);
+  const mode = chatMode(), id = crypto.randomUUID(), status = (text, more = "") => { page.innerHTML = `<p class="status">${text}</p>${more}`; };
+  const draw = (state = null) => import("./chat-view").then((chunk) => signal.aborted || chunk.chatPage(page, { signal, mode, id, state, deny }));
+  const deny = () => status("본인 계정에서만 볼 수 있어요.");
+  if (homeHeld()) return void draw();
+  const load = () => {
+    status("대화를 불러오고 있어요.");
+    homeAsk("/chat", { kind: "open", id, rev: 0, voice: mode === "voice" }).then((state) => { if (!signal.aborted) state ? draw(state) : deny(); },
+      (error) => signal.aborted || status(why(error), '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>'));
+  };
+  page.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-retry]")) return;
+    feelPress();
+    load();
+  });
+  load();
+}
+export const unmount = quiet;

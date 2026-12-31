@@ -153,23 +153,27 @@ main.unveil { animation: unveil .2s ease-out; }
 #masthead.belled header { right: 44px; }
 #masthead.belled:has(.index-pick) header { right: 146px; }
 #masthead.belled :is(.index-pick, .index-menu) { right: 38px; }
-/* 본인 화면은 알림 단추 왼쪽에 연결 단추(`.link-button`)를 두고, 지수 단추와 지수 메뉴, 머리 줄을 그만큼 더 왼쪽으로 옮긴다. 좁은 화면에서는 지수 단추의 안쪽 여백을 줄이고,
-   지수 단추에 있는 지수 이름을 시세에서 뺀다. */
-#masthead.linked header { right: 78px; }
-#masthead.linked:has(.index-pick) header { right: 180px; }
-#masthead.linked :is(.index-pick, .index-menu) { right: 72px; }
+/* 본인 화면은 알림 단추 왼쪽에 연결 단추(`.link-button`)와 대화 단추(`.chat-button`)를 두고, 지수 단추와 지수 메뉴, 머리 줄을 그만큼 더 왼쪽으로 옮긴다. 좁은 화면에서는 지수 단추의 안쪽 여백을 줄이고,
+   지수 단추에 있는 지수 이름을 시세에서 뺀다. 그래도 폭이 모자라면 값과 등락률만 남도록 장 이름을 가려진 둘째 줄로 내린다. */
+#masthead.linked header { right: 112px; }
+#masthead.linked:has(.index-pick) header { right: 214px; }
+#masthead.linked :is(.index-pick, .index-menu) { right: 106px; }
 @media (max-width: 430px) {
-  #masthead.linked:has(.index-pick) header { right: 170px; }
+  #masthead.linked:has(.index-pick) header { right: 204px; }
   #masthead.linked .index-pick { gap: 5px; padding: 0 9px 0 10px; }
   #masthead.linked #ticker .name { display: none; }
-  #masthead.linked #ticker .name + * { margin-left: 0; }
+  #masthead.linked #ticker { display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; gap: 0 5px; height: 36px; }
+  #masthead.linked #ticker > * { margin: 0; }
+  #masthead.linked #ticker .rate { order: -2; }
+  #masthead.linked #ticker .kind { order: 1; }
 }
-:is(.alert-bell, .link-button) { position: absolute; top: 50%; right: -6px; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -18px; padding: 0; border: 0;
+:is(.alert-bell, .link-button, .chat-button) { position: absolute; top: 50%; right: -6px; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -18px; padding: 0; border: 0;
               background: none; color: var(--hint); cursor: pointer; }
 .link-button { right: 28px; }
-:is(.alert-bell, .link-button) svg { width: 21px; height: 21px; }
-/* 읽지 않은 알림이 있으면 종 오른쪽 위에 빨간 점을 붙인다. */
-:is(.alert-bell, .link-button).new::after { content: ""; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 2px var(--bg); }
+.chat-button { right: 62px; }
+:is(.alert-bell, .link-button, .chat-button) svg { width: 21px; height: 21px; }
+/* 읽지 않은 알림이 있으면 종의, 답하지 않은 물음이나 읽지 않은 제안이 있으면 별의, 홈 서버와 끊기면 연결 단추의 오른쪽 위에 빨간 점을 붙인다. */
+:is(.alert-bell, .link-button, .chat-button).new::after { content: ""; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 2px var(--bg); }
 /* 연결 단추의 점은 오른쪽 위 동그라미를 가리지 않게 그림 바깥에 둔다. */
 .link-button.new::after { top: 4px; right: 3px; }
 /* 알림 화면은 제목 자리에 알림과 설정 두 탭을 둔다. 설정 탭은 알림 종류마다 한 줄에 이름과 설명, 오른쪽 끝의 켜고 끄는 단추를 둔다. 켠 단추는 지수 단추와 같은 크기에 지수색을 칠한다. */

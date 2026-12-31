@@ -13,6 +13,7 @@ import json
 import math
 import random
 import re
+import wave
 import zlib
 from pathlib import Path
 
@@ -125,6 +126,7 @@ def decide(kept: dict, body: str) -> dict:
 
 
 # 홈의 거래. (날짜, 시각, 종류, 출처, 상대, 분류, 금액)이고 값은 모두 지어낸 값이다. 9월은 거래가 없는 달이다.
+HOME_CATALOG = "https://invest-home.wonwooshik.workers.dev/catalogs/home/v1.json"
 HOME_ENTRIES = [
     ("2026-08-24", "12:10", "spend", "c1", "가맹점 가", "식비", 14500), ("2026-08-27", "", "spend", "c2", "카드 둘 대금", "법카 개인 사용분", 230000),
     ("2026-10-01", "09:00", "income", "a1", "급여 입금처", "급여", 3100000), ("2026-10-05", "19:22", "spend", "c1", "가맹점 나", "장보기", 87400),
@@ -390,6 +392,195 @@ def links() -> dict:
             "groups": [{"id": one, "name": name, "items": [dict(zip(fields, (*item, "")[:8])) | {"last": item[6] and f"{item[6]}:00+09:00"} for item in items]} for one, (name, items) in LINKS.items()]}
 
 
+def _tone(seconds: float) -> dict:
+    """문장 하나의 소리. 시험은 길이로 어느 문장인지 가린다."""
+    rate, out = 16000, io.BytesIO()
+    with wave.open(out, "wb") as sound:
+        sound.setnchannels(1), sound.setsampwidth(2), sound.setframerate(rate)
+        sound.writeframes(b"".join(int(9000 * math.sin(n * .17) * math.sin(math.pi * n / rate / seconds)).to_bytes(2, "little", signed=True) for n in range(int(rate * seconds))))
+    return {"type": "audio/wav", "data": base64.b64encode(out.getvalue()).decode()}
+
+
+def _text(id: str, text: str, **more) -> dict:
+    return {"id": id, "component": "Text", "text": text, **more}
+
+
+def _goods(name: str, line: str, id: str) -> list:
+    return [{"id": id, "component": "Card", "child": f"{id}_row"},
+            {"id": f"{id}_row", "component": "Row", "align": "center", "children": [f"{id}_image", f"{id}_text"]},
+            {"id": f"{id}_image", "component": "Image", "url": f"https://image.example.com/{id}.png", "description": name, "fit": "contain", "variant": "smallFeature"},
+            {"id": f"{id}_text", "component": "Column", "weight": 1, "children": [f"{id}_name", f"{id}_price", f"{id}_open"]},
+            _text(f"{id}_name", f"**{name}**"), _text(f"{id}_price", line),
+            {"id": f"{id}_open", "component": "Button", "variant": "borderless", "child": f"{id}_open_text", "action": {"functionCall": {"@call": "openUrl", "args": {"url": f"https://shop.example.com/{id}"}}}},
+            _text(f"{id}_open_text", "상품 보기")]
+
+
+def _pairs(pairs: list) -> list:
+    out = [{"id": "card", "component": "Card", "child": "rows"}, {"id": "rows", "component": "Column", "children": [f"row_{n}" for n in range(len(pairs))]}]
+    for n, (name, value) in enumerate(pairs):
+        out += [{"id": f"row_{n}", "component": "Row", "justify": "spaceBetween", "children": [f"name_{n}", f"value_{n}"]}, _text(f"name_{n}", name, variant="caption"), _text(f"value_{n}", value)]
+    return out
+
+
+BOOKING = [("식당", "시험식당"), ("때", "1월 9일 토요일 저녁 7시"), ("예약금", "20,000원"), ("요청 사항", "창가 자리가 있으면 창가로, 없으면 조용한 안쪽 자리로 부탁드려요")]
+# 대화에서 띄우는 화면. 이름 → (제목, 요소, 데이터 모델). 상품과 식당, 주소는 모두 지어낸 것이다.
+SCREENS = {
+    "goods": ("세탁 세제 비교", [{"id": "root", "component": "Column", "children": ["a", "b", "ask"]}, *_goods("시험세제 3L", "12,900원, 100mL당 430원\n내일 도착", "a"), *_goods("가짜세제 2L", "10,900원, 100mL당 545원\n모레 도착", "b"),
+        {"id": "ask", "component": "Column", "children": ["pick", "go"]},
+        {"id": "pick", "component": "ChoicePicker", "label": "담을 상품", "variant": "mutuallyExclusive", "displayStyle": "chips", "value": {"@path": "/pick"}, "options": [{"label": "시험세제 3L", "value": "a"}, {"label": "가짜세제 2L", "value": "b"}]},
+        {"id": "go", "component": "Button", "variant": "primary", "child": "go_text", "action": {"event": {"name": "ask"}}}, _text("go_text", "고른 상품 담기")], {"pick": ["a"]}),
+    "search": ("성수 와인바", [{"id": "root", "component": "List", "children": ["a", "line", "b", "source"]}, _text("a", "**시험와인바**\n18:00~01:00, 월요일 휴무"), {"id": "line", "component": "Divider"}, _text("b", "**가짜와인집**\n17:00~24:00"),
+        {"id": "source", "component": "Button", "variant": "borderless", "child": "source_text", "action": {"functionCall": {"@call": "openUrl", "args": {"url": "https://guide.example.com/wine"}}}}, _text("source_text", "성수 와인바 안내")], {}),
+    "booking": ("예약 확인", [{"id": "root", "component": "Column", "children": ["card", "note", "approve"]}, *_pairs(BOOKING), _text("note", "단추를 누르면 예약을 요청해요. 결제는 직접 해요.", variant="caption"),
+        {"id": "approve", "component": "Button", "variant": "primary", "child": "approve_text", "action": {"event": {"name": "approve", "context": {"approval": "ab12cd34", "total": 20000}}}}, _text("approve_text", "예약 요청")], {}),
+    "booked": ("예약 확인", [{"id": "root", "component": "Column", "children": ["card", "note", "pay"]}, *_pairs(BOOKING), _text("note", "예약을 요청했어요. 예약금은 링크에서 내 주세요.", variant="caption"),
+        {"id": "pay", "component": "Button", "variant": "primary", "child": "pay_text", "action": {"functionCall": {"@call": "openUrl", "args": {"url": "https://book.example.com/pay"}}}}, _text("pay_text", "예약금 내기")], {}),
+    "chart": ("석 달의 외식비", [{"id": "root", "component": "Column", "children": ["chart", "note"]},
+        {"id": "chart", "component": "Sheet", "height": 200, "description": "석 달의 외식비 막대그래프", "html": '<style>text{fill:var(--hint);font-size:12px}</style><svg viewBox="0 0 320 200" width="100%"><rect x="30" y="40" width="60" height="130" fill="var(--dim)"/><rect x="130" y="70" width="60" height="100" fill="var(--dim)"/>'
+         '<rect x="230" y="95" width="60" height="75" fill="var(--accent)"/><text x="60" y="190" text-anchor="middle">10월</text><text x="160" y="190" text-anchor="middle">11월</text><text x="260" y="190" text-anchor="middle">12월</text></svg>'},
+        _text("note", "10월 402,000원, 11월 310,000원, 12월 230,000원", variant="caption")], {}),
+    "every": ("요소 모음", [{"id": "root", "component": "Column", "children": ["head", "tabs", "tick", "many", "slide", "name", "long", "date", "echo"]},
+        _text("head", "# 여행 준비\n**이틀** 동안 챙길 것이에요.\n- 여권과 충전기\n- 띄어 쓰지 않은 긴 주소 https://example.com/" + "a" * 60),
+        {"id": "tabs", "component": "Tabs", "tabs": [{"title": "첫날", "child": "one"}, {"title": "둘째 날", "child": "two"}]},
+        {"id": "one", "component": "Row", "align": "center", "children": ["place", "rule", "one_text"]}, {"id": "place", "component": "Icon", "name": "locationOn"}, {"id": "rule", "component": "Divider", "axis": "vertical"}, _text("one_text", "오전에 도착해서 짐을 맡기고 시장을 걸어요", weight=1),
+        _text("two", "둘째 날은 비어 있어요"),
+        {"id": "tick", "component": "CheckBox", "label": "숙소까지 데려다주는 차를 불러 주세요", "value": {"@path": "/car"}},
+        {"id": "many", "component": "ChoicePicker", "label": "가고 싶은 곳", "variant": "multipleSelection", "displayStyle": "checkbox", "filterable": True, "value": {"@path": "/places"}, "options": [{"label": "시험시장", "value": "market"}, {"label": "가짜미술관", "value": "art"}, {"label": "지어낸공원", "value": "park"}]},
+        {"id": "slide", "component": "Slider", "label": "하루 예산(만 원)", "min": 0, "max": 50, "steps": 10, "value": {"@path": "/budget"}},
+        {"id": "name", "component": "TextField", "label": "여행 이름", "value": {"@path": "/trip/name"}, "placeholder": "이름"}, {"id": "long", "component": "TextField", "label": "메모", "variant": "longText", "value": {"@path": "/trip/memo"}},
+        {"id": "date", "component": "DateTimeInput", "label": "떠나는 때", "enableDate": True, "enableTime": True, "value": {"@path": "/at"}}, _text("echo", {"@path": "/trip/name"}, variant="caption")],
+        {"car": False, "places": ["market"], "budget": 20, "trip": {"name": "시험 여행", "memo": ""}, "at": "2026-12-24T09:30"}),
+}
+MOVED = {"id": 7, "text": "일정 변경: 시험치과", "was": "11월 20일 금요일 오후 3시", "now": "11월 21일 토요일 오후 3시", "undone": False}
+WINE = [{"name": "성수 와인바 안내", "url": "https://guide.example.com/wine"}]
+# 지어낸 부탁마다의 답. `heard`는 음성으로 한 말, `tones`는 문장마다의 소리 길이, `screen`은 `SCREENS`의 이름이다.
+SAYS = {
+    "move": {"heard": "내일 치과 토요일로 미뤄 줘", "doing": "일정을 적고 있어요", "reply": "시험치과를 토요일 오후 3시로 옮겼어요.", "changes": [MOVED], "tones": [.5]},
+    "goods": {"heard": "세탁 세제 골라 줘", "doing": "상품을 찾고 있어요", "reply": "두 가지를 찾았어요. 용량당 값은 시험세제가 더 싸요. 어느 것으로 담을까요?", "screen": "goods", "asks": True, "tones": [.6, .3, .45]},
+    "search": {"heard": "지금 여는 와인바 있어?", "doing": "웹에서 찾고 있어요", "reply": "시험와인바는 새벽 한 시까지 해요. 다른 곳도 화면에 적어 뒀어요.", "screen": "search", "links": WINE, "tones": [.4]},
+    "booking": {"heard": "시험식당 토요일 저녁 일곱 시로 잡아 줘", "doing": "빈자리를 확인하고 있어요", "reply": "화면의 내용을 확인하고 단추를 눌러 주세요.", "screen": "booking", "tones": [.3]},
+    "chart": {"heard": "외식비 석 달 비교해 줘", "doing": "거래를 더하고 있어요", "reply": "지난달 외식비는 이십삼만 원이고, 석 달 가운데 가장 적어요.", "screen": "chart", "tones": [.3]},
+    "every": {"heard": "여행 준비 정리해 줘", "doing": "화면을 만들고 있어요", "reply": "챙길 것을 정리했어요.", "screen": "every", "tones": [.3]},
+    "plain": {"heard": "내일 비 와?", "doing": "날씨를 보고 있어요", "reply": "내일은 비가 오지 않아요.", "tones": [.3]},
+    "secret": {"heard": "", "doing": "", "reply": "카드 번호로 보이는 말이라 적지 않았어요. 번호를 빼고 다시 말해 주세요.", "failed": True, "hidden": True, "tones": [.3]},
+}
+
+
+class Talk:
+    """`/chat`의 서버. 부탁이 올 때마다 `script`의 다음 답(`SAYS`의 이름)을 쓰고, 상태를 받을 때마다 한 단계씩 나아간다. 받은 본문은 `asked`에, 끊을 요청(`state` 빼고)의 수는 `down`에 둔다. `hold`가 참이면 처리하는 중에 머물고, `stay`가 참이면 되돌리지 않는다."""
+
+    def __init__(self):
+        self.rev, self.turns, self.screens, self.deck, self.runs, self.asked, self.script, self.down, self.hold, self.stay = 0, [], {}, [], {}, [], [], 0, False, False
+
+    def say(self, who: str, text: str, request: str, kind: str = "", at: str = "", **more) -> dict:
+        self.rev += 1
+        turn = {"id": 100 + len(self.turns), "rev": self.rev, "at": at or NOW.astimezone(KST).isoformat(), "who": who, "kind": kind, "text": text, "request": request, "changes": [], "links": [], "screen": None, "question": None, **more}
+        self.turns.append(turn)
+        return turn
+
+    def past(self, days: int = 1, each: int = 4) -> None:
+        """`days`일 전부터 날마다 `each`번 주고받은 말."""
+        for back in range(days, 0, -1):
+            day = (NOW.astimezone(KST) - dt.timedelta(days=back)).replace(hour=20)
+            for n in range(each):
+                at = (day + dt.timedelta(minutes=n)).isoformat()
+                self.say("user", f"{day.day}일에 물어본 말 {n + 1}", f"old-{back}-{n}", at=at)
+                self.say("agent", f"{day.day}일의 답 {n + 1}이에요.\n- 첫째 줄\n- **둘째** 줄", f"old-{back}-{n}", "answer", at=at)
+
+    def show(self, name: str, id: int = 0) -> int:
+        self.rev += 1
+        id = id or 12 + len(self.screens)
+        title, components, model = SCREENS[name]
+        self.screens[id] = {"id": id, "rev": self.rev, "at": NOW.astimezone(KST).isoformat(), "title": title, "name": name,
+                            "messages": [{"version": "1.0", "createSurface": {"surfaceId": f"screen_{id}", "catalogId": f"{HOME_CATALOG}", "sendDataModel": True, "components": components, "dataModel": model}}]}
+        if id not in self.deck:
+            self.deck = [id, *self.deck][:10]
+        return id
+
+    def answer(self, body: dict) -> tuple[int, dict] | None:
+        """본문 하나의 (상태, 답). 연결이 끊기면 `None`이다."""
+        self.asked.append(json.loads(json.dumps(body)))
+        if self.down and body["kind"] != "state":
+            self.down -= 1
+            return None
+        if body["kind"] == "history":
+            before = [turn for turn in self.turns if turn["id"] < body["before"]]
+            return 200, {"turns": before[-30:], "screens": [self.card(turn["screen"], 0) for turn in before[-30:] if turn["screen"]], "more": len(before) > 30}
+        if body["kind"] == "undo":
+            found = [turn for turn in self.turns if turn["request"] == body["id"] and turn["changes"]]
+            if not found:
+                return 404, {"error": "바꾼 것이 없어요."}
+            if self.stay:
+                return 409, {"error": "그 뒤에 다시 바뀌어서 되돌리지 않았어요."}
+            self.undo(found[0])
+            return 200, self.state(body["id"], body["rev"], 0)
+        if body["kind"] != "state" and body["id"] not in self.runs:
+            self.begin(body)
+        elif body["kind"] == "state":
+            self.advance(self.runs[body["id"]])
+        return 200, self.state(body["id"], body["rev"], body.get("got", 0))
+
+    def reply(self, id: str, choice: str) -> None:
+        """물음 `id`의 답을 적는다."""
+        self.rev += 1
+        turn = next(turn for turn in self.turns if (turn["question"] or {}).get("id") == id)
+        turn |= {"rev": self.rev, "question": turn["question"] | {"answer": choice}}
+
+    def undo(self, turn: dict) -> None:
+        self.rev += 1
+        turn |= {"rev": self.rev, "changes": [change | {"undone": True} for change in turn["changes"]]}
+
+    def begin(self, body: dict) -> None:
+        run = self.runs[body["id"]] = {"id": body["id"], "stage": "hear" if body["kind"] == "hear" else "think", "left": 0, "say": {"heard": "", "doing": "", "reply": "", "tones": []}, "voice": body["voice"], "show": None, "text": "", "sounds": []}
+        if body["kind"] == "open":
+            asks = [turn for turn in self.turns if turn["kind"] in ("ask", "proposal") and not (turn["question"] or {}).get("answer")]
+            if body["voice"] and asks:
+                run |= {"stage": "speak", "say": {"heard": "", "doing": "", "reply": asks[-1]["text"], "asks": True, "tones": [.5]}}
+            else:
+                run["stage"] = "done"
+            return
+        run["say"] = SAYS[self.script.pop(0)]
+        run["text"] = body.get("text") or run["say"]["heard"]
+        if body["kind"] == "press":
+            screen = self.screens[body["screen"]["id"]]["messages"][0]["createSurface"]["components"]
+            pressed = next(part for part in screen if part["id"] == body["action"]["sourceComponentId"])
+            run["text"] = next(part["text"] for part in screen if part["id"] == pressed["child"])
+        if run["stage"] == "think" and not run["say"].get("hidden"):
+            self.say("user", run["text"], run["id"])
+        run["pressed"] = body["screen"]["id"] if body["kind"] == "press" and body["action"]["name"] == "approve" else 0
+
+    def advance(self, run: dict) -> None:
+        say = run["say"]
+        if run["stage"] == "hear":
+            run["stage"] = "think"
+            if not say.get("hidden"):
+                self.say("user", run["text"], run["id"])
+        elif run["stage"] == "think" and not self.hold:
+            run["stage"] = "speak" if run["voice"] else "done"
+            if say.get("screen") or run["pressed"]:
+                run["show"] = self.show("booked", run["pressed"]) if run["pressed"] else self.show(say["screen"])
+            if not say.get("hidden"):
+                self.say("agent", say["reply"], run["id"], "ask" if say.get("asks") else "answer", changes=[dict(change) for change in say.get("changes", [])], links=say.get("links", []), screen=run["show"])
+        elif run["stage"] == "speak":
+            run["left"] += 1
+            if run["left"] >= len(say["tones"]):
+                run["stage"] = "done"
+
+    def card(self, id: int, rev: int) -> dict:
+        return {name: value for name, value in self.screens[id].items() if name not in ("name", *(() if self.screens[id]["rev"] > rev else ("messages",)))}
+
+    def state(self, id: str, rev: int, got: int) -> dict:
+        run = self.runs[id]
+        say, told = run["say"], run["stage"] in ("speak", "done")
+        mine = next((turn for turn in self.turns if turn["request"] == id and turn["who"] == "agent"), None)
+        turns = self.turns[-30:] if not rev else [turn for turn in self.turns if turn["rev"] > rev]
+        ready = min(len(say["tones"]), run["left"] + 1) if told and run["voice"] else 0
+        return {"version": 1, "id": id, "rev": self.rev, "stage": run["stage"], "heard": "" if run["stage"] == "hear" else run["text"], "doing": say["doing"] if run["stage"] == "think" else "", "reply": say["reply"] if told else "",
+                "failed": told and say.get("failed", False), "asks": told and say.get("asks", False), "changes": mine["changes"] if mine else [], "changed": told and bool(say.get("changes")), "links": say.get("links", []) if told else [],
+                "sounds": [{"n": n, **_tone(say["tones"][n])} for n in range(got, ready)], "show": run["show"], "turns": turns, "more": None if rev else len(self.turns) > 30,
+                "screens": [self.card(one, rev) for one in sorted({*self.deck, *(turn["screen"] for turn in turns if turn["screen"])}, reverse=True)], "deck": self.deck}
+
+
 def goals() -> list:
     """홈 값의 `goals`. 이름과 값은 모두 지어낸 값이다. 지표 네 가지의 목표가 하나씩 있고, 달리기 목표는 지표가 둘이다. 끝난 목표는 마친 것과 그만둔 것이 하나씩이다."""
     def back(n):
@@ -603,7 +794,9 @@ def home_act(kept: dict, body: str) -> dict:
     elif asked["action"] in ("goal", "schedule"):
         home_goal(kept, asked)
     elif asked["action"] == "answer":
-        home_answer(kept["life"]["meals"], asked)
+        kept["asks"] = max(0, kept.get("asks", 0) - 1)
+        if any(one["ask"] and one["ask"]["id"] == asked["id"] for one in kept["life"]["meals"]["list"]):
+            home_answer(kept["life"]["meals"], asked)
     elif asked["action"] == "person":
         home_person(kept["life"]["people"], asked)
     else:
