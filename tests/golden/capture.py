@@ -8,10 +8,11 @@
 `--data`(기본 `v0.8`)의 git 시점에서 읽는다. 두 쪽 모두 git 시점이면 `git archive`로 임시 폴더에 풀고 끝나면 지운다.
 `--split`이면 리포트 자료를 `fixtures.split`으로 build.py가 지금 쓰는 모양으로 바꿔, 이슈 과거 맥락과 요약 카드 값을 `history.json`·`cards.json`에서 받는 길로 연다.
 
-모든 요청은 가짜 주소 `https://app.local/`과 아래 다섯 곳만 답하고, 나머지 외부 요청은 abort한 뒤 실패로 끝낸다.
+모든 요청은 가짜 주소 `https://app.local/`과 아래 여섯 곳만 답하고, 나머지 외부 요청은 abort한 뒤 실패로 끝낸다.
 - `telegram.org`: 빈 스크립트. 텔레그램 WebApp은 init 스크립트가 흉내 낸다(사용자 ID는 1이나 2).
 - `invest-account`: initData의 사용자가 1이면 `fixtures.account()`의 지어낸 계좌 요약과 `/decide` 결정, 아니면 403. 그래서 사용자 1이 본인이고 사용자 2는 남이다. `/alerts`는 두 사용자 모두에게 알림 설정을 답한다.
-- `invest-home`: 사용자가 1이면 `Server.home`(`fixtures.home()`)과 `/act` 결정, 메모의 사진(`fixtures.photo()`), `/links`의 `Server.links`(`fixtures.links()`), 아니면 403. `Server.home_status`가 있으면 그 상태로 답하고(`/act`는 결정을 적용한 뒤 답한다), 받은 요청의 경로와 본문은 `Server.home_asked`에 차례로 적는다.
+- `invest-home`: 사용자가 1이면 `Server.home`(`fixtures.home()`)과 `/act` 결정, 메모의 사진(`fixtures.photo()`), `/links`의 `Server.links`(`fixtures.links()`), 아니면 403. `Server.home_status`가 있으면 그 상태로 답하고(`/act`는 결정을 적용한 뒤 답한다), 받은 요청의 경로와 본문은 `Server.home_asked`에 차례로 적는다. `/chat`은 `Server.chat`(`fixtures.Talk`)이 답한다.
+- `image.example.com`: 대화 화면의 상품 사진. `a.png`만 있고 나머지는 404다.
 - `invest-live`: `GET /`은 세 값을 묶은 객체, `GET /{이름}`은 그 값 하나(`fixtures.live()`).
 - `invest-news`: 공개 읽기 여섯 경로를 `fixtures.news_answer()`의 SAMPLE 기사와 `Server.moves`의 급등락 사유로 답한다. `Server.news_down`이 참이면 답하지 않고 abort한다. 받은 요청의 경로와 질의는 `Server.news_asked`에 차례로 적는다.
 소유자 해시 상수 `ASSET_OWNER`를 가진 앱 코드(v0.8)는 서빙할 때 그 상수를 sha256("1")로 바꾼다.
@@ -19,6 +20,7 @@
 화면을 여는 절차는 화면 이름마다 함수 하나이고 `SCREENS`에 이름 순서대로 모인다. 차이를 받아들이는 선택자는 `compare.ALLOW`에 둔다.
 """
 import argparse
+import base64
 import glob
 import hashlib
 import json
@@ -48,8 +50,8 @@ JSON_HEAD = {"Access-Control-Allow-Origin": "*", "Content-Type": "application/js
 SETTLE = 1500
 
 
-def launch(p):
-    return p.chromium.launch(executable_path=sorted(glob.glob(str(Path.home() / ".cache/ms-playwright/chromium-*/chrome-linux*/chrome")))[-1])
+def launch(p, args=()):
+    return p.chromium.launch(executable_path=sorted(glob.glob(str(Path.home() / ".cache/ms-playwright/chromium-*/chrome-linux*/chrome")))[-1], args=list(args))
 
 
 def mock(uid: int) -> str:
@@ -86,6 +88,7 @@ class Server:
         self.moves = fixtures.moves()
         self.news_asked = []
         self.home, self.links, self.home_status, self.home_asked, self.prefs = fixtures.home(), fixtures.links(), None, [], {}
+        self.chat = fixtures.Talk()
 
     def file(self, path: str, overlay: dict) -> bytes | None:
         if path in overlay:
@@ -142,8 +145,15 @@ class Server:
                 self.home_asked.append((path, {name: value for name, value in body.items() if name != "initData"}))
                 if json.loads(parse_qs(body.get("initData", "")).get("user", ["{}"])[0]).get("id") != 1:
                     return route.fulfill(status=403, body="", headers=JSON_HEAD)
+                if path == "/chat":
+                    found = None if self.home_status else self.chat.answer({name: value for name, value in body.items() if name != "initData"})
+                    if self.home_status or found:
+                        return route.fulfill(status=self.home_status or found[0], body=json.dumps(found[1]) if found else "", headers=JSON_HEAD)
+                    return route.abort()
                 if path == "/act" and body.get("do") == "photo":
                     return route.fulfill(status=self.home_status or 200, body=json.dumps({"data": fixtures.photo(body["photo"])}), headers=JSON_HEAD)
+                if path == "/act" and body.get("action") == "answer":
+                    self.chat.reply(body["id"], body["choice"])
                 if path == "/act":
                     self.home = fixtures.home_act(self.home, request.post_data)
                 elif path != "/links" and not self.home_status:
@@ -158,6 +168,8 @@ class Server:
                     return route.abort()
                 status, body, kind = fixtures.news_answer(self.data, unquote(parsed.path).strip("/"), parse_qs(parsed.query), self.moves)
                 return route.fulfill(status=status, body=body, headers={"Access-Control-Allow-Origin": "*", "Content-Type": kind})
+            if url.startswith("https://image.example.com/"):
+                return route.fulfill(status=200, body=base64.b64decode(fixtures.photo("p1")), content_type="image/jpeg") if url.endswith("a.png") else route.fulfill(status=404, body="")
             self.escaped.append(urlparse(url).netloc)
             return route.abort()
         return serve

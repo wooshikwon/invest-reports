@@ -26,11 +26,11 @@ export function backward(names, page, tab = null) {
     location.replace(`?${params}`);
   });
   // 화면 어디서든 오른쪽으로 60px 넘게, 세로 이동의 1.5배 넘게 밀고 손을 떼면 뒤로가기 단추를 누른 것과 같다.
-  // 그림을 크게 본 화면과 설명 상자, 넘기기 묶음 안에서 민 것은 세지 않는다. 알림 화면은 본문 전체가 넘기기 묶음이므로 첫 탭에서 민 것은 센다.
+  // 그림을 크게 본 화면과 설명 상자, 넘기기 묶음, 대화에서 넘기는 화면(`.chat-screens`), 막대를 끄는 입력 칸에서 민 것은 세지 않는다. 알림 화면은 본문 전체가 넘기기 묶음이므로 첫 탭에서 민 것은 센다.
   let swipe = null;
   document.addEventListener("touchstart", (event) => {
     const { target, touches } = event;
-    swipe = touches.length === 1 && !target.closest(".viewer, .help-card, .carousel:not(.alert-tabs)") && !target.closest(".track")?.scrollLeft ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+    swipe = touches.length === 1 && !target.closest(".viewer, .help-card, .chat-screens, input[type=range], .carousel:not(.alert-tabs)") && !target.closest(".track")?.scrollLeft ? { x: touches[0].clientX, y: touches[0].clientY } : null;
   }, { passive: true, signal });
   document.addEventListener("touchend", (event) => {
     if (!swipe) return;

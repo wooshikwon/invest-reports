@@ -9,7 +9,7 @@ export const ASSET_URL = "https://invest-account.wonwooshik.workers.dev";
 export const HOME = "홈", LIFE = "라이프", HOME_DENIED = "home-denied";
 export const HOME_URL = "https://invest-home.wonwooshik.workers.dev";
 export const refused = (mark) => { try { return !!sessionStorage.getItem(mark); } catch { return false; } };
-// 본인 확인이 필요한 요청 하나. 본인 계정이 아니면 `null`을 돌려주고, 받지 못하면 응답 상태를 문구로 쓴 오류를, 하루 넘게 열어 둔 화면이면 "stale" 오류를 던진다.
+// 본인 확인이 필요한 요청 하나. 본인 계정이 아니면 `null`을 돌려주고, 받지 못하면 응답 상태를 문구로 쓰고 서버가 적은 이유를 `said`에 담은 오류를, 하루 넘게 열어 둔 화면이면 "stale" 오류를 던진다.
 // 두 Worker 모두 CORS에서 추가 헤더를 허용하지 않으므로 본문만 보낸다.
 const signed = async (url, body, mark) => {
   if (!(tg && tg.initData && tg.initDataUnsafe?.user) || refused(mark)) return null;
@@ -19,7 +19,7 @@ const signed = async (url, body, mark) => {
     try { sessionStorage.setItem(mark, "1"); } catch {}
     return null;
   }
-  if (!response.ok) throw new Error(response.status);
+  if (!response.ok) throw Object.assign(new Error(response.status), { said: await response.json().then(({ error }) => error, () => "") });
   return response.json();
 };
 // 홈과 투자 페이지가 함께 계좌 요약을 부르면 한 번만 받는다.
@@ -28,5 +28,5 @@ export const account = () => (asking ||= signed(ASSET_URL, tg?.initData, ASSET_D
 export const assetSaved = () => { try { return JSON.parse(sessionStorage.getItem(ASSET_FLAG)); } catch { return null; } };
 // 투자 페이지를 한 번이라도 연 본인 기기인지.
 export const assetFlagged = () => { try { return localStorage.getItem(ASSET_FLAG) === "1"; } catch { return false; } };
-// 홈 값(`/`)이나 연결 상태(`/links`)를 받거나 결정, 분류, 메모(`/act`)를 보낸다. `/act`도 바뀐 홈 값 전체를 돌려주고, 사진을 달라는 요청에만 사진을 돌려준다.
+// 홈 값(`/`)이나 연결 상태(`/links`)를 받거나, 결정, 분류, 메모(`/act`)나 대화의 말(`/chat`)을 보낸다. `/act`도 바뀐 홈 값 전체를 돌려주고, 사진을 달라는 요청에만 사진을 돌려준다.
 export const homeAsk = (path = "/", body = {}) => signed(`${HOME_URL}${path}`, JSON.stringify({ initData: tg?.initData, ...body }), HOME_DENIED);

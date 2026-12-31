@@ -1,0 +1,48 @@
+// @ts-nocheck
+import "./chat-view.css";
+import { conversation } from "./chat-core";
+import { textMode } from "./chat-text";
+import { voiceMode } from "./chat-voice";
+import { homeFeed } from "../shared/homefeed";
+import { keep } from "../shared/keep";
+import { beat } from "../shared/live";
+import { feelPress } from "../shared/telegram";
+import { MODE, wake } from "../shared/voice";
+// 대화 조각. 대화 화면의 글씨는 모두 이 조각에 있고, 공개 화면(`chat.ts`)은 본인을 확인한 뒤에만 이 파일을 `import()`로 불러온다.
+// 두 모드는 같은 대화(`chat-core.ts`)와 같은 A2UI 화면(`chat-screen.ts`)을 쓴다. 화면 아래 줄(`.chat-row`)의 왼쪽 끝에는 뒤로가기 단추를, 가운데와 오른쪽에는 모드마다의 단추(`tools`)를 둔다.
+// 자판이 올라오면 화면을 자판 위에 남은 높이에 맞춘다(`typing`).
+export function chatPage(page, { signal, mode, id, state, deny }) {
+  const feed = homeFeed(signal, () => {}, () => {}), row = Object.assign(document.createElement("div"), { className: "chat-row" }), bar = document.getElementById("issue-bar");
+  const back = document.querySelector("button.back");
+  let view = null;
+  const core = conversation({ signal, feed, view: () => view, deny: () => { view.leave(); deny(); } });
+  const enter = (name, fresh) => {
+    view?.leave();
+    view = modes[name];
+    page.dataset.mode = name;
+    row.replaceChildren(back, ...view.tools);
+    page.replaceChildren(...view.nodes, row);
+    view.enter(fresh);
+    view.draw();
+  };
+  const turn = (name) => {
+    feelPress();
+    if (name === "voice") wake();
+    keep(MODE, name);
+    enter(name, false);
+  };
+  const modes = { voice: voiceMode(core, page, signal, () => turn("text")), text: textMode(core, signal, () => turn("voice")) };
+  const room = () => {
+    const { offsetTop, height } = visualViewport;
+    Object.assign(page.style, { top: `${offsetTop}px`, height: `${height}px` });
+    bar.style.top = `${offsetTop}px`;
+    page.classList.toggle("typing", innerHeight - height > 120);
+  };
+  ["resize", "scroll"].forEach((type) => visualViewport.addEventListener(type, room, { signal }));
+  signal.addEventListener("abort", () => { bar.style.top = ""; view.leave(); }, { once: true });
+  document.addEventListener("visibilitychange", () => (document.hidden ? view.hide() : core.renew()), { signal });
+  beat(1, core.renew, () => true, signal)();
+  room();
+  enter(mode, true);
+  core.send({ kind: "open" }, { id, state });
+}
