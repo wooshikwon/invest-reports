@@ -152,7 +152,7 @@ def outlook(browser, server):
     for found in server.live["premarket"].values():
         for point in found.values():
             point["ratio"] = round(point["ratio"] * 1.013, 6)
-            point["stocks"] = {symbol: round(value * 1.013, 4) for symbol, value in point["stocks"].items()}
+            point["stocks"] = {symbol: value and round(value * 1.013, 4) for symbol, value in point["stocks"].items()}
     refresh(page)
     got = rolls(page)
     page.wait_for_timeout(900)
