@@ -18,7 +18,7 @@ import { WEATHER, weather } from "./weather-view";
 // 홈 조각. 홈의 글씨와 그림은 모두 이 파일과 날씨 블록(`weather-view.ts`)에 있고, 공개 화면(`home.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 빌드는 이 파일과 `home-view.css`를 `assets/home-view-*.js`·`assets/home-view-*.css`로 따로 낸다. 금액·날짜 글씨와 종목 줄은 투자 조각(`asset-view.ts`)의 것을 쓴다.
 // 홈 값의 뜻(거래, 분류, 잔고, 카드 미결제액, 거래 예정)은 claude-svr의 home-agent가 정하고, 이 파일은 고른 기간의 합계와 그림에 쓰는 누적 지출, 지금 총자산만 셈한다.
-// 홈 페이지(`homePage`)는 오늘 브리핑, 한 주씩 넘기는 달력과 고른 날짜의 날씨와 할 일, 메모, 일정 제안, 어젯밤 수면과 이번 주 운동, 고른 날짜의 거래와 거래 예정, 내 자산, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
+// 홈 페이지(`homePage`)는 오늘 브리핑, 한 주씩 넘기는 달력과 고른 날짜의 날씨와 할 일, 메모, 일정 제안, 어젯밤 수면과 이번 주 운동, 이번 주 술, 고른 날짜의 거래와 거래 예정, 내 자산, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
 const won = (v) => `${v < 0 ? "−" : ""}${assetMoney(v, "KRW")}`;
 // 막대 위의 짧은 금액. 만 원부터는 만 단위, 억 원부터는 억 단위로 쓰고, 백만 원 미만과 억 단위는 소수 첫째 자리까지 쓰며 그 아래는 버린다.
 const brief = (v) => v < 1e4 ? v.toLocaleString("ko-KR") : v < 1e6 ? `${Math.floor(v / 1e3) / 10}만` : v < 1e8 ? `${Math.floor(v / 1e4).toLocaleString("ko-KR")}만` : `${Math.floor(v / 1e7) / 10}억`;
@@ -70,8 +70,8 @@ const regulars = (data, unfolded) => [...new Set(data.regulars.map((r) => r.cycl
 const late = (a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`);
 // 홈 값을 받지 못했을 때 맨 위에 두는 카드. 받지 못한 이유와 그린 값의 시각을 쓴다.
 export const lost = (failed, time) => (failed ? card("orange", "연결 끊김", "", `${failed} 아래는 ${asOf(time).replace(" 기준", "")}에 받은 값이에요.`, '<div class="act one"><button type="button" data-retry>다시 시도</button></div>') : "");
-// 결정, 분류, 메모, 체크를 보내는 함수를 만든다. 서버가 처리하지 못했으면 이유를 알린다.
-const sender = (act) => (body) => act(body).then((heard) => {
+// 결정, 분류, 메모, 체크, 물음의 답을 보내는 함수를 만든다. 서버가 처리하지 못했으면 이유를 알린다.
+export const sender = (act) => (body) => act(body).then((heard) => {
   if (heard !== true) toast(/^4/.test(heard) ? "그사이 내용이 바뀌어 처리하지 못했어요" : "답을 받지 못했어요. 바뀌지 않았으면 다시 눌러 주세요");
   return heard;
 });
@@ -169,19 +169,22 @@ const photo = (id) => {
   return photos.get(id);
 };
 // 사진 칸(`data-photo`가 있는 요소)에 사진을 받아 넣는다. 받지 못한 칸(`lost`)은 누르면 다시 받는다.
-const develop = (box) => photo(box.dataset.photo).then((src) => { box.classList.remove("lost"); box.querySelector("img").src = src; }, () => box.classList.add("lost"));
-// 메모 상자. 고른 날짜(`day`)의 메모(`note`)를 고치거나, `note`가 없으면 새로 쓴다. 글과 사진 가운데 하나만 있어도 저장한다.
-// 저장하면 글, 뺀 사진, 더한 사진의 차례로 보낸다. 일부만 보냈으면 상자를 열어 두고, 다시 저장하면 남은 것만 보낸다. 저장하지 않은 내용이 있으면 닫기 전에 묻는다.
-const NOTE = 5000;
-const noteSheet = (day, note, act) => {
-  const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-note" }), { signal } = life, id = note?.id || crypto.randomUUID();
-  sheet.innerHTML = `<div class="card"><h3>${longDay(day)} 메모<button type="button" class="close" aria-label="닫기">✕</button></h3><fieldset><textarea maxlength="${NOTE}" aria-label="메모" placeholder="글을 쓰거나 사진만 올려도 돼요"></textarea>`
+export const develop = (box) => photo(box.dataset.photo).then((src) => { box.classList.remove("lost"); box.querySelector("img").src = src; }, () => box.classList.add("lost"));
+// 글과 사진을 적는 상자. 메모 상자(`noteSheet`)와 식사 상자(`meal-view.ts`)가 함께 쓴다. 적어 둔 기록(`record`)을 고치거나, 없으면 새로 적는다. `action`은 요청의 이름, `word`는 물음에 쓰는 기록의 이름이다.
+// `body`는 적는 칸이고, `open(sheet, ready)`가 칸을 채운 뒤 칸을 읽는 함수를 돌려준다. `read(kept)`는 서버에 있는 기록이면 고치는 값을, 아니면 더하는 값을 내고, `able(count)`는 사진이 `count`장일 때 저장할 수 있는지를, `flaw()`는 보낼 수 없는 값의 안내를 낸다. 칸이 바뀌면 `ready`를 부른다.
+// 저장하면 글, 뺀 사진, 더한 사진의 차례로 보낸다. 바꾸지 않은 글은 보내지 않지만, 확인받지 않은 기록(`settled`가 거짓)은 그대로도 보낸다. 일부만 보냈으면 상자를 열어 두고, 다시 저장하면 남은 것만 보낸다. 저장하지 않은 내용이 있으면 닫기 전에 묻는다.
+export const recordSheet = ({ action, name, word, title, body, record, settled = !!record, open }, act) => {
+  const sheet = Object.assign(document.createElement("div"), { className: `help-card home ${name}` }), { signal } = life, id = record?.id || crypto.randomUUID();
+  sheet.innerHTML = `<div class="card"><h3>${title}<button type="button" class="close" aria-label="닫기">✕</button></h3><fieldset>${body}`
     + `<div class="photos"><label class="add">사진 추가<input type="file" accept="image/*" multiple></label><div class="shots"></div></div><p role="status" hidden></p>`
-    + `<div class="act${note ? "" : " one"}">${note ? '<button type="button" class="remove">지우기</button>' : ""}<button type="button" class="send">저장</button></div></fieldset></div>`;
-  const at = (name) => sheet.querySelector(name), area = at("textarea");
-  // 서버에 적힌 글(`saved`)은 메모를 아직 만들지 않았으면 `null`이다. 사진은 보냈는지(`sent`), 뺐는지(`gone`), 보내지 못했는지(`lost`)를 적는다.
-  let saved = note ? note.text.trim() : null, shots = (note?.photos || []).map((one) => ({ id: one.id, sent: true })), quit = () => {};
-  const shown = () => shots.filter((one) => !one.gone), unsent = () => shots.filter((one) => !one.sent), ready = () => (at(".send").disabled = !area.value.trim() && !shown().length);
+    + `<div class="act${record ? "" : " one"}">${record ? '<button type="button" class="remove">지우기</button>' : ""}<button type="button" class="send">저장</button></div></fieldset></div>`;
+  const at = (name) => sheet.querySelector(name);
+  // 사진은 보냈는지(`sent`), 뺐는지(`gone`), 보내지 못했는지(`lost`)를 적는다.
+  let shots = (record?.photos || []).map((one) => ({ id: one.id, sent: true })), quit = () => {};
+  const shown = () => shots.filter((one) => !one.gone), unsent = () => shots.filter((one) => !one.sent), ready = () => (at(".send").disabled = !form.able(shown().length));
+  const form = open(sheet, ready), wrote = () => JSON.stringify(form.read(true));
+  // 서버에 기록이 있는지(`kept`)와 마지막으로 적힌 글(`base`), 다시 보내지 않아도 되는 글(`done`).
+  let kept = !!record, base = wrote(), done = settled ? base : null;
   const tell = (text) => { at("[role=status]").textContent = text; at("[role=status]").hidden = !text; };
   const draw = () => {
     at(".shots").innerHTML = shown().map((one) => `<span class="photo${one.lost ? " lost" : ""}" ${one.src ? "" : `data-photo="${one.id}"`}><img alt=""${one.src ? ` src="${one.src}"` : ""}><button type="button" class="drop" data-drop="${one.id}" aria-label="사진 빼기">✕</button></span>`).join("");
@@ -197,19 +200,21 @@ const noteSheet = (day, note, act) => {
     visualViewport.onresize = visualViewport.onscroll = null;
   };
   const leave = () => {
-    if (area.value.trim() === (saved || "") && !unsent().length && shown().length === shots.length) return shut();
+    if (wrote() === base && !unsent().length && shown().length === shots.length) return shut();
     quit = confirming("저장하지 않고 닫을까요?", "", shut);
   };
   // 보내거나 사진을 줄이는 동안(`work`) 닫기 단추만 누를 수 있다. 그사이 상자를 닫으면 남은 사진은 보내지 않는다.
   const hold = (work) => { at("fieldset").disabled = true; return work().finally(() => { at("fieldset").disabled = false; if (sheet.isConnected) draw(); }); };
-  const send = (what, more) => act({ action: "note", do: what, id, ...more }).then((heard) => heard === true);
+  const send = (what, more) => act({ action, do: what, id, ...more }).then((heard) => heard === true);
   const failed = () => tell("저장하지 못했어요. 다시 눌러 주세요.");
   const save = async () => {
-    const text = area.value.trim();
+    const now = wrote(), flaw = form.flaw?.();
+    if (flaw) return tell(flaw);
     tell("저장하고 있어요.");
-    if (text !== saved) {
-      if (!await (saved === null ? send("add", { day, text }) : send("edit", { text }))) return failed();
-      saved = text;
+    if (now !== done) {
+      if (!await send(kept ? "edit" : "add", form.read(kept))) return failed();
+      kept = true;
+      base = done = now;
     }
     for (const one of shots.filter(({ gone }) => gone)) {
       if (!await send("detach", { photo: one.id })) return failed();
@@ -232,8 +237,6 @@ const noteSheet = (day, note, act) => {
     for (const file of files) await shrink(file).then((src) => shots.push({ id: crypto.randomUUID(), src }), () => (bad += 1));
     tell(bad ? `사진 ${bad}장은 열 수 없는 형식이에요.` : "");
   };
-  area.value = saved || "";
-  area.addEventListener("input", ready);
   sheet.addEventListener("change", ({ target }) => { if (target.files?.length) hold(() => pick([...target.files])).then(() => (target.value = "")); });
   sheet.addEventListener("click", (event) => {
     const hit = (selector) => event.target.closest(selector), drop = hit("[data-drop]");
@@ -246,7 +249,7 @@ const noteSheet = (day, note, act) => {
       return draw();
     }
     if (hit(".send")) return hold(save);
-    quit = confirming("이 메모를 지울까요?", note.photos.length ? `<p>사진 ${note.photos.length}장도 함께 지워요.</p>` : "", () => hold(() => send("remove").then((done) => (done ? shut() : tell("지우지 못했어요. 다시 눌러 주세요.")))));
+    if (hit(".remove")) quit = confirming(`이 ${word} 지울까요?`, record.photos.length ? `<p>사진 ${record.photos.length}장도 함께 지워요.</p>` : "", () => hold(() => send("remove").then((done) => (done ? shut() : tell("지우지 못했어요. 다시 눌러 주세요.")))));
   });
   signal.addEventListener("abort", shut);
   visualViewport.onresize = visualViewport.onscroll = room;
@@ -254,6 +257,18 @@ const noteSheet = (day, note, act) => {
   room();
   draw();
 };
+// 메모 상자. 고른 날짜(`day`)의 메모(`note`)를 고치거나, `note`가 없으면 새로 쓴다. 글과 사진 가운데 하나만 있어도 저장한다.
+const NOTE = 5000;
+const noteSheet = (day, note, act) => recordSheet({
+  action: "note", name: "home-note", word: "메모를", title: `${longDay(day)} 메모`, record: note,
+  body: `<textarea maxlength="${NOTE}" aria-label="메모" placeholder="글을 쓰거나 사진만 올려도 돼요"></textarea>`,
+  open: (sheet, ready) => {
+    const area = sheet.querySelector("textarea"), text = () => area.value.trim();
+    area.value = note ? note.text.trim() : "";
+    area.addEventListener("input", ready);
+    return { read: (kept) => (kept ? { text: text() } : { day, text: text() }), able: (count) => !!text() || count > 0 };
+  },
+}, act);
 export const seoulToday = () => seoul(new Date().toISOString()).slice(0, 10);
 const later = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
 const apart = (from, to) => (Date.parse(to) - Date.parse(from)) / 864e5;
@@ -280,19 +295,28 @@ const dayCell = (day, { events, upcoming, holidays }, today) => {
 const cells = (week, data, today) => Array.from({ length: 7 }, (_, i) => dayCell(later(week, i), data, today)).join("");
 const totals = (days) => `지출 <b>${won(sum(days, (d) => d.spend))}</b> 수입 <b class="up">${won(sum(days, (d) => d.income))}</b>`;
 const daysFrom = ({ days }, from, to) => Object.keys(days).filter((day) => day >= from && day <= to).map((day) => days[day]);
-// 건강 기록. 홈의 라이프 절과 라이프 페이지(`life-view.ts`)가 함께 쓴다. 기록을 한 번도 받지 않았으면 두 곳 모두 `WAITING`만 쓴다.
+// 건강 기록. 홈의 라이프 절과 라이프 페이지(`life-view.ts`)가 함께 쓴다. 애플워치 기록을 한 번도 받지 않았으면 두 곳 모두 그 자리에 `WAITING`을 쓴다.
 export const WAITING = "애플워치 기록을 기다리고 있어요.";
 // 분을 "7시간 12분"으로 쓴다.
 export const hours = (minutes) => [minutes >= 60 && `${Math.floor(minutes / 60)}시간`, (minutes < 60 || minutes % 60 > 0) && `${minutes % 60}분`].filter(Boolean).join(" ");
 // 한 주(`move.weeks`의 항목)의 운동 시간 합계.
 export const moved = (week) => sum(Object.values(week.minutes), (v) => v);
-// 홈의 라이프 절. 어젯밤 수면과 지난 7일의 막대, 이번 주 운동과 목표까지의 진행 막대를 한 칸씩 쓰고, 칸을 누르면 라이프 페이지를 연다. 오늘 깬 밤의 기록이 없으면 "기록 없음"으로 쓰고, 기록이 없는 날의 막대 자리는 비운다.
-const living = ({ heard, goal, sleep, move }, today) => {
-  if (!heard) return `<div class="empty">${WAITING}</div>`;
+// 이번 주 월요일부터 일요일까지 일곱 칸. 술을 마신 날(`days`)은 칠하고, 오늘은 테두리를 두르고, 오지 않은 날은 흐리게 쓴다.
+export const drinkWeek = (days, today) => {
+  const monday = later(today, -((dayOf(today) + 6) % 7)), names = [..."월화수목금토일"], drunk = names.filter((_, i) => days.includes(later(monday, i)));
+  return `<span class="drink-week" role="img" aria-label="${drunk.length ? `술 마신 요일 ${drunk.join(", ")}` : "술 마신 날 없음"}">${names.map((name, i) => {
+    const day = later(monday, i);
+    return `<i class="${[days.includes(day) && "on", day === today && "today", day > today && "next"].filter(Boolean).join(" ")}">${name}</i>`;
+  }).join("")}</span>`;
+};
+// 홈의 라이프 절. 어젯밤 수면과 지난 7일의 막대, 이번 주 운동과 목표까지의 진행 막대, 이번 주 술 마신 날수와 요일을 한 칸씩 쓰고, 칸을 누르면 라이프 페이지를 연다. 오늘 깬 밤이나 식사의 기록이 없으면 "기록 없음"으로 쓰고, 기록이 없는 날의 막대 자리는 비운다.
+const living = ({ heard, goal, sleep, move, meals }, today) => {
+  const none = '<span class="none">기록 없음</span>', tile = (name, value, figure) => `<button type="button" class="tile"><small>${name}</small><strong>${value}</strong>${figure}</button>`;
+  const drink = tile("이번 주 술", meals.list.length ? `${meals.drink.count}일` : none, drinkWeek(meals.drink.days, today));
+  if (!heard) return `<div class="empty">${WAITING}</div><div class="tiles">${drink}</div>`;
   const nights = sleep.nights.slice(-7), last = nights.find((n) => n.date === today)?.minutes, high = Math.max(1, ...nights.map((n) => n.minutes)), minutes = moved(move.weeks.at(-1));
-  const tile = (name, value, figure) => `<button type="button" class="tile"><small>${name}</small><strong>${value}</strong>${figure}</button>`;
-  return `<div class="tiles">${tile("어젯밤 수면", last == null ? '<span class="none">기록 없음</span>' : hours(last), `<span class="nights">${nights.map((n) => `<i${n.date === today ? ' class="on"' : ""} style="--share: ${n.minutes / high}"></i>`).join("")}</span>`)}`
-    + `${tile("이번 주 운동", `${minutes}분 <small>/ ${goal.move}분</small>`, `<span class="reach"><i style="--share: ${Math.min(1, minutes / goal.move)}"></i></span>`)}</div>`;
+  return `<div class="tiles">${tile("어젯밤 수면", last == null ? none : hours(last), `<span class="nights">${nights.map((n) => `<i${n.date === today ? ' class="on"' : ""} style="--share: ${n.minutes / high}"></i>`).join("")}</span>`)}`
+    + `${tile("이번 주 운동", `${minutes}분 <small>/ ${goal.move}분</small>`, `<span class="reach"><i style="--share: ${Math.min(1, minutes / goal.move)}"></i></span>`)}${drink}</div>`;
 };
 // 홈의 달력에서 고른 날짜. 자산 상세 내역 화면에서 돌아온 홈은 이 날짜로 연다. 알림 화면에서 누른 일정 제안(`plan`)이 있으면 홈을 그 카드가 보이는 자리에서 연다. 문서가 열려 있는 동안만 기억한다.
 const seat = { day: "", plan: "" };

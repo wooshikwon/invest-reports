@@ -4,7 +4,7 @@ import { beat } from "./live";
 import { rolled } from "./roll";
 import { feelPress } from "./telegram";
 // 홈 값의 요청과 보관. 홈 페이지(`pages/home.ts`), 라이프 페이지(`pages/life.ts`), 투자 페이지(`pages/asset.ts`), 자산 상세 내역 화면(`pages/ledger.ts`), 알림 화면(`pages/alerts.ts`)이 함께 쓴다.
-// 은행·카드 내역과 일정, 메모는 기기에 적지 않고, 받은 값(`held`)은 문서가 열려 있는 동안만 기억해 그 자리에서 다시 그린 화면이 쓴다.
+// 은행·카드 내역과 일정, 메모, 식사는 기기에 적지 않고, 받은 값(`held`)은 문서가 열려 있는 동안만 기억해 그 자리에서 다시 그린 화면이 쓴다.
 // 서버가 메모를 읽는 동안에는 `WAIT`마다 새로 받아 처리 결과를 보인다.
 const WAIT = 3000;
 let held = null, acts = 0, asking = null, waiting = 0, last = Promise.resolve(), again = 0;
@@ -27,7 +27,7 @@ const load = () => {
     (error) => { if (begun === acts && !waiting) ears.forEach((ear) => ear.lost(why(error), error)); }).finally(() => { if (asking === sent) asking = null; });
   return (asking = sent);
 };
-// 제안의 결정, 분류, 메모, 체크, 지운 브리핑을 보내고 바뀐 홈 값을 받는다.
+// 제안의 결정, 분류, 메모, 체크, 지운 브리핑, 식사와 물음의 답을 보내고 바뀐 홈 값을 받는다.
 // 답을 받지 못했어도 서버가 처리했을 수 있으므로 홈 값을 다시 받아 서버에 적힌 상태를 그린다. 서버가 처리했으면 `true`를, 아니면 응답 상태나 오류 문구를 돌려준다.
 // 이어 보낸 결정은 앞 결정의 답을 받은 뒤 차례로 보낸다. 마지막 답에 앞 결정이 모두 있으므로 마지막 답만 그리고, 결과는 그린 뒤에 돌려준다.
 const act = (body) => {
