@@ -1,7 +1,17 @@
-/* 홈은 위에서부터 오늘 브리핑, 달력, 목표(`goal-figures.css`), 라이프, 거래, 내 자산, 확인할 거래를 둔다. 달력 아래에는 고른 날짜의 체크리스트와 일정, 메모, 일정 제안 카드를, 라이프 절에는 어젯밤 수면, 이번 주 운동, 이번 주 술, 가까운 생일이나 약속 칸을, 거래 절에는 고른 날짜의 거래와 거래 예정을, 내 자산 절에는 총자산과 그 항목, 은행·카드 알림, 자산 상세 내역 화면을 여는 긴 단추를 둔다.
+/* 홈은 위에서부터 사용자가 답할 카드, 오늘 브리핑, 달력, 목표(`goal-figures.css`), 라이프, 거래, 내 자산을 둔다. 달력 아래에는 고른 날짜의 체크리스트와 일정, 메모를, 라이프 절에는 어젯밤 수면, 이번 주 운동, 이번 주 술, 가까운 생일이나 약속 칸을, 거래 절에는 고른 날짜의 거래와 거래 예정을, 내 자산 절에는 총자산과 그 항목, 은행·카드 알림, 자산 상세 내역 화면을 여는 긴 단추를 둔다.
    자산 상세 내역 화면(`.ledger`)은 맨 위에 고른 기간의 이름과 달력 단추를 두고, 그 아래에 기간의 합계, 탭으로 넘기는 그림 카드 세 장, 거래, 정기 지출 항목 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과,
    긴 단추는 거래 내역 단추와, 알림과 제안은 거래 내역 화면의 신호등 카드·주문 요청 블록과, 달 이름 줄과 요일 줄은 조회 기간 달력과, 그림 카드와 탭 줄은 투자 페이지의 그림 카드 묶음과 같은 모양이다(`asset-view.css`). */
 .home-assets .notices { margin-top: 18px; }
+/* 답할 카드. 고를 답은 글자 폭에 맞춰 한 줄에 들어가는 만큼 두고, 남는 폭을 나눠 가진다. 글 칸의 글씨가 16px보다 작으면 iOS가 칸을 누를 때 화면을 키운다. */
+.home-asks:not(:empty) { margin: 14px 0 26px; }
+.home-asks .act { margin-bottom: 0; }
+.home-asks .act.picks { display: flex; flex-wrap: wrap; }
+.home-asks .act.picks button { flex: 1 0 auto; padding: 0 10px; font-size: 14px; }
+.home-asks .act.reply { grid-template-columns: 1fr auto; }
+.home-asks .act.reply button { padding: 0 16px; }
+.home-asks .act.reply input { box-sizing: border-box; width: 100%; min-width: 0; height: 44px; margin: 0; padding: 0 14px; border: 0; border-radius: 10px; outline: 0; background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 16px; }
+.home-asks .act.reply input::placeholder { color: var(--dim); }
+.home-asks .trade .news-box { margin: 4px 0 0; }
 /* 오늘 브리핑은 남색 바탕에 보라와 청록이 번지는 카드다. 요약을 크게 쓰고, 갈래는 왼쪽에 이름을, 오른쪽에 줄을 쌓는다. */
 .home-brief:not(:empty) { margin: 14px 0 40px; }
 .brief { padding: 18px 18px 20px; border-radius: 22px; background: radial-gradient(120% 100% at 100% 0, rgba(132, 92, 246, .55), transparent 62%), radial-gradient(120% 110% at 0 100%, rgba(20, 140, 160, .42), transparent 60%), linear-gradient(160deg, #262a5e, #1a1d3a);
@@ -66,8 +76,6 @@
 .photo img:not([src]) { visibility: hidden; }
 .photo.lost::after { content: "다시 받기"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; }
 .home-trades .empty { margin-top: 10px; }
-.plans { margin-top: 18px; }
-.plans .act { margin-bottom: 0; }
 /* 할 일은 오른쪽 끝에 체크 표시를 둔다. 하지 않은 일은 빈 원, 한 일은 채운 원이고, 한 일의 이름은 흐리게 쓴다. 고칠 수 있는 일은 글씨(`.edit`)와 체크 표시(`.tick`)를 단추로 나누고, 체크 표시의 단추는 줄 높이만큼 넓게 누른다. */
 .home .task { align-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .home .task.still { cursor: default; }

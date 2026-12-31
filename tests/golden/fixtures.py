@@ -174,6 +174,7 @@ def home() -> dict:
            {"date": TODAY, "time": "10:30", "title": "정기 회의", "place": "회의실", "state": ""},
            {"date": "2026-11-24", "time": "14:00", "title": "상담 예약", "place": "상담실", "state": "open"},
            {"date": "2026-12-03", "time": "09:30", "title": "건강 검진", "place": "검진 센터", "state": "open"}],
+        "questions": [], "unread": 0,
         "plans": [{"id": "m1", "date": "2026-11-21", "time": "18:30", "title": "저녁 약속", "place": "약속 장소", "app": "메신저"},
                   {"id": "m2", "date": "2026-11-27", "time": "", "title": "신청서 제출", "place": "", "app": "문자"}],
         "reviews": [
@@ -274,17 +275,22 @@ def life_body(dates: list) -> dict:
 
 
 def meals() -> dict:
-    """`life`의 `meals`. 가게와 사람, 음식은 모두 지어낸 값이다. 첫 식사는 서버가 짐작하고 묻는 식사이고, 둘째 식사는 짐작했지만 물음이 없는 식사다. 오늘은 목요일이다."""
-    fields = ("id", "day", "time", "kind", "place", "food", "people", "drank", "drinks", "photos", "guess", "ask")
-    rows = [("8a1d0000-0000-4000-8000-000000000001", TODAY, "18:05", "out", "솔밭식당", "", ["김하나", "이두리"], None, [], [], True,
-             {"id": "8a1d00000001", "text": "18:00 저녁 모임에서 하나, 두리와 만났어요? 술도 마셨어요?", "choices": ["만나서 술도 마셨어요", "만났고 술은 안 마셨어요", "만나지 않았어요"]}),
-            ("8a1d0000-0000-4000-8000-000000000002", TODAY, "12:10", "delivery", "너른국수", "비빔국수", None, None, [], [], True, None),
-            ("8a1d0000-0000-4000-8000-000000000003", "2026-11-18", "", "drink", "", "파전", ["박세찬"], True, [{"kind": "막걸리", "amount": "한 병"}, {"kind": "매실주", "amount": ""}], [{"id": "p11", "width": 1600, "height": 1200}, {"id": "p12", "width": 900, "height": 900}], False, None),
-            ("8a1d0000-0000-4000-8000-000000000004", "2026-11-17", "12:30", "home", "", "김치찌개, 계란말이", [], False, [], [{"id": "p13", "width": 900, "height": 900}], False, None),
-            ("8a1d0000-0000-4000-8000-000000000005", "2026-11-16", "19:20", "drink", "달무리포차", "", ["김하나"], True, [], [], False, None),
-            ("8a1d0000-0000-4000-8000-000000000006", "2026-11-14", "13:00", "out", "", "", None, None, [], [], False, None),
-            ("8a1d0000-0000-4000-8000-000000000007", "2026-11-13", "18:40", "out", "솔밭식당", "전골", ["이두리"], True, [{"kind": "맥주", "amount": ""}], [], False, None)]
+    """`life`의 `meals`. 가게와 사람, 음식은 모두 지어낸 값이다. 앞의 두 식사는 서버가 짐작한 식사다. 오늘은 목요일이다."""
+    fields = ("id", "day", "time", "kind", "place", "food", "people", "drank", "drinks", "photos", "guess")
+    rows = [("8a1d0000-0000-4000-8000-000000000001", TODAY, "18:05", "out", "솔밭식당", "", ["김하나", "이두리"], None, [], [], True),
+            ("8a1d0000-0000-4000-8000-000000000002", TODAY, "12:10", "delivery", "너른국수", "비빔국수", None, None, [], [], True),
+            ("8a1d0000-0000-4000-8000-000000000003", "2026-11-18", "", "drink", "", "파전", ["박세찬"], True, [{"kind": "막걸리", "amount": "한 병"}, {"kind": "매실주", "amount": ""}], [{"id": "p11", "width": 1600, "height": 1200}, {"id": "p12", "width": 900, "height": 900}], False),
+            ("8a1d0000-0000-4000-8000-000000000004", "2026-11-17", "12:30", "home", "", "김치찌개, 계란말이", [], False, [], [{"id": "p13", "width": 900, "height": 900}], False),
+            ("8a1d0000-0000-4000-8000-000000000005", "2026-11-16", "19:20", "drink", "달무리포차", "", ["김하나"], True, [], [], False),
+            ("8a1d0000-0000-4000-8000-000000000006", "2026-11-14", "13:00", "out", "", "", None, None, [], [], False),
+            ("8a1d0000-0000-4000-8000-000000000007", "2026-11-13", "18:40", "out", "솔밭식당", "전골", ["이두리"], True, [{"kind": "맥주", "amount": ""}], [], False)]
     return meal_sums({"list": [dict(zip(fields, row)) for row in rows]})
+
+
+def questions() -> list:
+    """홈 값의 `questions`. 첫 물음은 첫 식사를, 둘째 물음은 고를 답 없이 머문 곳의 이름을 묻는다."""
+    return [{"id": "8a1d00000001", "date": TODAY, "time": "18:05", "kind": "meal", "text": "18:00 저녁 모임에서 하나, 두리와 만났어요? 술도 마셨어요?", "choices": ["만나서 술도 마셨어요", "만났고 술은 안 마셨어요", "만나지 않았어요"]},
+            {"id": "8a1d00000002", "date": "2026-11-18", "time": "14:20", "kind": "stay", "text": "14:20부터 두 시간 머문 곳은 어디예요?", "choices": []}]
 
 
 def meal_sums(value: dict) -> dict:
@@ -470,14 +476,18 @@ SAYS = {
 
 
 class Talk:
-    """`/chat`의 서버. 부탁이 올 때마다 `script`의 다음 답(`SAYS`의 이름)을 쓰고, 상태를 받을 때마다 한 단계씩 나아간다. 받은 본문은 `asked`에, 끊을 요청(`state` 빼고)의 수는 `down`에 둔다. `hold`가 참이면 처리하는 중에 머물고, `stay`가 참이면 되돌리지 않는다."""
+    """`/chat`의 서버. 부탁이 올 때마다 `script`의 다음 답(`SAYS`의 이름)을 쓰고, 상태를 받을 때마다 한 단계씩 나아간다. 받은 본문은 `asked`에, 끊을 요청(`state` 빼고)의 수는 `down`에 둔다. `hold`가 참이면 처리하는 중에 머물고, `stay`가 참이면 되돌리지 않는다.
+    말은 대화(`talk`)마다 따로 있고, `say`에 대화를 적지 않으면 그 요청의 대화나 첫 대화에 더한다."""
 
     def __init__(self):
+        self.titles = {}
         self.rev, self.turns, self.screens, self.deck, self.runs, self.asked, self.script, self.down, self.hold, self.stay = 0, [], {}, [], {}, [], [], 0, False, False
 
     def say(self, who: str, text: str, request: str, kind: str = "", at: str = "", **more) -> dict:
         self.rev += 1
-        turn = {"id": 100 + len(self.turns), "rev": self.rev, "at": at or NOW.astimezone(KST).isoformat(), "who": who, "kind": kind, "text": text, "request": request, "changes": [], "links": [], "screen": None, "question": None, **more}
+        talk = more.pop("talk", None) or next((turn["talk"] for turn in self.turns if turn["request"] == request), 1)
+        self.titles.setdefault(talk, text[:24])
+        turn = {"id": 100 + len(self.turns), "rev": self.rev, "at": at or NOW.astimezone(KST).isoformat(), "who": who, "kind": kind, "text": text, "request": request, "changes": [], "links": [], "screen": None, "talk": talk, "unread": kind == "proposal", **more}
         self.turns.append(turn)
         return turn
 
@@ -490,11 +500,18 @@ class Talk:
                 self.say("user", f"{day.day}일에 물어본 말 {n + 1}", f"old-{back}-{n}", at=at)
                 self.say("agent", f"{day.day}일의 답 {n + 1}이에요.\n- 첫째 줄\n- **둘째** 줄", f"old-{back}-{n}", "answer", at=at)
 
-    def show(self, name: str, id: int = 0) -> int:
+    def latest(self) -> int | None:
+        return next((turn["talk"] for turn in sorted(self.turns, key=lambda turn: (not turn["unread"], -turn["id"]))), None)
+
+    def talks(self) -> list:
+        last = {turn["talk"]: turn for turn in self.turns}
+        return [{"id": id, "title": self.titles[id], "at": turn["at"], "unread": any(one["unread"] for one in self.turns if one["talk"] == id)} for id, turn in sorted(last.items(), key=lambda item: -item[1]["id"])]
+
+    def show(self, name: str, id: int = 0, talk: int = 1) -> int:
         self.rev += 1
         id = id or 12 + len(self.screens)
         title, components, model = SCREENS[name]
-        self.screens[id] = {"id": id, "rev": self.rev, "at": NOW.astimezone(KST).isoformat(), "title": title, "name": name,
+        self.screens[id] = {"id": id, "rev": self.rev, "at": NOW.astimezone(KST).isoformat(), "title": title, "name": name, "talk": talk,
                             "messages": [{"version": "1.0", "createSurface": {"surfaceId": f"screen_{id}", "catalogId": f"{HOME_CATALOG}", "sendDataModel": True, "components": components, "dataModel": model}}]}
         if id not in self.deck:
             self.deck = [id, *self.deck][:10]
@@ -506,8 +523,11 @@ class Talk:
         if self.down and body["kind"] != "state":
             self.down -= 1
             return None
+        if body["kind"] == "talks":
+            return 200, {"talks": self.talks()}
         if body["kind"] == "history":
-            before = [turn for turn in self.turns if turn["id"] < body["before"]]
+            talk = next(turn["talk"] for turn in self.turns if turn["id"] == body["before"])
+            before = [turn for turn in self.turns if turn["id"] < body["before"] and turn["talk"] == talk]
             return 200, {"turns": before[-30:], "screens": [self.card(turn["screen"], 0) for turn in before[-30:] if turn["screen"]], "more": len(before) > 30}
         if body["kind"] == "undo":
             found = [turn for turn in self.turns if turn["request"] == body["id"] and turn["changes"]]
@@ -523,21 +543,16 @@ class Talk:
             self.advance(self.runs[body["id"]])
         return 200, self.state(body["id"], body["rev"], body.get("got", 0))
 
-    def reply(self, id: str, choice: str) -> None:
-        """대화에 있는 물음 `id`의 답을 적는다."""
-        self.rev += 1
-        for turn in self.turns:
-            if (turn["question"] or {}).get("id") == id:
-                turn |= {"rev": self.rev, "question": turn["question"] | {"answer": choice}}
-
     def undo(self, turn: dict) -> None:
         self.rev += 1
         turn |= {"rev": self.rev, "changes": [change | {"undone": True} for change in turn["changes"]]}
 
     def begin(self, body: dict) -> None:
-        run = self.runs[body["id"]] = {"id": body["id"], "stage": "hear" if body["kind"] == "hear" else "think", "left": 0, "say": {"heard": "", "doing": "", "reply": "", "tones": []}, "voice": body["voice"], "show": None, "text": "", "sounds": []}
+        run = self.runs[body["id"]] = {"id": body["id"], "stage": "hear" if body["kind"] == "hear" else "think", "left": 0, "say": {"heard": "", "doing": "", "reply": "", "tones": []}, "voice": body["voice"], "talk": self.latest() if body.get("talk") is None else body["talk"] or None, "show": None, "text": "", "sounds": []}
         if body["kind"] == "open":
-            asks = [turn for turn in self.turns if turn["kind"] in ("ask", "proposal") and not (turn["question"] or {}).get("answer")]
+            asks = [turn for turn in self.turns if turn["unread"] and turn["talk"] == run["talk"]]
+            for turn in asks:
+                turn["unread"] = False
             if body["voice"] and asks:
                 run |= {"stage": "speak", "say": {"heard": "", "doing": "", "reply": asks[-1]["text"], "asks": True, "tones": [.5]}}
             else:
@@ -550,39 +565,44 @@ class Talk:
             pressed = next(part for part in screen if part["id"] == body["action"]["sourceComponentId"])
             run["text"] = next(part["text"] for part in screen if part["id"] == pressed["child"])
         if run["stage"] == "think" and not run["say"].get("hidden"):
-            self.say("user", run["text"], run["id"])
+            self.hear(run)
         run["pressed"] = body["screen"]["id"] if body["kind"] == "press" and body["action"]["name"] == "approve" else 0
+
+    def hear(self, run: dict) -> None:
+        """사용자의 말을 적는다. 새 대화면 여기에서 만든다."""
+        run["talk"] = self.say("user", run["text"], run["id"], talk=run["talk"] or max(self.titles, default=0) + 1)["talk"]
 
     def advance(self, run: dict) -> None:
         say = run["say"]
         if run["stage"] == "hear":
             run["stage"] = "think"
             if not say.get("hidden"):
-                self.say("user", run["text"], run["id"])
+                self.hear(run)
         elif run["stage"] == "think" and not self.hold:
             run["stage"] = "speak" if run["voice"] else "done"
             if say.get("screen") or run["pressed"]:
-                run["show"] = self.show("booked", run["pressed"]) if run["pressed"] else self.show(say["screen"])
+                run["show"] = self.show("booked", run["pressed"], run["talk"]) if run["pressed"] else self.show(say["screen"], talk=run["talk"])
             if not say.get("hidden"):
-                self.say("agent", say["reply"], run["id"], "ask" if say.get("asks") else "answer", changes=[dict(change) for change in say.get("changes", [])], links=say.get("links", []), screen=run["show"])
+                self.say("agent", say["reply"], run["id"], "answer", changes=[dict(change) for change in say.get("changes", [])], links=say.get("links", []), screen=run["show"])
         elif run["stage"] == "speak":
             run["left"] += 1
             if run["left"] >= len(say["tones"]):
                 run["stage"] = "done"
 
     def card(self, id: int, rev: int) -> dict:
-        return {name: value for name, value in self.screens[id].items() if name not in ("name", *(() if self.screens[id]["rev"] > rev else ("messages",)))}
+        return {name: value for name, value in self.screens[id].items() if name not in ("name", "talk", *(() if self.screens[id]["rev"] > rev else ("messages",)))}
 
     def state(self, id: str, rev: int, got: int) -> dict:
         run = self.runs[id]
         say, told = run["say"], run["stage"] in ("speak", "done")
         mine = next((turn for turn in self.turns if turn["request"] == id and turn["who"] == "agent"), None)
-        turns = self.turns[-30:] if not rev else [turn for turn in self.turns if turn["rev"] > rev]
+        own, deck = [turn for turn in self.turns if turn["talk"] == run["talk"]], [one for one in self.deck if self.screens[one]["talk"] == run["talk"]]
+        turns = own[-30:] if not rev else [turn for turn in own if turn["rev"] > rev]
         ready = min(len(say["tones"]), run["left"] + 1) if told and run["voice"] else 0
-        return {"version": 1, "id": id, "rev": self.rev, "stage": run["stage"], "heard": "" if run["stage"] == "hear" else run["text"], "doing": say["doing"] if run["stage"] == "think" else "", "reply": say["reply"] if told else "",
+        return {"version": 1, "id": id, "talk": run["talk"], "unread": any(turn["unread"] and turn["talk"] != run["talk"] for turn in self.turns), "rev": self.rev, "stage": run["stage"], "heard": "" if run["stage"] == "hear" else run["text"], "doing": say["doing"] if run["stage"] == "think" else "", "reply": say["reply"] if told else "",
                 "failed": told and say.get("failed", False), "asks": told and say.get("asks", False), "changes": mine["changes"] if mine else [], "changed": told and bool(say.get("changes")), "links": say.get("links", []) if told else [],
-                "sounds": [{"n": n, **_tone(say["tones"][n])} for n in range(got, ready)], "show": run["show"], "turns": turns, "more": None if rev else len(self.turns) > 30,
-                "screens": [self.card(one, rev) for one in sorted({*self.deck, *(turn["screen"] for turn in turns if turn["screen"])}, reverse=True)], "deck": self.deck}
+                "sounds": [{"n": n, **_tone(say["tones"][n])} for n in range(got, ready)], "show": run["show"], "turns": turns, "more": None if rev else len(own) > 30,
+                "screens": [self.card(one, rev) for one in sorted({*deck, *(turn["screen"] for turn in turns if turn["screen"])}, reverse=True)], "deck": deck}
 
 
 def goals() -> list:
@@ -798,9 +818,7 @@ def home_act(kept: dict, body: str) -> dict:
     elif asked["action"] in ("goal", "schedule"):
         home_goal(kept, asked)
     elif asked["action"] == "answer":
-        kept["asks"] = max(0, kept.get("asks", 0) - 1)
-        if any(one["ask"] and one["ask"]["id"] == asked["id"] for one in kept["life"]["meals"]["list"]):
-            home_answer(kept["life"]["meals"], asked)
+        home_answer(kept, asked)
     elif asked["action"] == "person":
         home_person(kept["life"]["people"], asked)
     else:
@@ -825,7 +843,7 @@ def home_note(kept: dict, asked: dict) -> None:
 
 
 def home_meal(meals: dict, asked: dict) -> None:
-    """식사 요청 하나를 홈 값에 적는다. 서버처럼 아홉 칸이 모두 있어야 하고, 술이 있으면 마신 것으로 적으며, 고친 식사는 짐작과 물음이 없어진다."""
+    """식사 요청 하나를 홈 값에 적는다. 서버처럼 아홉 칸이 모두 있어야 하고, 술이 있으면 마신 것으로 적으며, 고친 식사는 짐작이 없어진다."""
     meal = next((one for one in meals["list"] if one["id"] == asked["id"]), None)
     if asked["do"] in ("add", "edit"):
         values = {name: asked[name] for name in ("day", "time", "kind", "place", "food", "people", "drank", "drinks")}
@@ -833,9 +851,9 @@ def home_meal(meals: dict, asked: dict) -> None:
             raise ValueError(f"식사의 값이 틀렸다: {values}")
         values["drank"] = bool(values["drinks"]) or values["drank"]
         if asked["do"] == "edit":
-            meal |= values | {"guess": False, "ask": None}
+            meal |= values | {"guess": False}
         elif not meal:
-            meals["list"].append({"id": asked["id"], **values, "photos": [], "guess": False, "ask": None})
+            meals["list"].append({"id": asked["id"], **values, "photos": [], "guess": False})
     elif asked["do"] == "remove":
         meals["list"].remove(meal)
     elif asked["do"] == "detach":
@@ -873,12 +891,17 @@ def home_person(people: dict, asked: dict) -> None:
     people_sums(people)
 
 
-def home_answer(meals: dict, asked: dict) -> None:
-    """식사 물음의 답을 적는다. 만나지 않았다는 답이면 식사를 지우고, 술을 말한 답이면 마셨는지도 적는다."""
-    meal = next(one for one in meals["list"] if one["ask"] and one["ask"]["id"] == asked["id"])
-    if asked["choice"] not in meal["ask"]["choices"]:
+def home_answer(kept: dict, asked: dict) -> None:
+    """물음의 답을 적고 물음을 지운다. 식사 물음에 만나지 않았다고 답하면 첫 식사를 지우고, 술을 말한 답이면 마셨는지도 적는다."""
+    one = next(one for one in kept["questions"] if one["id"] == asked["id"])
+    if asked["choice"] not in one["choices"] if one["choices"] else not 0 < len(asked["choice"]) <= 20:
         raise ValueError(f"고를 수 없는 답이다: {asked['choice']}")
-    meal |= {"guess": False, "ask": None}
+    kept["questions"].remove(one)
+    if one["kind"] != "meal":
+        return
+    meals = kept["life"]["meals"]
+    meal = meals["list"][0]
+    meal["guess"] = False
     if "않았어요" in asked["choice"]:
         meals["list"].remove(meal)
     elif "술" in asked["choice"]:

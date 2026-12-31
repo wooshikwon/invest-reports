@@ -4,9 +4,9 @@ import { kept } from "./keep";
 // 대화 화면의 마이크와 소리. 녹음과 소리는 메모리에만 두고, 화면을 떠나거나 가리면 `quiet`로 둘 다 끈다.
 // iOS는 사용자의 손길 안에서 켠 `AudioContext`만 소리를 내므로 하나를 만들어 계속 쓴다. 마이크를 켠 동안에는 iOS가 소리를 작게 내므로, 답을 재생하기 전에 마이크를 끄고 다시 들을 때 켠다.
 
-// 마지막에 고른 모드(`MODE`)로 열고, 고른 적이 없거나 답하지 않은 물음이나 읽지 않은 제안이 있으면 글 모드로 연다.
+// 마지막에 고른 모드(`MODE`)로 열고, 고른 적이 없거나 읽지 않은 제안이 있으면 글 모드로 연다.
 export const MODE = "chat-mode";
-export const chatMode = () => (kept(MODE) === "voice" && !homeHeld()?.asks ? "voice" : "text");
+export const chatMode = () => (kept(MODE) === "voice" && !homeHeld()?.unread ? "voice" : "text");
 
 let context = null, stream = null, opening = null, meter = null;
 // 소리의 쓰임. "playback"이면 무음 스위치를 켜 둔 iPhone에서도 소리가 난다.

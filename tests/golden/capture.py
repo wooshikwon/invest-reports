@@ -152,8 +152,6 @@ class Server:
                     return route.abort()
                 if path == "/act" and body.get("do") == "photo":
                     return route.fulfill(status=self.home_status or 200, body=json.dumps({"data": fixtures.photo(body["photo"])}), headers=JSON_HEAD)
-                if path == "/act" and body.get("action") == "answer":
-                    self.chat.reply(body["id"], body["choice"])
                 if path == "/act":
                     self.home = fixtures.home_act(self.home, request.post_data)
                 elif path != "/links" and not self.home_status:

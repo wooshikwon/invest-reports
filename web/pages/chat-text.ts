@@ -1,8 +1,8 @@
 // @ts-nocheck
 import { changed, el, rich, sources } from "./chat-screen";
 import { feelPress } from "../shared/telegram";
-// 글 모드. 아래가 최신이고, 내 말은 오른쪽 말풍선에, 답은 왼쪽에 쓴다. 화면이 없는 물음과 먼저 보낸 제안은 옅은 상자에 담는다. 날이 바뀌는 곳에 날짜를 쓴다.
-// 말마다 글, A2UI 화면, 물음의 답 단추, 바뀐 것, 출처를 차례로 둔다. 같은 화면이 여러 말에 있으면 마지막 말에만 둔다.
+// 글 모드. 아래가 최신이고, 내 말은 오른쪽 말풍선에, 답은 왼쪽에 쓴다. 화면이 없는 먼저 보낸 제안은 옅은 상자에 담는다. 날이 바뀌는 곳에 날짜를 쓴다.
+// 말마다 글, A2UI 화면, 바뀐 것, 출처를 차례로 둔다. 같은 화면이 여러 말에 있으면 마지막 말에만 둔다.
 const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
 const SEND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5V5M5.5 11.5 12 5l6.5 6.5"/></svg>';
 // 서버는 한 번에 1000자까지 받는다. 위쪽 끝에서 `NEAR`만큼 안에 들어오면 앞의 말을 받고, 아래쪽 끝에서 `NEAR`만큼 안에 있으면 새 말을 따라 내려간다.
@@ -54,20 +54,6 @@ export function textMode(core, signal, turn) {
 
   // 말 하나의 마디. 새 `rev`로 다시 온 말만 다시 만든다.
   const made = new Map();
-  const choices = (one) => {
-    const { choices, answer } = one.question, node = el("div", "tabs");
-    (answer === null ? choices : [answer]).forEach((choice) => {
-      const pick = node.appendChild(el("button", answer === null ? "" : "on", { type: "button", textContent: choice, disabled: answer !== null }));
-      pick.addEventListener("click", () => {
-        feelPress();
-        node.querySelectorAll("button").forEach((other) => (other.disabled = true));
-        pick.classList.add("on");
-        pinned = true;
-        core.answer(one, choice);
-      });
-    });
-    return node;
-  };
   const said = (one) => {
     const note = core.notes.get(one.request) ?? "", mark = `${one.rev} ${note}`;
     let node = made.get(one.id);
@@ -78,7 +64,6 @@ export function textMode(core, signal, turn) {
     const words = el("div", "said");
     if (one.who === "user") words.textContent = one.text; else words.append(...rich(one.text));
     const more = [];
-    if (one.question && (one.question.answer !== null || one.question.choices.length)) more.push(choices(one));
     if (one.changes.length) more.push(changed(one.changes, () => core.undo(one.request), note));
     else if (note) more.push(el("p", "note", { textContent: note }));
     if (one.links.length) more.push(sources(one.links, core.screens.get(one.screen)?.node));
@@ -155,7 +140,7 @@ export function textMode(core, signal, turn) {
     if (text) timer = setTimeout(() => { brief.hidden = true; }, BRIEF);
   };
   return {
-    voice: false, nodes: [box, brief], tools: [area, key], draw,
+    voice: false, nodes: [box, brief], tools: [area, key], draw, spare: () => true,
     enter: () => { on = true; pinned = true; tell(""); },
     leave: () => { on = false; area.blur(); clearTimeout(timer); },
     hide: () => {},

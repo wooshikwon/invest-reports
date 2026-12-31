@@ -1,11 +1,11 @@
 // @ts-nocheck
 import "./meal-view.css";
 import { assetRow, assetText } from "./asset-view";
-import { STEP, card, drinkWeek, more, recordSheet, rows, sender, seoulToday, slashDay } from "./home-view";
+import { STEP, drinkWeek, more, recordSheet, rows, seoulToday, slashDay } from "./home-view";
 import { feelPress } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
 // 라이프 페이지의 식사와 술 절(`mealPart`)과 식사 상자(`mealSheet`). 라이프 조각(`life-view.ts`)이 쓰고, 식사 한 줄(`mealLine`)과 상자는 홈의 고른 날짜(`home-view.ts`)도 쓴다.
-// 식사의 기록과 짐작, 물음은 claude-svr의 home-agent가 정하고, 이 파일은 받은 값을 보이고 사용자가 고른 답과 고친 기록을 보낸다. 모르는 사람과 술은 `null`이다.
+// 식사의 기록과 짐작은 claude-svr의 home-agent가 정하고, 이 파일은 받은 값을 보이고 고친 기록을 보낸다. 모르는 사람과 술은 `null`이다.
 const KINDS = { out: "외식", delivery: "배달", drink: "술자리", home: "집밥" };
 const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 const GLASS = '<svg class="glass" viewBox="0 0 16 16" role="img" aria-label="술"><path d="M4 2.5h8l-.6 4.2a3.4 3.4 0 0 1-6.8 0ZM8 9.8v3.7M5.6 13.5h4.8M4.4 5.4h7.2"/></svg>';
@@ -95,29 +95,24 @@ export const mealLine = (meal, when = meal.time, shot = "") => assetRow(`<span>$
   .replace('"asset-item"', `"asset-item" role="button" tabindex="0" data-meal="${meal.id}"`);
 // 식사와 술 절의 제목. 오른쪽 끝에 식사를 새로 적는 단추를 둔다.
 export const MEAL_HEAD = `<h2 class="meal-head">식사와 술<button type="button" class="write" aria-label="식사 적기">${PLUS}</button></h2>`;
-// 식사와 술 절을 라이프 페이지(`page`)의 `.meals`에 그리는 함수를 돌려준다. 이번 주 술 마신 날수와 요일, 답을 기다리는 물음, 최근 식사를 차례로 둔다. `act`는 요청을 보내는 함수다(`homefeed.ts`).
+// 식사와 술 절을 라이프 페이지(`page`)의 `.meals`에 그리는 함수를 돌려준다. 이번 주 술 마신 날수와 요일, 최근 식사를 차례로 둔다. `act`는 요청을 보내는 함수다(`homefeed.ts`).
 export function mealPart(page, act) {
-  // 보이는 물음 수(`asks`)와 식사 수(`meals`)는 기기에 남기지 않는다.
-  const count = { asks: 2, meals: 5 }, send = sender(act);
-  let list = [], drink = null;
+  // 보이는 식사 수(`count`)는 기기에 남기지 않는다.
+  let list = [], drink = null, count = 5;
   const draw = () => {
-    const asks = list.filter((meal) => meal.ask), node = page.querySelector(".meals");
+    const node = page.querySelector(".meals");
     node.innerHTML = !list.length ? '<div class="empty">아직 기록이 없어요</div>' : `<div class="life-sum"><b>${drink.count}일</b><span>이번 주에 술 마신 날</span></div>${drinkWeek(drink.days, seoulToday())}`
-      + (asks.length ? `<div class="asks">${asks.slice(0, count.asks).map((meal) => card("orange", "식사 확인", at(meal), meal.ask.text, `<div class="act picks">${meal.ask.choices.map((choice) => `<button type="button" data-ask="${list.indexOf(meal)}">${assetText(choice)}</button>`).join("")}</div>`)).join("")}${more(asks, "asks", count.asks)}</div>` : "")
-      + `<mark>최근 식사</mark>${rows(list.slice(0, count.meals).map((meal) => mealLine(meal, at(meal), meal.photos.length ? SHOT : "")))}${more(list, "meals", count.meals)}`;
+      + `<mark>최근 식사</mark>${rows(list.slice(0, count).map((meal) => mealLine(meal, at(meal), meal.photos.length ? SHOT : "")))}${more(list, "meals", count)}`;
   };
   page.addEventListener("click", (event) => {
-    const hit = (selector) => event.target.closest(selector), wider = hit(".meals [data-more]"), row = hit("[data-meal]"), answer = hit("[data-ask]"), write = hit(".meal-head .write");
-    if (!wider && !row && !answer && !write) return;
+    const hit = (selector) => event.target.closest(selector), wider = hit(".meals [data-more]"), row = hit("[data-meal]"), write = hit(".meal-head .write");
+    if (!wider && !row && !write) return;
     feelPress();
     if (wider) {
-      count[wider.dataset.more] += STEP;
+      count += STEP;
       return draw();
     }
-    if (!answer) return mealSheet(row && list.find((meal) => meal.id === row.dataset.meal), act);
-    const buttons = answer.parentNode.querySelectorAll("button");
-    buttons.forEach((button) => (button.disabled = true));
-    send({ action: "answer", id: list[answer.dataset.ask].ask.id, choice: answer.textContent }).then(() => buttons.forEach((button) => (button.disabled = false)));
+    mealSheet(row && list.find((meal) => meal.id === row.dataset.meal), act);
   });
   return (meals) => {
     ({ list, drink } = meals);

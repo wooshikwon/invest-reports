@@ -172,11 +172,11 @@ export function ownButtons(on) {
     });
   });
 }
-// 답하지 않은 물음이나 읽지 않은 제안이 있으면(`asks`) 대화 단추에 알림 단추와 같은 빨간 점을 붙인다.
-export const askDot = (asks) => {
+// 읽지 않은 제안이 있으면(`unread`) 대화 단추에 알림 단추와 같은 빨간 점을 붙인다.
+export const unreadDot = (unread) => {
   const button = masthead.querySelector(".chat-button");
-  button?.classList.toggle("new", asks > 0);
-  button?.setAttribute("aria-label", asks > 0 ? "대화, 답하지 않은 말 있음" : "대화");
+  button?.classList.toggle("new", unread > 0);
+  button?.setAttribute("aria-label", unread > 0 ? "대화, 읽지 않은 제안 있음" : "대화");
 };
 // 홈 서버와 끊기면(`cut`) 연결 단추에 빨간 점을 단다.
 export function linkMark(cut) {

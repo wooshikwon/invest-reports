@@ -4,6 +4,7 @@ import { assetRow, assetText } from "./asset-view";
 import { STEP, WAITING, card, hours, more, moved, rows, seoulToday, slashDay } from "./home-view";
 import { MEAL_HEAD, mealPart } from "./meal-view";
 import { PEOPLE_HEAD, peoplePart } from "./people-view";
+import { buttonSlider } from "../shared/motion";
 import { DIMS, shape } from "../shared/svg";
 import { feelPress } from "../shared/telegram";
 // 라이프 조각. 라이프 페이지의 글씨와 그림은 모두 이 파일과 식사와 술 절(`meal-view.ts`), 사람 절(`people-view.ts`)에 있고, 공개 화면(`life.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
@@ -55,19 +56,6 @@ const moveChart = ({ kinds, weeks }, goal) => {
 const workout = ({ name, km, date, time, pulse, minutes, pace, kcal }) => assetRow(assetText(name) + (km ? ` ${km}km` : ""), `${slashDay(date)} ${time}${pulse ? ` 평균 심박수 ${pulse}` : ""}`,
   `${minutes}분`, pace ? `1km에 ${Math.floor(pace / 60)}분 ${String(pace % 60).padStart(2, "0")}초` : kcal ? `${kcal.toLocaleString("ko-KR")}kcal` : "");
 
-// 어젯밤 잔 시간과 평소의 차이, 깊은 잠과 렘수면을 쓴 문장. 모르는 값은 뺀다.
-const nightWords = ({ minutes, deep, rem }, usual) => {
-  const parts = [deep != null && `깊은 잠 ${hours(deep)}`, rem != null && `렘수면 ${hours(rem)}`].filter(Boolean).join(", "), gap = minutes - usual;
-  return [usual != null && (gap ? `평소보다 ${hours(Math.abs(gap))} ${gap > 0 ? "더" : "덜"} 잤어요.` : "평소만큼 잤어요."), parts && `${parts}이에요.`].filter(Boolean).join(" ");
-};
-// 최근 2주에 잠든 시각이 평균에서 벗어난 정도와, 그 앞 4주와의 차이를 쓴 문장.
-const steadyWords = ({ steady, before }) => {
-  if (steady == null) return "";
-  const gap = steady - before;
-  return `잠든 시각이 평균 ${hours(steady)}씩 달랐어요.${before == null ? "" : gap ? ` 앞선 4주보다 ${hours(Math.abs(gap))} ${gap > 0 ? "늘었어요." : "줄었어요."}` : " 앞선 4주와 같아요."}`;
-};
-const note = (text) => (text ? `<p class="life-note">${text}</p>` : "");
-
 // 고른 지표의 28일. 기록이 있는 날에 점을 두고 이어진 날끼리만 선으로 잇는다. 기록이 없는 날은 빈칸이다. 평소 범위(`usual`)는 회색 띠로 칠하고, 가로축에는 아흐레마다 날짜(`dates`)를 쓴다.
 // 세로 폭은 평소 범위 폭의 두 배보다 좁히지 않아, 평소와 비슷한 값이 크게 오르내리는 것처럼 보이지 않게 한다.
 const metricChart = ({ days, usual }, dates) => {
@@ -79,8 +67,8 @@ const metricChart = ({ days, usual }, dates) => {
   dates.forEach((date, i) => { if (i % 9 === 0) word(svg, i && i < end ? at(i) : i ? W : 0, 122, slashDay(date), { "text-anchor": i && i < end ? "middle" : i ? "end" : "start" }); });
   return svg;
 };
-// 몸 상태의 갈래(`body.parts`)는 탭으로 나누고, 고른 갈래(`part`)의 풀이와 지표 하나의 값과 그림, 지표 목록을 보인다. 목록에서 지표를 누르면 위의 값과 그림이 그 지표로 바뀐다.
-// 갈래를 열면 살펴볼 지표, 평소를 벗어난 지표, 4주 전과 달라진 지표, 비슷한 지표의 차례로 앞선 지표 하나를 고른다. 기록이 모자란 지표는 이름만 한 줄로 쓴다.
+// 몸 상태의 갈래(`body.parts`)마다 한 장이고, 장에는 지표 하나의 값과 그림, 지표 목록을 둔다. 목록에서 지표를 누르면 위의 값과 그림이 그 지표로 바뀐다.
+// 처음에는 살펴볼 지표, 평소를 벗어난 지표, 4주 전과 달라진 지표, 비슷한 지표의 차례로 앞선 지표 하나를 고른다. 기록이 모자란 지표와, 판정한 지표가 없는 갈래는 두지 않는다.
 // 강조색(`care`)은 살펴볼 쪽으로 벗어난 지표의 상태와 그림, 그 지표가 있는 탭의 점에만 쓴다.
 // 방향을 쓰는 말은 단위에 맞춘다. 수와 시간, 열량은 많고 적다고, 길이는 길고 짧다고, 나머지는 높고 낮다고 쓴다.
 const HIGH = { high: "높음", low: "낮음", up: "높아짐", down: "낮아짐" }, MANY = { high: "많음", low: "적음", up: "늘어남", down: "줄어듦" }, LONG = { ...MANY, high: "김", low: "짧음" };
@@ -93,61 +81,74 @@ const status = (one) => (isOut(one) ? `평소보다 ${wordOf(one, one.state)}` :
 const measured = (value, unit) => (unit === "분" && value >= 60 ? hours(value) : `${value.toLocaleString("ko-KR")}${assetText(unit)}`);
 const ranged = ([low, high], unit) => `${low === high ? "" : `${unit === "분" && high >= 60 ? measured(low, unit) : low.toLocaleString("ko-KR")}~`}${measured(high, unit)}`;
 const valueOf = ({ value, unit }) => (value == null ? "기록 부족" : measured(value, unit));
-const metric = (one, dates) => {
-  const { name, unit, usual, state, care } = one;
-  return `<div class="metric${care ? " care" : ""}"><mark>${assetText(name)}</mark><div class="life-sum"><b>${valueOf(one)}</b><span>${status(one) || (state === "same" ? "평소와 비슷함" : "")}</span></div>`
-    + `${note(usual && `평소 ${ranged(usual, unit)} (회색 띠)`)}<div class="life-figure">${metricChart(one, dates).outerHTML}</div></div>`;
+// 큰 값 옆의 글. 평소 범위와, 그 범위를 벗어난 방향이나 4주 전과 달라진 방향을 쓴다.
+const beside = (one) => {
+  const usual = one.usual && `평소 ${ranged(one.usual, one.unit)}`;
+  return isOut(one) ? `${usual}보다 ${wordOf(one, one.state)}` : [usual, status(one)].filter(Boolean).join(", ");
 };
-const bodyParts = ({ parts, dates }, seen) => {
-  const { id, text, items } = parts.find((one) => one.id === seen.part) || parts[0], known = items.filter(judged), few = items.filter((one) => !judged(one));
-  const picked = known.find((one) => one.id === seen.metric) || [...known].sort((a, b) => rank(a) - rank(b))[0];
-  return `<div class="tabs">${parts.map((one) => `<button type="button" data-part="${one.id}"${one.id === id ? ' class="on"' : ""} aria-pressed="${one.id === id}">${assetText(one.name)}${one.items.some(({ care }) => care) ? "<i></i>" : ""}</button>`).join("")}</div>`
-    + `${text ? `<p class="life-text">${assetText(text)}</p>` : ""}${picked ? metric(picked, dates) : ""}`
-    + `${known.length > 1 ? `<div class="measures">${known.map((one) => `<button type="button" data-metric="${one.id}"${one === picked ? ' class="on"' : ""} aria-pressed="${one === picked}"><span>${assetText(one.name)}</span><small${one.care ? ' class="care"' : ""}>${status(one)}</small><b>${valueOf(one)}</b></button>`).join("")}</div>` : ""}`
-    + `${few.length ? note(`기록이 모자란 지표: ${few.map((one) => assetText(one.name)).join(", ")}`) : ""}`;
+const partCard = (known, dates, metric) => {
+  const picked = known.find((one) => one.id === metric) || [...known].sort((a, b) => rank(a) - rank(b))[0];
+  return `<div class="metric${picked.care ? " care" : ""}"><mark>${assetText(picked.name)}</mark><div class="life-sum"><b>${valueOf(picked)}</b><span>${beside(picked)}</span></div><div class="life-figure">${metricChart(picked, dates).outerHTML}</div></div>`
+    + (known.length > 1 ? `<div class="measures">${known.map((one) => `<button type="button" data-metric="${one.id}"${one === picked ? ' class="on"' : ""} aria-pressed="${one === picked}"><span>${assetText(one.name)}</span><small${one.care ? ' class="care"' : ""}>${status(one)}</small><b>${valueOf(one)}</b></button>`).join("")}</div>` : "");
+};
+// 갈래 단추 줄과 갈래마다의 장을 `seat` 안에 둔다(`motion.ts` `buttonSlider`). `start` 갈래부터 보이고, `picks`에 갈래마다 고른 지표를 적는다.
+const bodyParts = (seat, { parts, dates }, start, picks) => {
+  const shown = parts.map((part) => ({ ...part, known: part.items.filter(judged) })).filter(({ known }) => known.length), top = seat.appendChild(document.createElement("i"));
+  if (!shown.length) return void (seat.innerHTML = NONE);
+  const cards = shown.map(({ id, known }) => {
+    const box = Object.assign(document.createElement("div"), { className: "life-part" }), paint = () => { box.innerHTML = partCard(known, dates, picks[id]); };
+    box.addEventListener("click", ({ target }) => {
+      const pressed = target.closest("[data-metric]:not(.on)");
+      if (!pressed) return;
+      feelPress();
+      picks[id] = pressed.dataset.metric;
+      paint();
+    });
+    paint();
+    return [box];
+  });
+  const box = buttonSlider(cards, shown.map(({ name }) => name), top, { name: "life-body", start: Math.max(0, shown.findIndex(({ id }) => id === start)) });
+  top.remove();
+  box.querySelectorAll(".tabs button").forEach((button, i) => {
+    button.dataset.part = shown[i].id;
+    if (shown[i].known.some(({ care }) => care)) button.append(document.createElement("i"));
+  });
 };
 
 // 라이프 페이지(`page`)를 그리는 함수를 돌려준다. `life.ts`가 홈 값(`data`)으로 이 함수를 부른다. `feed.act(body)`는 식사와 사람의 기록, 물음의 답을 서버에 보낸다. 홈 값에 `life.people`이 없으면 사람 절을 두지 않는다.
 export function lifePage(page, feed) {
   // 보이는 운동 기록 수(`count`)는 기기에 남기지 않는다.
   const FEW = 5;
-  // 몸 상태에서 고른 갈래와 지표(`seen`)도 기기에 남기지 않아 화면을 열 때마다 첫 갈래를 보인다.
-  let list = [], count = FEW, body = null, seen = {};
+  // 몸 상태의 갈래마다 고른 지표(`picks`)도 기기에 남기지 않는다.
+  const picks = {};
+  let list = [], count = FEW;
   const meals = mealPart(page, feed.act), people = peoplePart(page, feed.act);
-  const parted = () => { page.querySelector(".life-parts").innerHTML = bodyParts(body, seen); };
   const records = () => { page.querySelector(".records").innerHTML = rows(list.slice(0, count).map(workout)) + more(list, "records", count); };
   page.addEventListener("click", (event) => {
-    const pressed = event.target.closest(".life-parts button");
-    if (pressed) {
-      if (pressed.classList.contains("on")) return;
-      feelPress();
-      seen = pressed.dataset.part ? { part: pressed.dataset.part } : { ...seen, metric: pressed.dataset.metric };
-      return parted();
-    }
     if (!event.target.closest(".records [data-more]")) return;
     feelPress();
     count += STEP;
     records();
   });
   return ({ data }) => {
-    const { heard, goal, sleep, move } = data.life, tail = `${MEAL_HEAD}<div class="meals"></div>${data.life.people ? `${PEOPLE_HEAD}<div class="people"></div>` : ""}`, today = seoulToday(), y = scrollY;
+    const { heard, goal, sleep, move, body } = data.life, tail = `${MEAL_HEAD}<div class="meals"></div>${data.life.people ? `${PEOPLE_HEAD}<div class="people"></div>` : ""}`, today = seoulToday(), y = scrollY, part = page.querySelector(".life-body > .tabs .on")?.dataset.part;
     list = move.list;
-    body = data.life.body;
     if (!heard) page.innerHTML = `<p class="status">${WAITING}</p>${tail}`;
     else {
       const night = sleep.nights.find((n) => n.date === today && n.minutes != null), week = move.weeks.at(-1), kinds = move.kinds.filter((kind) => move.weeks.some((one) => one.minutes[kind]));
-      page.innerHTML = `<h2>몸 상태</h2>${body.at ? `<p class="life-text">${assetText(body.text)}</p>${note(`${slashDay(body.at.slice(0, 10))}에 쓴 글이에요.`)}` : ""}${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}`
-        + `<div class="life-parts"></div>${body.todo.length ? `<mark>해볼 일</mark><ul>${body.todo.map((todo) => `<li>${assetText(todo)}</li>`).join("")}</ul>` : ""}`
-        + `<h2>수면</h2><div class="life-sum">${night ? `<b>${hours(night.minutes)}</b><span>${night.start} ~ ${night.end}</span>` : '<b class="none">기록 없음</b>'}</div>${night ? note(nightWords(night, sleep.usual)) : ""}`
-        + `<mark>2주 동안 잠든 시각과 깬 시각</mark><div class="life-figure beds"></div>${note(steadyWords(sleep))}`
-        + `<h2>운동</h2><div class="life-sum"><b>${moved(week)}분</b><span>이번 주 목표 ${goal.move}분</span></div>${note(`근력 운동은 ${week.strength}번 했어요. 목표는 ${goal.strength}번이에요.`)}`
+      const written = body.at.slice(0, 10);
+      page.innerHTML = `<h2>몸 상태${written && written !== today ? `<time>${slashDay(written)}</time>` : ""}</h2>${body.text ? `<p class="life-text">${assetText(body.text)}</p>` : ""}${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}`
+        + `${body.todo.length ? `<mark>해볼 일</mark><ul>${body.todo.map((todo) => `<li>${assetText(todo)}</li>`).join("")}</ul>` : ""}<div class="life-parts"></div>`
+        + `<h2>수면</h2><div class="life-sum">${night ? `<b>${hours(night.minutes)}</b><span>${night.start} ~ ${night.end}</span>` : '<b class="none">기록 없음</b>'}</div>`
+        + `<mark>2주 동안 잠든 시각과 깬 시각</mark><div class="life-figure beds"></div>`
+        + `<h2>운동</h2><div class="life-sum"><b>${moved(week)}분</b><span>이번 주 목표 ${goal.move}분</span><span>근력 ${week.strength}번 / ${goal.strength}번</span></div>`
         + `<mark>주마다 한 운동</mark><div class="life-figure moves"></div>`
         + (list.length ? `<p class="life-legend">${kinds.map((kind) => `<span><i style="background: ${kindColor(kind)}"></i>${assetText(kind)}</span>`).join("")}</p><mark>기록</mark><div class="records"></div>` : "") + tail;
       Object.entries({ beds: bedChart(sleep.nights, today), moves: list.length ? moveChart(move, goal.move) : null }).forEach(([name, svg]) => {
         const node = page.querySelector(`.${name}`);
         if (svg) node.append(svg); else node.innerHTML = NONE;
       });
-      parted();
+      bodyParts(page.querySelector(".life-parts"), body, part, picks);
       if (list.length) records();
     }
     meals(data.life.meals);

@@ -179,22 +179,22 @@ export function slider(slides, after, { fit = false, start = 0, change = null, n
   if (change) later(() => change(start));
   return box;
 }
-// 이름 단추 줄을 위에 둔 넘기기 묶음(지수 탭의 그림 카드, 미국 거시 지표)을 만들어 `after` 뒤에 둔다. `names`는 슬라이드마다의 단추 이름이고, `name`은 `slider`에 넘긴다.
+// 이름 단추 줄을 위에 둔 넘기기 묶음(지수 탭의 그림 카드, 미국 거시 지표)을 만들어 `after` 뒤에 둔다. `names`는 슬라이드마다의 단추 이름이고, `name`과 `start`는 `slider`에 넘긴다.
 // 단추를 누르면 그 장으로 넘기고, 장을 넘기면 보고 있는 장의 단추를 밝힌다. 단추 줄이 화면 폭을 넘으면 보고 있는 장의 단추가 문단 왼쪽 끝에 오도록 줄을 옆으로 민다.
-export function buttonSlider(slides, names, after, { name }) {
+export function buttonSlider(slides, names, after, { name, start = 0 }) {
   const bar = Object.assign(document.createElement("div"), { className: "tabs glide" });
   const strip = bar.appendChild(Object.assign(document.createElement("div"), { className: "strip" }));
   names.forEach((text, i) => {
     const button = strip.appendChild(Object.assign(document.createElement("button"), { type: "button", textContent: text }));
     button.addEventListener("click", () => box.go(i));
   });
-  let seen = 0;
+  let seen = start;
   const change = (i) => {
     [...strip.children].forEach((button, j) => button.classList.toggle("on", i === j));
     const room = Math.max(0, strip.scrollWidth - (bar.clientWidth - 2 * parseFloat(getComputedStyle(bar).paddingLeft)));
     strip.style.transform = `translateX(${-Math.min(room, strip.children[(seen = i)].offsetLeft)}px)`;
   };
-  const box = slider(slides, after, { fit: true, change, name, feel: true, home: 0 });
+  const box = slider(slides, after, { fit: true, start, change, name, feel: true, home: 0 });
   box.prepend(bar);
   // 단추 줄과 단추 줄 아래 여백을 가로로 40px 넘게, 세로 이동의 1.5배 넘게 밀고 손을 떼면 민 방향의 다음 장으로 넘긴다. 장은 브라우저의 스크롤이 넘긴다.
   let begin = null;

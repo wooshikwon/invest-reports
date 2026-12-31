@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { HOME_DENIED, account, assetFlagged, assetSaved, refused } from "../shared/account";
-import { askDot, linkMark, ownButtons } from "../shared/chrome";
+import { linkMark, ownButtons, unreadDot } from "../shared/chrome";
 import { homeCut, homeFeed, homeHeld } from "../shared/homefeed";
 import { READ } from "../shared/keep";
 import { beat } from "../shared/live";
@@ -60,7 +60,7 @@ export function homes(show) {
     draw();
   });
   // 대화 단추와 알림 단추의 빨간 점은 홈 값과 계좌 요약을 받을 때마다, 알림을 읽을 때마다 다시 그린다.
-  const ring = () => { askDot(homeHeld()?.asks); if (homeHeld()) import("./home-view").then((chunk) => signal.aborted || !homeHeld() || chunk.ring(homeHeld(), stock)); };
+  const ring = () => { unreadDot(homeHeld()?.unread); if (homeHeld()) import("./home-view").then((chunk) => signal.aborted || !homeHeld() || chunk.ring(homeHeld(), stock)); };
   document.addEventListener(READ, ring, { signal });
   const load = () => {
     account().catch(() => null).then((data) => {

@@ -10,11 +10,12 @@ const late = () => pause(LATE).then(() => { throw new Error(504); });
 
 // `view()`는 지금 모드다. 모드는 요청을 시작할 때 `begin(run)`, 소리가 올 때 `sound(run, sounds)`, 상태가 바뀔 때 `draw()`, 끝났을 때 `end(run)`을 받는다. `voice`가 참인 모드의 요청에만 소리가 온다.
 // `run`은 마지막 요청이다. `state`는 받은 상태, `text`는 미리 그릴 내 말, `lost`는 답을 받지 못한 이유, `again`은 다시 보내는 함수다.
+// 말과 화면은 보고 있는 대화(`talk`) 하나의 것만 갖는다. `talk`이 `null`이면 서버가 열 대화를 고르고, 0이면 첫 말을 보낼 때 새 대화가 생긴다. 대화를 바꾸면 `age`가 늘어, 앞 대화에서 늦게 온 답을 버린다.
 export function conversation({ signal, feed, view, deny }) {
   const turns = new Map(), screens = new Map();
-  let rev = 0, more = false, asking = null, edited = null, undoing = "";
+  let rev = 0, more = false, asking = null, edited = null, undoing = "", age = 0;
   const core = {
-    run: null, deck: [], screens, notes: new Map(),
+    run: null, talk: null, unread: false, deck: [], screens, notes: new Map(),
     turns: () => [...turns.values()].sort((a, b) => a.id - b.id),
     busy: () => !!core.run && !core.run.done,
     // 사용자가 값을 고친 화면 가운데 마지막 것. 서버가 새로 보낸 화면은 고치지 않은 것이 된다.
@@ -46,12 +47,13 @@ export function conversation({ signal, feed, view, deny }) {
     if (value.deck) core.deck = value.deck.filter((id) => screens.has(id));
     if (value.rev > rev) rev = value.rev;
     if (whole) more = value.more;
+    if (value.stage) [core.talk, core.unread] = [value.talk ?? core.talk, value.unread];
     const used = new Set([...core.deck, ...core.turns().map(({ screen }) => screen)]);
     [...screens.keys()].forEach((id) => used.has(id) || screens.delete(id));
     return undone;
   };
   const once = (body) => homeAsk("/chat", body);
-  const gone = (run) => signal.aborted || core.run !== run;
+  const gone = (run) => signal.aborted || core.run !== run, moved = (was) => signal.aborted || age !== was;
   // 답을 받을 때까지 보낸다. `TRIES`번 받지 못하면 이유를 보이고 다시 보내기를 기다린다. 요청의 형식이 틀렸거나 미니 앱을 연 지 하루가 지났으면 다시 보내지 않는다.
   const reach = async (run, body) => {
     for (let tries = 1; ; tries++) {
@@ -74,11 +76,12 @@ export function conversation({ signal, feed, view, deny }) {
   };
   core.send = async (body, { text = "", id = crypto.randomUUID(), state = null } = {}) => {
     const run = { id, kind: body.kind, text, voice: view().voice, got: 0, state: null, undone: [], lost: "", again: null, done: false };
+    const was = age;
     core.run = run;
     view().begin(run);
     view().draw();
     try {
-      let whole = !rev, last = state ?? await reach(run, { ...body, id, rev, ...(body.kind === "state" ? {} : { voice: run.voice }) });
+      let whole = !rev, last = state ?? await reach(run, { ...body, id, rev, ...(body.kind === "state" ? {} : { voice: run.voice, talk: core.talk }) });
       for (;;) {
         if (gone(run)) return;
         if (!last) return deny();
@@ -90,14 +93,14 @@ export function conversation({ signal, feed, view, deny }) {
         view().draw();
         if (fresh.length && run.voice) view().sound(run, fresh);
         // 마지막 소리까지 받았다고 알려 서버의 소리를 지운다.
-        if (run.done && fresh.length) once({ kind: "state", id, rev, got: run.got }).then((value) => { if (value && !signal.aborted) take(value, false); }, () => {});
+        if (run.done && fresh.length) once({ kind: "state", id, rev, got: run.got }).then((value) => { if (value && !moved(was)) take(value, false); }, () => {});
         if (run.done) break;
         await pause(EVERY);
         if (gone(run)) return;
         whole = !rev;
         last = await reach(run, { kind: "state", id, rev, got: run.got });
       }
-      if (run.state.changed || (run.kind === "open" && homeHeld()?.asks)) feed.load();
+      if (run.state.changed || (run.kind === "open" && homeHeld()?.unread)) feed.load();
     } catch (error) {
       if (gone(run)) return;
       [run.done, run.lost] = [true, error.said || why(error)];
@@ -110,45 +113,48 @@ export function conversation({ signal, feed, view, deny }) {
   };
   // 상태를 한 번 받아 바뀐 말을 그린다. 다른 요청을 처리하는 동안에는 그 요청이 받는다.
   core.renew = async () => {
-    const run = core.run;
+    const { run } = core, was = age;
     if (!run?.done) return;
     const value = await once({ kind: "state", id: run.id, rev, got: run.got }).catch(() => null);
-    if (!value || signal.aborted) return;
+    if (!value || moved(was)) return;
     take(value, false);
     view().draw();
   };
+  // 다른 대화(`talk`)를 연다. 0이면 새 대화다. 앞 대화의 부탁은 서버가 이어 처리하고, 그 대화를 다시 열면 이어서 받는다.
+  core.open = (talk) => {
+    age += 1;
+    [turns, screens, core.notes].forEach((held) => held.clear());
+    [core.talk, core.deck, rev, more, asking, edited] = [talk, [], 0, false, null, null];
+    return core.send({ kind: "open" });
+  };
+  // 대화의 목록. 마지막 말이 새것부터다.
+  core.talks = () => once({ kind: "talks" }).then((value) => value.talks);
   // 앞의 말 30개를 받는다.
   core.past = () => {
     if (!more || asking) return asking;
-    return (asking = once({ kind: "history", before: Math.min(...turns.keys()) }).then((value) => {
-      if (!value || signal.aborted) return;
+    const was = age, asked = once({ kind: "history", before: Math.min(...turns.keys()) }).then((value) => {
+      if (!value || moved(was)) return;
       take(value, true);
       view().draw();
-    }, () => {}).finally(() => { asking = null; }));
+    }, () => {}).finally(() => { if (asking === asked) asking = null; });
+    return (asking = asked);
   };
   const note = (id, text) => { core.notes.set(id, text); view().draw(); };
   // 말 하나에서 바꾼 것을 모두 되돌린다. 되돌리지 못한 이유는 그 말에 적는다(`notes`).
   core.undo = async (request) => {
     if (undoing === request) return;
     undoing = request;
+    const was = age;
     if (core.notes.delete(request)) view().draw();
     try {
       const value = await once({ kind: "undo", id: request, rev });
-      if (signal.aborted || !value) return;
+      if (!value || moved(was)) return;
       take(value, false);
       if (core.run.id === request) core.run.state = { ...core.run.state, changes: value.changes };
       view().draw();
       feed.load();
-    } catch (error) { if (!signal.aborted) note(request, error.said || why(error)); }
+    } catch (error) { if (!moved(was)) note(request, error.said || why(error)); }
     finally { undoing = ""; }
-  };
-  // 물음의 답을 고른다. 홈과 텔레그램에서 답할 때와 같은 기록이 바뀐다.
-  core.answer = async ({ request, question }, choice) => {
-    const done = await feed.act({ action: "answer", id: question.id, choice });
-    if (signal.aborted) return;
-    if (done !== true) return note(request, "답을 적지 못했어요. 다시 눌러 주세요.");
-    core.notes.delete(request);
-    return core.renew();
   };
   return core;
 }

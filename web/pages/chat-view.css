@@ -14,6 +14,25 @@
 .chat-page button:disabled { cursor: default; }
 .chat-again { padding: 8px 14px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
 
+/* 제목 띠 왼쪽의 목록 단추와 사이드바(`chat-side.ts`). 사이드바는 왼쪽의 짙은 회색이 오른쪽으로 갈수록 검정으로 번지고, 화면 밖으로 넘친 오른쪽 가장자리는 투명해진다. 목록의 아래쪽은 새 대화 단추 뒤에서 흐려진다. */
+.chat-menu { position: absolute; left: calc(var(--gutter) - 12px); bottom: 0; display: grid; place-items: center; width: 44px; height: var(--issue-bar); padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; }
+.chat-menu svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
+.chat-menu.new::after { content: ""; position: absolute; top: 9px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #ff453a; }
+.chat-side { position: fixed; z-index: 6; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; box-sizing: border-box; width: 135vw; padding: calc(var(--top-inset) + 26px) calc(35vw + var(--gutter)) 0 calc(var(--gutter) + 6px); user-select: none; -webkit-user-select: none; touch-action: pan-y;
+  background: radial-gradient(34vw 15vh at 54vw 14vh, rgba(255, 255, 255, .11), transparent), radial-gradient(46vw 26vh at 62vw 62vh, rgba(255, 255, 255, .055), transparent), linear-gradient(90deg, #2b2b2e, #1e1e20 34vw, #0a0a0b 68vw, #000 92vw);
+  -webkit-mask-image: linear-gradient(90deg, #000 100vw, transparent); mask-image: linear-gradient(90deg, #000 100vw, transparent); }
+.chat-side[hidden] { display: none; }
+.chat-side * { touch-action: pan-y; }
+.chat-side h2 { flex: none; margin: 0 0 12px; color: var(--text); font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+.chat-side .talks { flex: 1; min-height: 0; margin-right: calc(var(--gutter) * -1); padding: 0 var(--gutter) 130px 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(#000 calc(100% - 150px), transparent calc(100% - 40px)); mask-image: linear-gradient(#000 calc(100% - 150px), transparent calc(100% - 40px)); }
+.chat-side .talks button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 17px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chat-side .talks span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-side .talks .on { color: var(--accent); font-weight: 700; }
+.chat-side .talks .new::after { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #ff453a; }
+.chat-side .talks p { margin: 14px 0; color: var(--hint); font-size: 14.5px; }
+.chat-side .fresh { position: absolute; left: calc(var(--gutter) + 2px); bottom: calc(16px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 22px 0 18px; border: 0; border-radius: 26px; background: #fff; color: #111; font: inherit; font-size: 16.5px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chat-side .fresh svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
 /* 음성 모드. 화면이 없으면(`wide`) 원(`chat-orb.ts`)을 가운데 크게 두고, 화면을 보는 동안에는 아래 줄 가운데로 내린다. */
 .chat-voice { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .chat-orb { position: absolute; left: 50%; top: calc(100% - var(--foot) - 48px); width: 48px; height: 48px; margin-left: -24px; padding: 0; border: 0; border-radius: 50%; background: none; }
@@ -83,7 +102,7 @@
 .chat-page .links:not(:empty) { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .chat-page .links button { max-width: 100%; padding: 4px 0; overflow: hidden; border: 0; background: none; color: var(--dim); font: inherit; font-size: 12.5px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 글 모드. 내 말은 오른쪽 말풍선에, 답은 왼쪽에 상자 없이 쓴다. 화면이 없는 물음과 제안은 옅은 상자에 담는다. */
+/* 글 모드. 내 말은 오른쪽 말풍선에, 답은 왼쪽에 상자 없이 쓴다. 화면이 없는 제안은 옅은 상자에 담는다. */
 .chat-text { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 .chat-list { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100%; box-sizing: border-box; padding: 16px var(--gutter) 20px; }
 .chat-list .day { align-self: center; margin: 22px 0 14px; color: var(--dim); font-size: 12.5px; }
@@ -94,11 +113,9 @@
 .chat-list .user { align-self: flex-end; max-width: 84%; }
 .chat-list .user .said { padding: 9px 14px; border-radius: 18px 18px 5px; background: rgba(255, 255, 255, .11); white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
 .chat-list .said > * { margin: 0; }
-.chat-list :is(.ask, .proposal):not(:has(.a2ui)) { padding: 13px 15px 14px; border-radius: 5px 18px 18px; background: rgba(255, 255, 255, .05); }
+.chat-list .proposal:not(:has(.a2ui)) { padding: 13px 15px 14px; border-radius: 5px 18px 18px; background: rgba(255, 255, 255, .05); }
 .chat-list .agent:not(.wait) > :not(:first-child, :empty) { margin-top: 12px; }
 .chat-list .seat:empty { display: none; }
-.chat-list .turn .tabs { flex-wrap: wrap; margin-bottom: 0; }
-.chat-list .turn > .tabs button { color: var(--text); }
 .chat-list .turn .links { margin: 6px 0 -4px; }
 .chat-list .note { margin: 0 0 8px; color: var(--hint); font-size: 14px; }
 .chat-list .wait { display: flex; align-items: center; gap: 9px; color: var(--hint); font-size: 14.5px; }

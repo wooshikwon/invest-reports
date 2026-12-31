@@ -1,33 +1,36 @@
-/* 라이프 페이지는 몸 상태, 수면, 운동, 식사와 술(`meal-view.css`), 사람(`people-view.css`) 절을 둔다. 수면과 운동 절은 큰 값과 그 설명을 맨 위에 두고, 말머리와 그림, 그림의 설명을 잇는다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
+/* 라이프 페이지는 몸 상태, 수면, 운동, 식사와 술(`meal-view.css`), 사람(`people-view.css`) 절을 둔다. 수면과 운동 절은 큰 값을 맨 위에 두고, 말머리와 그림을 잇는다. 상태를 설명하는 글은 몸 상태 절의 맨 위에만 둔다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
    그림의 색(`--sleep`, `--move`, `--drink`)은 홈의 라이프 절과 함께 쓴다(`home-view.css`). */
 .life-sum { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .life-sum b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--accent); }
 .life-sum .none, .life-sum span { color: var(--hint); }
 .life-sum span { font-size: 14px; }
-.life-note { margin: 4px 0 0; color: var(--hint); font-size: 13px; font-variant-numeric: tabular-nums; }
-.life mark { margin: 24px 0 0; }
-.life-figure { margin-top: 10px; }
+.life-sum span + span { margin-left: auto; }
+.life mark { margin: 28px 0 0; }
+.life-figure { margin-top: 16px; }
 .life-figure svg { display: block; width: 100%; height: auto; overflow: visible; font-variant-numeric: tabular-nums; }
-.life-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; color: var(--hint); font-size: 12px; }
+.life-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 18px 0 0; color: var(--hint); font-size: 12px; }
 .life-legend span { display: flex; align-items: center; gap: 5px; }
 .life-legend i { width: 9px; height: 9px; border-radius: 2px; }
-/* 몸 상태 절은 요약 글, 병원 안내 카드, 갈래 탭, 해볼 일을 둔다. 갈래 탭은 앱의 탭 단추(`.tabs`)와 같은 모양이고, 아래에 고른 지표의 큰 값과 그림, 지표 목록을 둔다. 목록에서 고른 지표는 연한 둥근 상자에 담는다.
+/* 몸 상태 절은 종합한 글, 병원 안내 카드, 해볼 일, 갈래마다 한 장인 묶음(`motion.ts` `buttonSlider`)을 둔다. 장에는 고른 지표의 큰 값과 그림, 지표 목록을 둔다. 목록에서 고른 지표는 연한 둥근 상자에 담고, 상자가 문단보다 좌우로 10px 넓으므로 장도 그만큼 넓힌다.
    강조색(`--care`)은 살펴볼 쪽으로 벗어난 지표에만 쓴다. */
 .life { --care: #ff9f0a; }
+.life h2 time { margin-left: 8px; font-size: 13px; font-weight: 400; }
 .life-text { margin: 0; }
 .life > .trade { margin: 14px 0 0; }
-.life-parts { margin-top: 18px; }
+.life-parts { margin-top: 28px; }
+.life-body { margin: 0; }
+.life-body .track { gap: 0; margin: 0 -10px; }
+.life-body .slide { box-sizing: border-box; padding: 0 10px; }
 .life-parts .tabs i { display: inline-block; width: 5px; height: 5px; margin-left: 5px; border-radius: 50%; background: var(--care); vertical-align: middle; }
-.life-parts .life-text { font-size: 14px; }
-.life-parts mark { margin-top: 16px; }
+.life-parts .tabs { margin-bottom: 0; }
+.life-parts mark { margin-top: 20px; }
 .metric .life-figure { color: var(--hint); }
 .metric.care :is(.life-sum span, .life-figure), .measures .care { color: var(--care); }
-.measures { margin: 8px -10px 0; }
-.measures button { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
+.measures { margin: 24px -10px 0; }
+.measures button { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 12px 10px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
 .measures button.on { background: rgba(255, 255, 255, .06); }
 .measures small { margin-left: auto; color: var(--hint); font-size: 12px; }
-.measures + .life-note { margin-top: 8px; }
 .measures b { color: var(--accent); font-weight: 700; }
-.life > ul { margin: 6px 0 0; }
-.life .records { margin-top: 2px; }
+.life > ul { margin: 8px 0 0; }
+.life .records { margin-top: 6px; }
 .life .asset-item > :first-child { min-width: 0; }
