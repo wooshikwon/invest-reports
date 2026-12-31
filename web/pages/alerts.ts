@@ -4,7 +4,7 @@ import { homeHeld, homeScreen } from "../shared/homefeed";
 import { slider, tabLine } from "../shared/motion";
 import { feelPress, tg } from "../shared/telegram";
 // 알림 화면(`?alerts=1`)은 리포트 화면 머리 상자의 알림 단추가 여는 화면이다. 본인에게는 "알림"과 "설정" 두 탭을, 다른 사람에게는 알림 설정만 보인다.
-// 알림 탭은 은행·카드 알림과 두 지수의 투자 알림을 종목별 뉴스 목록과 같은 모양으로 쓰고, 그 글씨는 홈 조각(`home-view.ts`)의 `alertsPage`에 있다.
+// 알림 탭은 은행·카드 알림과 두 지수의 투자 알림을 뉴스 탭의 목록과 같은 모양으로 쓰고, 그 글씨는 홈 조각(`home-view.ts`)의 `alertsPage`에 있다.
 // 설정 탭은 미니 앱 봇이 봇 대화창으로 보내는 알림을 종류마다 켜고 끈다.
 // 설정은 사람마다 invest-account Worker의 `POST /alerts`에 본인 서명(initData)과 함께 적고, claude-svr의 toss_trader.alerts가 그 설정대로 보낸다. 처음에는 모두 꺼져 있다.
 // 거래 30분 전과 거래 집행 완료·실패는 본인(Worker가 `owner`로 답한 사람)에게만 보인다.

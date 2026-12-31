@@ -111,7 +111,7 @@ def main():
         check("A2 단추 순서", names == ["누적 수익률", "초과 수익률", "배율"], names)
         on = lambda: page.evaluate("(cards) => [...document.querySelectorAll('h2.asset-tabs .tabline > button')].findIndex((b) => b.classList.contains('on'))", CARDS)
         tab(page, 2)
-        capture.turn(page, "지수")
+        capture.turn(page, "시장")
         capture.turn(page, "투자")
         check("A2 바로가기 탭을 옮기고 돌아오면 누적 수익률 카드로 돌아간다", on() == 0, on())
         tab(page, 2)

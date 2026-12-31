@@ -3,7 +3,7 @@ import { keep } from "./keep";
 import { depth, from, key, life } from "./route";
 import { feelPress, feelSlide } from "./telegram";
 // 이슈 화면과 종목 상세, 뉴스 상세의 왼쪽 아래에 뒤로가기 단추를 띄운다.
-// 주소로 바로 연 화면의 단추는 주소에서 `names`를 지우고 리포트 화면의 `page` 페이지를 맨 위부터 연다. `tab`은 시장 페이지에서 열 탭의 번호다.
+// 주소로 바로 연 화면의 단추는 주소에서 `names`를 지우고 리포트 화면의 `page` 페이지를 맨 위부터 연다. `tab`은 시장 페이지에서 열 탭의 이름이다.
 export function backward(names, page, tab = null) {
   const { signal } = life;
   const back = document.body.appendChild(document.createElement("button"));
@@ -14,12 +14,12 @@ export function backward(names, page, tab = null) {
   back.setAttribute("aria-label", "뒤로가기");
   // 리포트 화면(이슈 목록이나 종목 뉴스 목록, 이벤트 캘린더, 지수 지도 말풍선의 "자세히 보기")에서 연 화면의 단추는 뒤로 가서, 떠날 때의 리포트 화면(페이지와 화면 위치)으로 돌아간다.
   // 종목 상세의 주요 뉴스에서 연 뉴스 상세의 단추도 뒤로 가서 그 종목 상세로 돌아가고, 뉴스 상세 본문의 종목 이름에서 연 종목 상세의 단추는 그 뉴스 상세로 돌아간다.
-  // 주소로 바로 연 이슈 화면의 단추는 이슈 화면 기록을 이 이슈를 담은 리포트 화면으로 바꾸며 시장 페이지의 주요 이슈 해설 탭을 맨 위부터 연다(`land`). 종목 상세는 한 눈에 보기 탭을, 뉴스 상세는 종목별 뉴스 탭을 연다. 깊이는 그대로 넘긴다.
+  // 주소로 바로 연 이슈 화면의 단추는 이슈 화면 기록을 이 이슈를 담은 리포트 화면으로 바꾸며 시장 페이지의 이슈 탭을 맨 위부터 연다(`land`). 종목 상세는 한눈에 보기 탭을, 뉴스 상세는 뉴스 탭을, 알림 화면은 지수 탭을 연다. 깊이는 그대로 넘긴다.
   back.addEventListener("click", () => {
     feelPress();
     if (depth > 0 && from) return history.back();
     sessionStorage.setItem("land", `${key} ${page}`);
-    if (tab !== null) keep("market-tab", tab);
+    if (tab !== null) keep("market-view", tab);
     if (depth > 0) sessionStorage.setItem("depth", depth);
     const params = new URLSearchParams(location.search);
     names.forEach((name) => params.delete(name));

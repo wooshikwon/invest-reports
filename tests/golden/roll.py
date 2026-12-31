@@ -145,7 +145,7 @@ def outlook(browser, server):
         point = next(entry["point"] for entry in reports.values() if entry["index"] == index)
         found.update({point: {**value, "point": point} for value in found.values()})
     context, page = open_page(browser, server, asset_tab.sample(), "no-preference")
-    capture.turn(page, "지수")
+    capture.view(page, "지수")
     rolls(page)
     price = ".carousel.cards .gauge.summary .val b"
     before = text(page, price)

@@ -8,7 +8,7 @@ import { feelPress, tg } from "./telegram";
 // 붙었는지는 머리 상자 바로 위의 빈 띠(`#berth`)의 아래 끝이 머리 상자가 붙는 높이보다 위로 올라갔는지로 정한다. iOS는 코드가 화면을 옮긴 직후 붙는 상자의 위치를 옮기기 전 화면 기준으로 알려 주므로 머리 상자의 위치로 정하지 않는다.
 export const masthead = document.getElementById("masthead");
 export const ticker = document.getElementById("ticker");
-// 머리 상자 왼쪽 끝의 페이지 이름. 바로가기 알약에서 연 페이지의 이름(홈, 라이프, 투자, 지수, 시장)을 쓴다.
+// 머리 상자 왼쪽 끝의 페이지 이름. 바로가기 알약에서 연 페이지의 이름(홈, 라이프, 투자, 시장)을 쓴다.
 export const pageName = document.getElementById("page-name");
 export const berth = document.getElementById("berth");
 export const topGlass = document.getElementById("top-glass");
@@ -65,8 +65,8 @@ export function initChrome() {
 // 소제목 위 말머리와 이벤트 시각은 지수마다 리포트 그림의 판단 색 계열에서 채도를 낮춘 색으로 쓴다(conviction_chart.py JUDGMENT_COLORS).
 // 두 번째 색은 그라데이션이 끝나는 색으로, 지수색에서 색상환을 따라 보라 쪽으로 조금 옮긴 색이다.
 export const INDEX = { nasdaq: ["#8FBCE6", "#AFA6EC"], biotech: ["#AE9CE6", "#E09DCB"] };
-// 그림 카드가 없는 지수와 예측 절 설명의 첫 항목, 머리 상자 기준 가격, 시장 페이지의 한 눈에 보기 절 제목에 쓰는 리포트 지수의 이름이다.
-// build.py card_scale이 카드 가격을 지수 눈금으로 늘려 적으므로 머리 상자 가격은 시장 탭의 같은 이름 지수 값과 같다.
+// 그림 카드가 없는 지수 탭 설명의 첫 항목, 머리 상자 기준 가격에 쓰는 리포트 지수의 이름이다.
+// build.py card_scale이 카드 가격을 지수 눈금으로 늘려 적으므로 머리 상자 가격은 지수 탭 주가 카드의 값과 같다.
 export const INDEX_NAME = { nasdaq: "나스닥", biotech: "바이오" };
 // 주가 카드의 이름 줄에 쓰는 지수 이름이다.
 export const INDEX_TITLE = { nasdaq: "나스닥 100", biotech: "나스닥 바이오테크" };

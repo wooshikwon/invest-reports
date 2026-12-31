@@ -5,52 +5,50 @@ import { INDEX_NAME, INDEX_TITLE, ticker } from "../shared/chrome";
 import { candled } from "../shared/data";
 import { tone } from "../shared/format";
 import { subscribe } from "../shared/live";
-import { slider, tabLine } from "../shared/motion";
+import { CARD_HELP, INK, OUTLOOK_HELP, explain } from "../shared/help";
+import { buttonSlider } from "../shared/motion";
 import { rolled } from "../shared/roll";
 import { key, report } from "../shared/route";
 import { SESSION_NAME, afterEnd, closeAt, closedTag, sessionAt, sessionSeg, sessionTag, stale } from "../shared/session";
 import { DIMS, PRICE, candleGroups, candleLate, candleOn, candleUnit, drawCandles, ease, extremeAt, kindButton, markDay, markText, nowMark, onTap, shape, zoomDrag } from "../shared/svg";
 import { feelPress } from "../shared/telegram";
-// 요약의 Outlook 그림 자리에 12M + Predictions(주가), Montecarlo(예측과 일정), Outlook(권장 배율) 순서로 넘기는 묶음을 둔다.
-// Montecarlo 그림은 원래 이벤트 캘린더 절에 있으므로 그 자리에서는 뺀다. 12M + Predictions가 없는 리포트는 두 장을 넘긴다.
-// 절 제목 자리에는 그림 이름 탭 줄을 둔다(`tabLine`). 탭을 누르면 그 그림으로 넘기고, 넘기면 보고 있는 그림의 탭을 고른 탭으로 쓴다.
-// 탭 줄 아래 줄(`meta`)에는 왼쪽에 주가 카드의 세션 이름과 체결 시각을 쓰고, 오른쪽 끝에 절 제목의 물음표 단추를 둔다(`help`).
-// 그림 카드 값(`given`, `build.py`가 쓴 `r/{키}/cards.json`. 그 파일이 없는 지난 리포트는 리포트 끝의 `#cards`)이 있는 리포트는 그림 대신 주가, 예측과 일정, 권장 배율 카드 세 장을 넘긴다.
+// 지수 탭의 이벤트 캘린더 위에 그림 카드 세 장(주가, 예측과 일정, 권장 배율)을 넘기는 묶음과, 카드 이름 단추 줄을 둔다(`motion.ts` `buttonSlider`). 리포트의 1개월 예측 절 제목은 지운다.
+// 단추 줄 아래 줄(`meta`)에는 왼쪽에 주가 카드의 세션 이름과 체결 시각을 쓰고, 오른쪽 끝에 물음표 단추를 둔다.
+// 카드 값(`given`)은 `build.py`가 쓴 `r/{키}/cards.json`이고, 그 파일이 없는 지난 리포트는 리포트 끝의 `#cards`다.
+// 카드 값이 없는 리포트는 카드 대신 그림 12M + Predictions(주가), Montecarlo(예측과 일정), Outlook(권장 배율)을 넘긴다. 그림은 있던 자리에서 빼고, 12M + Predictions가 없는 리포트는 두 장을 넘긴다.
 export function figures(given = null, view = { aim: false, stage: () => ({ state: "done", text: "예측" }), watch() {} }) {
   const data = report.querySelector("#cards");
   data?.remove();
-  const cards = given ?? (data && JSON.parse(data.textContent));
+  const cards = given ?? (data && JSON.parse(data.textContent)), index = key.split("-")[1], head = report.querySelector("h2");
+  const place = (slides, names, status, items) => {
+    const box = buttonSlider(slides, names, head, { name: "cards", area: true });
+    const meta = Object.assign(document.createElement("p"), { className: "issue-asof meta" });
+    meta.append(...status, explain("지수", items));
+    box.querySelector(".tabs").after(meta);
+    head.remove();
+    return box;
+  };
   if (cards) {
     const set = summaryCards(cards, view);
     ticker.innerHTML = set.quote();
     subscribe((found) => {
-      set.live(found, key.split("-")[1]);
+      set.live(found, index);
       ticker.innerHTML = set.quote();
     }, true);
-    // 카드마다 한 장이고, 장의 높이는 보고 있는 장에 맞춘다. `slides`는 카드 이름마다의 장이라, 리포트 화면이 그 장의 카드 아래에 설명 절을 붙인다.
-    const head = report.querySelector("h2"), mark = tabLine(head, set.names, (i) => box.go(i));
-    let drawn = false;
-    const change = (i) => { mark(i, drawn); drawn = true; };
-    const box = slider(set.slides, head, { change, name: "cards", feel: true, fit: true, home: 0 });
-    const meta = Object.assign(document.createElement("p"), { className: "issue-asof meta" });
-    meta.append(set.status);
-    head.after(meta);
+    const box = place(set.slides, set.names, [set.status], CARD_HELP(INK[index]));
+    // `slides`는 카드 이름마다의 장이라, 리포트 화면이 그 장의 카드 아래에 설명 절을 붙인다. 장의 높이는 보고 있는 장에 맞춘다.
     const slides = Object.fromEntries(set.names.map((name, i) => [name, box.querySelector(".track").children[i]]));
-    return { box, slides, label: () => set.label() };
+    return { slides, label: () => set.label() };
   }
   const pick = (name) => [...report.querySelectorAll("img")].find((img) => img.getAttribute("src").includes(`/${name}-`));
   const chart = pick("chart"), tree = pick("tree"), predict = pick("predict");
   if (!chart || !tree) return;
   const shown = [[predict, "주가"], [tree, "예측과 일정"], [chart, "권장 배율"]].filter(([img]) => img);
   shown.forEach(([img]) => (img.closest("p") || img).remove());
-  const head = report.querySelector("h2"), mark = tabLine(head, shown.map(([, name]) => name), (i) => box.go(i));
-  let drawn = false;
-  const change = (i) => { mark(i, drawn); drawn = true; };
-  const box = slider(shown.map(([img]) => [img]), head, { change, feel: true, home: 0 });
-  head.after(Object.assign(document.createElement("p"), { className: "issue-asof meta" }));
+  place(shown.map(([img]) => [img]), shown.map(([, name]) => name), [], OUTLOOK_HELP(INDEX_NAME[index]));
 }
 
-// 요약 절의 그림 카드 세 장(주가, 예측과 일정, 권장 배율)을 만든다. 카드 이름 탭에는 "주가", "예측과 일정", "권장 배율"로 쓴다. `data`는 `build.py` `summary_cards`의 값이다.
+// 지수 탭의 그림 카드 세 장(주가, 예측과 일정, 권장 배율)을 만든다. `data`는 `build.py` `summary_cards`의 값이다.
 // 주가 카드의 종가 바탕(날짜·종가·지난 예측)은 늘 리포트 날짜의 값이고, 고른 날짜의 판단만 그 위에 바꿔 그린다.
 export function summaryCards(data, view) {
   // 카드는 모두 같은 높이(`H`)의 그림에 같은 높이(`B`)의 가로축을 긋는다.
@@ -123,7 +121,7 @@ export function summaryCards(data, view) {
   // 기준 가격 점과 25거래일 뒤 50% 값의 점은 지수색으로 찍고, 기준 가격 점은 종가와 잇지 않는다. 지난 리포트의 예측은 회색 점선과 면으로 그린다.
   // 판단에 예측이 없으면 지난 리포트의 예측만 그리고, 머리 글씨에는 '현재' 표시의 값을 끈 카드와 같은 모양으로 적는다.
   const price = (() => {
-    // 주가 카드의 맥락 글씨(세션 이름과 체결 시각)는 카드에 두지 않고 `status`로 내주어, 탭 줄 아래 줄에 둔다(`figures`).
+    // 주가 카드의 맥락 글씨(세션 이름과 체결 시각)는 카드에 두지 않고 `status`로 내주어, 단추 줄 아래 줄에 둔다(`figures`).
     const c = card(""), s = c.svg, clipId = "price-clip", title = c.title;
     c.ctx.remove();
     // 값 줄 끝의 덧글(`note`). 예측을 켠 카드가 큰 글씨의 뜻을 적는다.
@@ -360,7 +358,7 @@ export function summaryCards(data, view) {
       head = () => {
         const g = aim ? active() : null, p = g?.predict, tip = track.at(-1), rate = (a, b) => Math.round((a / b - 1) * 1e4) / 100;
         const ink = !!p && (!picked || !!picked.f), value = p?.q50.at(-1), { latest } = sessions();
-        // 탭 줄 아래 줄의 세션 이름과 체결 시각은 사슬의 가장 늦은 값의 것이다. 휴장 판정은 지금 보이는 값이 사슬의 가장 늦은 값일 때만 한다. 정규장 단추로 고른 지난 정규장 값은 그 시각 그대로 쓴다.
+        // 단추 줄 아래 줄의 세션 이름과 체결 시각은 사슬의 가장 늦은 값의 것이다. 휴장 판정은 지금 보이는 값이 사슬의 가장 늦은 값일 때만 한다. 정규장 단추로 고른 지난 정규장 값은 그 시각 그대로 쓴다.
         const front = !!tip && tip[2] === latest[2] && tip[3] === latest[3];
         const status = () => (front && stale(tip[3], tip[2]) ? closedTag() : sessionTag(tip[2], tip[1]));
         note.textContent = !ink ? "" : picked ? `${+g.day.slice(5, 7)}/${+g.day.slice(8, 10)} 판단 · 25거래일 뒤` : "25거래일 뒤 예측 중앙값";
@@ -398,7 +396,7 @@ export function summaryCards(data, view) {
   // 예측과 일정: 등락률 분위수의 10~90% 옅은 면과 25~75% 면, 50% 실선을 주가 카드의 예측과 같은 지수색으로 그린다. 위쪽 번호는 이슈 일정이 있는 날이고,
   // 마지막 거래일에는 일정이 없어도 번호를 달고, 처음에는 첫 번호를 고른다. 번호를 누르면 위 값을 그날의 25~75% 등락률로 바꾸고,
   // 그 오른쪽에 그날의 10~90% 등락률을 작은 회색 글씨로 적으며, 세로선이 50% 선과 만나는 곳에 그날의 예측 중앙값을 지수색으로 적는다. 0% 가로선에는 글씨를 달지 않는다. 그림 아래 줄 가운데에는 고른 일정의 날짜와 이름을 적고, 이름이 줄을 넘으면 말줄임표로 줄인다.
-  // 그 줄 양옆의 꺽쇠를 누르면 앞뒤 일정을 고르고, 일정 이름을 누르면 같은 페이지 아래의 이벤트 캘린더에서 같은 거래일을 연다(`toCalendar`).
+  // 그 줄 양옆의 꺽쇠를 누르면 앞뒤 일정을 고르고, 일정 이름을 누르면 같은 탭 아래의 이벤트 캘린더에서 같은 거래일을 연다(`toCalendar`).
   // 그림의 왼쪽 끝은 판단의 첫 날짜 지점(`days[1]`)이고, 등락률은 판단의 기준 가격 대비 값이다.
   // 기준 가격 날짜 종가에서 실시간 값의 사슬(`sessions`)을 지점 순번의 거래일 자리에 주가 카드처럼 잇는다. 정규장 값은 실선으로, 그 뒤의 프리장·애프터장·선물 시간대 값은
   // 앞 점을 찍고 점선으로 잇고, 사슬의 마지막 값(없으면 기준 가격 날짜 종가)에 '현재' 표시를 찍는다. 1분 값이 바뀌면 다시 그린다. 세션 단추는 두지 않는다.

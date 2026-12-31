@@ -1,5 +1,5 @@
 // @ts-nocheck
-// 종목 뉴스 회차의 급등락 사유를 보일지 정한다. 종목 상세의 급등락 분석 블록(`pages/stock.ts`)과 한 눈에 보기 지도의 테두리(`pages/market.ts`)가 같은 판정을 쓴다.
+// 종목 뉴스 회차의 급등락 사유를 보일지 정한다. 종목 상세의 급등락 분석 블록(`pages/stock.ts`)과 한눈에 보기 지도의 테두리(`pages/market.ts`)가 같은 판정을 쓴다.
 // 급등락 사유를 보이는 기간.
 const MOVE_HOURS = 24;
 // `value`는 사유의 종목 값 {등락(`change`), 구간 첫 체결가(`first`), 방향(`direction`), 기준(`basis`)}이고, `time`은 회차 시작 시각, `price`는 지금 체결가(모르면 null)다.
