@@ -135,6 +135,10 @@ HOME_ENTRIES = [
     ("2026-11-19", "18:52", "spend", "c1", "가맹점 나", "장보기", 45300),
 ]
 
+# 날마다의 총자산. 주말에는 증권 값이 바뀌지 않아 기록이 없고, 은행 잔고는 11월 1일 전에는 모른다.
+HOME_WORTH = [{"date": day.isoformat(), "invest": 35000000 + n * 40000 - n % 4 * 300000, "stocks": 26000000 + n * 30000 - n % 4 * 300000, "bank": 14000000 + n * 25000 if day.month == 11 else None}
+              for n, day in enumerate(dt.date(2026, 10, 19) + dt.timedelta(days=n) for n in range(32)) if day.weekday() < 5]
+
 # 산 물건을 아는 거래의 상대 이름과 물건.
 ITEMS = {"가맹점 라": "무선 청소기 먼지 봉투 외 2개", "가맹점 다": "먼지 봉투"}
 
@@ -176,6 +180,7 @@ def home() -> dict:
         "memos": [],
         "wealth": [{"month": "2026-08", "invest": 31000000, "stocks": 24000000, "bank": None}, {"month": "2026-09", "invest": 33500000, "stocks": 25500000, "bank": None},
                    {"month": "2026-10", "invest": 36200000, "stocks": 28700000, "bank": 13900000}, {"month": "2026-11", "invest": 35800000, "stocks": 26100000, "bank": 14845600}],
+        "worth": HOME_WORTH,
     })
 
 

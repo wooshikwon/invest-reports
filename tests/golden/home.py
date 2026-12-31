@@ -243,7 +243,7 @@ def failures(t: Bench) -> None:
         server.home_status = None
         page.locator(".home [data-retry]").click()
         capture.settle(page)
-        t.check(f"{status} 뒤 다시 시도하면 홈을 그린다", page.locator(".home-months").count() == 1 and page.locator("[data-retry]").count() == 0)
+        t.check(f"{status} 뒤 다시 시도하면 홈을 그린다", page.locator(".home-weeks").count() == 1 and page.locator("[data-retry]").count() == 0)
         context.close()
     server, context, page = t.open(flag=False, setup=lambda server: setattr(server, "home_status", 503))
     t.check("투자를 연 적 없는 본인 기기도 503이면 홈을 보인다", names(page) == PAGES and page.locator(".home [data-retry]").count() == 1, names(page))
@@ -253,7 +253,7 @@ def failures(t: Bench) -> None:
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
     text = page.locator(".page.home > .notices").inner_text()
-    t.check("그린 뒤 503이면 맨 위에 끊긴 사실과 값의 시각", "연결 끊김" in text and "11.19 23:45에 받은 값이에요" in text and page.locator(".home-months").count() == 1, text)
+    t.check("그린 뒤 503이면 맨 위에 끊긴 사실과 값의 시각", "연결 끊김" in text and "11.19 23:45에 받은 값이에요" in text and page.locator(".home-weeks").count() == 1, text)
     t.shot(page, "cut-390")
     server.home_status = None
     page.locator(".page.home [data-retry]").click()
@@ -263,10 +263,19 @@ def failures(t: Bench) -> None:
 
 
 def calendar(t: Bench) -> None:
+    """홈의 주간 달력."""
     server, context, page = t.open()
     title, day = page.locator(".home .month h4"), page.locator(".home-day")
     cell = lambda date: page.locator(f'.home [data-day="{date}"]')
-    t.check("이번 달과 오늘로 연다", title.inner_text() == "2026년 11월" and "11월 19일" in day.inner_text(), title.inner_text())
+    def turn(way, times=1):
+        for _ in range(times):
+            page.locator(f".home .month .{way}").click()
+            capture.settle(page, 700)
+    shown = lambda: page.evaluate("(() => { const at = document.querySelector('.home-weeks').getBoundingClientRect(); return [...document.querySelectorAll('.home [data-day]')].filter((n) => { const b = n.getBoundingClientRect(); return b.left >= at.left - 1 && b.right <= at.right + 1; }).map((n) => n.dataset.day); })()")
+    t.check("오늘이 든 한 주만 보이고 오늘을 고른다", title.inner_text() == "11월 15일 ~ 21일" and shown() == [f"2026-11-{n}" for n in range(15, 22)] and "11월 19일" in day.inner_text(), (title.inner_text(), shown()))
+    days = server.home["days"]
+    spend, income = (sum(value[kind] for date, value in days.items() if "2026-11-15" <= date <= "2026-11-21") for kind in ("spend", "income"))
+    t.check("합계는 보고 있는 주의 지출과 수입이다", page.locator(".home-total").inner_text() == f"지출 {spend:,}원 수입 {income:,}원", (page.locator(".home-total").inner_text(), spend, income))
     times = page.evaluate("[...document.querySelectorAll('.home-day .rows')][1].innerText.match(/\\d\\d:\\d\\d|시각 미정/g)")
     t.check("일정은 시각 순서이고 시각 없는 일정이 맨 뒤", times == ["10:30", "19:00", "시각 미정"], times)
     t.check("날짜 칸의 표시와 짧은 금액", cell("2026-11-24").locator(".plan").count() == 1 and cell("2026-11-25").locator(".due").count() == 1
@@ -277,39 +286,133 @@ def calendar(t: Bench) -> None:
     dates = page.evaluate("[...document.querySelectorAll('.home [data-day]')].map((node) => node.dataset.day)")
     t.check("일요일과 공휴일의 날짜만 빨간색", red == [date for date in dates if dt.date.fromisoformat(date).weekday() == 6 or date in server.home["holidays"]] and "2026-10-05" in red
             and "공휴일" in cell("2026-10-09").get_attribute("aria-label"), red)
-    cell("2026-11-02").click()
-    t.check("고른 날짜의 할 일 칸에는 거래가 없다", "3,100,000원" not in day.inner_text() and "체크리스트" in day.inner_text(), day.inner_text())
-    high = lambda: page.evaluate("[document.querySelector('.home-months').offsetHeight, Math.round(document.querySelector('.home-day').getBoundingClientRect().top + scrollY)]")
-    seen, highs = [], [high()]
-    for _ in range(3):
-        page.locator(".home .month .prev").click()
-        capture.settle(page, 900)
-        seen.append(title.inner_text())
-        highs.append(high())
-    t.check("앞 달로 세 번 넘긴다", seen == ["2026년 10월", "2026년 9월", "2026년 8월"] and page.locator(".home .month .prev").is_disabled(), seen)
-    weeks = page.evaluate("[...document.querySelectorAll('.home-months .grid')].map((node) => Math.ceil(node.children.length / 7))")
-    t.check("주가 다섯이든 여섯이든 달력의 높이와 아래 일정의 자리가 같다", len(set(weeks)) > 1 and all(one == highs[0] for one in highs), (weeks, highs))
-    spill = page.evaluate("[...document.querySelectorAll('.home-months .grid')].filter((node) => node.scrollHeight > node.offsetHeight).length")
-    t.check("여섯 주인 달도 날짜 판 안에 든다", spill == 0, spill)
+    t.check("날짜는 빠지거나 겹치지 않는다", dates == [(dt.date(2026, 8, 23) + dt.timedelta(days=n)).isoformat() for n in range(len(dates))] and dates[-1] == "2026-12-05", (dates[0], dates[-1]))
+    cell("2026-11-17").click()
+    t.check("고른 날짜의 할 일 칸에는 거래가 없다", "1,550원" not in day.inner_text() and "11월 17일" in day.inner_text() and "체크리스트" in day.inner_text(), day.inner_text())
+    turn("prev")
+    t.check("주를 넘기면 같은 요일을 고른다", title.inner_text() == "11월 8일 ~ 14일" and "11월 10일 (화)" in day.inner_text() and page.locator(".home-key .today").is_visible(), (title.inner_text(), day.inner_text()))
+    turn("next")
+    t.check("이번 주로 돌아오면 오늘을 고른다", "11월 19일" in day.inner_text() and not page.locator(".home-key .today").is_visible(), day.inner_text())
+    turn("next", 2)
+    t.check("달이 바뀌는 주는 두 달을 모두 쓰고, 마지막 주에서 멈춘다", title.inner_text() == "11월 29일 ~ 12월 5일" and page.locator(".home .month .next").is_disabled() and "건강 검진" in day.inner_text(), title.inner_text())
     page.locator(".home-key .today").click()
     capture.settle(page, 900)
-    page.locator(".home .month .prev").click()
-    capture.settle(page, 900)
-    cell("2026-10-05").click()
-    before = cell("2026-10-05").inner_text()
-    next(e for e in server.home["entries"] if e["date"] == "2026-10-05" and e["kind"] == "spend")["amount"] += 10000
+    t.check("다른 주에서 오늘 보기", title.inner_text() == "11월 15일 ~ 21일" and "11월 19일" in day.inner_text(), title.inner_text())
+    cell("2026-11-16").click()
+    page.locator(".home-key .today").click()
+    t.check("같은 주에서 오늘 보기", "11월 19일" in day.inner_text() and not page.locator(".home-key .today").is_visible(), day.inner_text())
+    turn("prev", 2)
+    cell("2026-11-05").click()
+    before = cell("2026-11-05").inner_text()
+    next(e for e in server.home["entries"] if e["date"] == "2026-11-05")["amount"] += 10000
     fixtures.home_sums(server.home)
-    page.evaluate("document.querySelector('.home-months').dataset.mark = '1'; document.dispatchEvent(new Event('visibilitychange'))")
+    page.evaluate("document.querySelector('.home-weeks').dataset.mark = '1'; document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page, 900)
-    t.check("새 값을 받아도 보던 달과 달력 묶음을 그대로 둔다", title.inner_text() == "2026년 10월" and page.locator(".home-months").get_attribute("data-mark") == "1"
-            and "10월 5일" in day.inner_text() and cell("2026-10-05").inner_text() != before, (title.inner_text(), cell("2026-10-05").inner_text()))
+    t.check("새 값을 받아도 보던 주와 달력 묶음을 그대로 둔다", title.inner_text() == "11월 1일 ~ 7일" and page.locator(".home-weeks").get_attribute("data-mark") == "1"
+            and "11월 5일" in day.inner_text() and cell("2026-11-05").inner_text() != before, (title.inner_text(), cell("2026-11-05").inner_text()))
     server.home["events"].append({"date": "2027-02-01", "time": "", "title": "먼 일정", "place": "", "state": "open"})
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page, 900)
-    t.check("달의 범위가 늘어도 보던 달에 머문다", title.inner_text() == "2026년 10월" and page.locator(".home-months .slide").count() == 7, title.inner_text())
-    page.locator(".home-key .today").click()
+    t.check("주의 범위가 늘어도 보던 주에 머문다", title.inner_text() == "11월 1일 ~ 7일" and "11월 5일" in day.inner_text() and page.locator(".home-weeks .slide").count() == 24, (title.inner_text(), page.locator(".home-weeks .slide").count()))
+    context.close()
+
+
+def periods(t: Bench) -> None:
+    """자산 상세 내역 화면의 월간 달력과 기간 선택."""
+    server, context, page = t.open()
+    ledger(page)
+    title, name, hint = page.locator(".ledger .month h4"), page.locator(".ledger-body h3"), page.locator(".ledger .home-key p")
+    tabs, slide = page.locator(".ledger .tabline > button"), lambda i: page.locator(".home-charts .slide").nth(i)
+    cell = lambda date: page.locator(f'.ledger [data-day="{date}"]')
+    entries, worth = server.home["entries"], {one["date"]: one for one in server.home["worth"]}
+    def fits(first, last):
+        """화면의 합계, 막대, 거래가 `first`부터 `last`까지의 거래와 맞는지."""
+        own = [e for e in entries if first <= e["date"] <= last]
+        total = {kind: sum(e["amount"] for e in own if e["kind"] == kind) for kind in ("spend", "income")}
+        while page.locator(".home-entries .more").count():
+            page.locator(".home-entries .more").click()
+        got = (page.locator(".ledger .home-total").inner_text(), sum(kinds(page).values()), page.locator(".home-entries .asset-item").count())
+        return got == (f"지출 {total['spend']:,}원 수입 {total['income']:,}원", total["spend"], len(own)), (got, total, len(own))
+    order = page.evaluate("[...document.querySelector('.ledger').children].map((n) => n.classList[0])")
+    t.check("맨 위에 월간 달력이 있고 일정 표시가 없다", order == ["notices", "month", "home-key", "week", "carousel", "ledger-body"] and page.locator(".ledger .marks, .ledger .home-legend").count() == 0
+            and "서류" not in page.locator(".ledger").inner_text() and cell("2026-11-24").get_attribute("aria-label") == "11월 24일 (화)", order)
+    t.check("처음에는 그 달 전체다", title.inner_text() == "2026년 11월" and name.inner_text() == "11월 전체" and page.locator(".ledger [data-day].on").count() == 0, name.inner_text())
+    t.check("달 전체의 합계, 막대, 거래", *fits("2026-11-01", "2026-11-30"))
+    t.check("오늘 뒤의 날짜는 누르지 못한다", cell("2026-11-20").is_disabled() and cell("2026-11-19").is_enabled())
+    high = lambda: page.evaluate("[document.querySelector('.home-months').offsetHeight, Math.round(document.querySelector('.ledger-body').getBoundingClientRect().top + scrollY)]")
+    page.evaluate("scrollTo(0, 0)")
+    first = high()
+    cell("2026-11-02").click()
+    t.check("날짜를 누르면 그날의 합계, 막대, 거래", *fits("2026-11-02", "2026-11-02"))
+    t.check("고른 날짜의 이름", "11월 2일 (월)" in name.inner_text() and cell("2026-11-02").get_attribute("class") == "on", name.inner_text())
+    page.locator(".bars button", has_text="식비").click()
+    t.check("그날의 거래도 항목으로 거른다", page.locator(".home-entries .asset-item").count() == 1 and "식비 1건만" in page.locator(".home-entries").inner_text(), page.locator(".home-entries").inner_text())
+    cell("2026-11-13").click()
+    tabs.nth(1).click()
+    capture.settle(page, 700)
+    pile = lambda first, last: sum(e["amount"] for e in entries if e["kind"] == "spend" and first <= e["date"] <= last)
+    now, old = pile("2026-11-01", "2026-11-13"), pile("2026-10-01", "2026-10-13")
+    text = slide(1).inner_text()
+    t.check("날짜를 고르면 지난달 비교는 그날까지를 견준다", tabs.nth(1).inner_text() == "지난달 비교" and "11월 1일~13일 지출" in text and f"{now:,}원" in text and f"10월보다 {now - old:,}원 더 씀" in text, text)
+    tabs.nth(2).click()
+    capture.settle(page, 700)
+    whole = lambda date: worth[date]["invest"] + worth[date]["bank"]
+    text, change = slide(2).inner_text(), whole("2026-11-13") - whole("2026-11-12")
+    t.check("날짜를 고르면 총자산은 그날의 기록이다", f"{whole('2026-11-13'):,}원" in text and f"11.12보다 {abs(change):,}원 {'늘어남' if change > 0 else '줄어듦'}" in text, (text, change))
+    cell("2026-11-15").click()
+    capture.settle(page)
+    t.check("기록이 없는 휴장일은 바로 앞 기록과 그 날짜를 쓴다", f"{whole('2026-11-13'):,}원" in slide(2).inner_text() and "11.13 ·" in slide(2).inner_text() and tabs.nth(2).get_attribute("class") == "on", slide(2).inner_text())
+    cell("2026-11-15").click()
+    t.check("고른 날짜를 다시 누르면 달 전체로 돌아간다", name.inner_text() == "11월 전체", name.inner_text())
+
+    pick = page.locator(".ledger .home-key button")
+    pick.click()
+    t.check("기간 선택을 누르면 시작 날짜를 묻는다", hint.inner_text() == "시작 날짜를 눌러요" and pick.inner_text() == "선택 취소", hint.inner_text())
+    cell("2026-11-12").click()
+    t.check("다음은 끝 날짜를 묻는다", hint.inner_text() == "끝 날짜를 눌러요" and "11월 12일" in name.inner_text(), hint.inner_text())
+    cell("2026-11-09").click()
+    t.check("시작보다 앞을 누르면 시작 날짜를 다시 고른다", hint.inner_text() == "끝 날짜를 눌러요" and "11월 9일" in name.inner_text(), name.inner_text())
+    cell("2026-11-17").click()
+    classes = page.evaluate("Object.fromEntries([...document.querySelectorAll('.ledger [data-day]')].filter((n) => /start|end|in/.test(n.className)).map((n) => [n.dataset.day.slice(8), n.className]))")
+    t.check("기간의 처음과 끝, 사이를 달력에 칠한다", classes == {"09": "on start", **{str(n): "in" for n in range(10, 15)}, "15": "rest in", "16": "in", "17": "on end"}, classes)
+    t.check("고른 기간의 이름과 날수", "11월 9일 ~ 17일 · 9일" in name.inner_text() and pick.inner_text() == "기간 선택", name.inner_text())
+    text, change = slide(2).inner_text(), whole("2026-11-17") - whole("2026-11-09")
+    t.check("기간의 총자산은 첫 기록과 견준다", f"{whole('2026-11-17'):,}원" in text and f"11.9보다 {abs(change):,}원 {'늘어남' if change > 0 else '줄어듦'}" in text, (text, change))
+    tabs.nth(1).click()
+    capture.settle(page, 700)
+    now, old = pile("2026-11-09", "2026-11-17"), pile("2026-10-31", "2026-11-08")
+    text = slide(1).inner_text()
+    t.check("기간의 지출은 바로 앞의 같은 날수와 견준다", tabs.nth(1).inner_text() == "앞 기간 비교" and "11.9~11.17 지출" in text and f"{now:,}원" in text and f"앞 9일보다 {abs(now - old):,}원 {'더 씀' if now > old else '덜 씀'}" in text, (text, now, old))
+    t.shot(page, "period-390", True)
+    t.check("고른 기간의 합계, 막대, 거래", *fits("2026-11-09", "2026-11-17"))
+    page.evaluate("document.querySelector('.home-months').dataset.mark = '1'; document.dispatchEvent(new Event('visibilitychange'))")
+    server.home["memos"].append({"target": "x", "text": "새 메모", "state": "done", "reply": "적었어요"})
+    capture.settle(page, 700)
+    t.check("새 값을 받아도 고른 기간과 달력 묶음을 그대로 둔다", "11월 9일 ~ 17일" in name.inner_text() and page.locator(".home-months").get_attribute("data-mark") == "1" and page.locator(".ledger .end").count() == 1, name.inner_text())
+    page.locator(".whole").click()
+    t.check("한 달 보기", name.inner_text() == "11월 전체" and page.locator(".ledger .on[data-day], .ledger .in").count() == 0, name.inner_text())
+
+    page.evaluate("scrollTo(0, 0)")
+    pick.click()
+    page.locator(".ledger .month .prev").click()
     capture.settle(page, 900)
-    t.check("오늘 보기", title.inner_text() == "2026년 11월" and "11월 19일" in day.inner_text() and not page.locator(".home-key .today").is_visible(), title.inner_text())
+    cell("2026-10-25").click()
+    page.locator(".ledger .month .next").click()
+    capture.settle(page, 900)
+    t.check("기간을 고르는 동안 달을 넘겨도 시작 날짜를 기억한다", hint.inner_text() == "끝 날짜를 눌러요" and "10월 25일" in name.inner_text(), name.inner_text())
+    cell("2026-11-03").click()
+    t.check("두 달에 걸친 기간", "10월 25일 ~ 11월 3일 · 10일" in name.inner_text(), name.inner_text())
+    t.check("두 달에 걸친 기간의 합계, 막대, 거래", *fits("2026-10-25", "2026-11-03"))
+    page.evaluate("scrollTo(0, 0)")
+    page.locator(".ledger .month .prev").click()
+    capture.settle(page, 900)
+    t.check("기간이 걸친 달로 넘기면 기간을 그대로 둔다", title.inner_text() == "2026년 10월" and "10월 25일 ~ 11월 3일" in name.inner_text() and high() == first, (name.inner_text(), high(), first))
+    page.locator(".ledger .month .prev").click()
+    capture.settle(page, 900)
+    t.check("기간 밖의 달로 넘기면 그 달 전체를 본다", name.inner_text() == "9월 전체" and "거래가 없어요" in page.locator(".home-entries").inner_text() and high() == first, (name.inner_text(), high(), first))
+    spill = page.evaluate("[...document.querySelectorAll('.home-months .grid')].filter((node) => node.scrollHeight > node.offsetHeight).length")
+    weeks = page.evaluate("[...document.querySelectorAll('.home-months .grid')].map((node) => Math.ceil(node.children.length / 7))")
+    t.check("주가 다섯이든 여섯이든 날짜 판 안에 든다", spill == 0 and len(set(weeks)) > 1, (spill, weeks))
     context.close()
 
 
@@ -383,9 +486,10 @@ def monthly(t: Bench) -> None:
     server, context, page = t.open()
     title = page.locator(".ledger .month h4")
     t.check("홈에는 항목별 지출과 정기 지출 항목 절이 없다", page.locator(".home-charts, .home-entries, .home-regulars").count() == 0)
-    page.locator(".home .month .prev").click()
-    capture.settle(page, 900)
-    page.locator('.home [data-day="2026-10-05"]').click()
+    for _ in range(3):
+        page.locator(".home .month .prev").click()
+        capture.settle(page, 700)
+    page.locator('.home [data-day="2026-10-27"]').click()
     asked = len(server.home_asked)
     server.home_status = 503
     ledger(page)
@@ -394,11 +498,13 @@ def monthly(t: Bench) -> None:
     server.home_status = None
     page.locator(".ledger [data-retry]").click()
     capture.settle(page)
-    t.check("지난 달에도 거래와 정기 지출 항목만 있다", page.locator(".ledger h2:not(.tabbed)").all_inner_texts() == ["거래", "정기 지출 항목"] and page.locator(".ledger .notices").count() == 0, page.locator(".ledger h2").all_inner_texts())
+    t.check("지난 달에도 거래와 정기 지출 항목만 있다", page.locator(".ledger h2:not(.tabbed)").all_inner_texts() == ["거래", "정기 지출 항목"] and page.locator(".ledger .notices > *").count() == 0, page.locator(".ledger h2").all_inner_texts())
     t.shot(page, "ledger-past-390", True)
     page.locator(".ledger .month .prev").click()
+    capture.settle(page, 900)
     t.check("거래가 없는 달은 빈 안내", title.inner_text() == "2026년 9월" and page.locator(".ledger .empty").all_inner_texts() == ["지출이 없어요", "거래가 없어요"], page.locator(".ledger .empty").all_inner_texts())
     page.locator(".ledger .month .prev").click()
+    capture.settle(page, 900)
     t.check("첫 거래가 있는 달에서 멈춘다", title.inner_text() == "2026년 8월" and page.locator(".ledger .month .prev").is_disabled(), title.inner_text())
     memory = stored(page)
     t.check("기기에 홈 값이 남지 않는다", not any(word in memory for word in ("생활비 통장", "가맹점", "저녁 모임", "2345600")), memory[:200])
@@ -407,6 +513,7 @@ def monthly(t: Bench) -> None:
     t.check("새로 고쳐도 보던 달을 연다", title.inner_text() == "2026년 8월", title.all_inner_texts())
     for _ in range(3):
         page.locator(".ledger .month .next").click()
+        capture.settle(page, 700)
     dues, marks = rows(page, ".home-regulars"), page.locator(".home-regulars mark").all_inner_texts()
     small = page.locator(".home-regulars .asset-item").nth(1).locator("small").all_inner_texts()
     t.check("정기 지출 항목은 주기마다 건수와 합계를 쓴다", title.inner_text() == "2026년 11월" and marks == ["매월 2건 · 850,000원", "매년 1건"], marks)
@@ -416,12 +523,12 @@ def monthly(t: Bench) -> None:
     server, context, page = t.open()
     page.locator(".home .month .prev").click()
     capture.settle(page, 900)
-    page.locator('.home [data-day="2026-10-05"]').click()
+    page.locator('.home [data-day="2026-11-09"]').click()
     page.evaluate("scrollTo(0, 300)")
     ledger(page)
     page.locator("button.back").click()
     capture.settle(page, 1200)
-    t.check("뒤로 가면 보던 달과 날짜, 화면 위치의 홈", page.locator(".page.home .month h4").inner_text() == "2026년 10월" and "10월 5일" in page.locator(".home-day").inner_text()
+    t.check("뒤로 가면 보던 주와 날짜, 화면 위치의 홈", page.locator(".page.home .month h4").inner_text() == "11월 8일 ~ 14일" and "11월 9일" in page.locator(".home-day").inner_text()
             and page.evaluate("scrollY") == 300 and names(page) == PAGES and page.evaluate("!document.documentElement.classList.contains('issue')"), (page.locator(".month h4").all_inner_texts(), page.evaluate("scrollY")))
     context.close()
 
@@ -449,10 +556,11 @@ def hiding(t: Bench) -> None:
     context.close()
 
     server, context, page = t.open()
-    page.locator(".home .month .next").click()
-    capture.settle(page, 900)
+    for _ in range(2):
+        page.locator(".home .month .next").click()
+        capture.settle(page, 700)
     ledger(page)
-    t.check("일정만 있는 달도 자산 상세 내역 화면으로 연다", page.locator(".ledger .month h4").inner_text() == "2026년 12월" and "거래가 없어요" in page.locator(".home-entries").inner_text(), page.locator(".ledger .month h4").inner_text())
+    t.check("오지 않은 달을 보다가 열면 이번 달을 연다", page.locator(".ledger .month h4").inner_text() == "2026년 11월", page.locator(".ledger .month h4").inner_text())
     context.close()
 
 
@@ -513,8 +621,8 @@ def alerts(t: Bench) -> None:
     pick.filter(has_text="카드 대금 미납").click()
     capture.settle(page)
     t.check("미납 알림은 그 달의 자산 상세 내역 화면을 연다", page.locator(".ledger .month h4").inner_text() == "2026년 11월", page.locator(".ledger .month h4").inner_text())
-    order = [top(selector) for selector in (".ledger .month", ".ledger .home-total", ".ledger .tabline", ".home-charts", ".home-entries", ".home-regulars")]
-    t.check("달 이름, 합계, 그림 탭, 그림, 거래 순서", order == sorted(order), order)
+    order = [top(selector) for selector in (".ledger .month", ".home-months", ".ledger .home-total", ".ledger .tabline", ".home-charts", ".home-entries", ".home-regulars")]
+    t.check("달 이름, 달력, 합계, 그림 탭, 그림, 거래 순서", order == sorted(order), order)
     t.shot(page, "ledger-alerts-390", True)
     page.locator("button.back").click()
     capture.settle(page)
@@ -703,9 +811,9 @@ def charts(t: Bench) -> None:
     drawn = slide(2).evaluate("(node) => [...node.querySelectorAll('path')].map((p) => (p.getAttribute('d').match(/[ML]/g) || []).length)")
     t.check("투자자산은 모든 달을, 총자산은 은행 기록이 있는 달만 잇는다", drawn == [4, 2], drawn)
     t.shot(page, "wealth-now-390")
-    page.locator(".ledger .month .prev").click()
-    page.locator(".ledger .month .prev").click()
-    capture.settle(page)
+    for _ in range(2):
+        page.locator(".ledger .month .prev").click()
+        capture.settle(page, 900)
     text = slide(2).inner_text()
     t.check("달을 넘겨도 보던 그림에 머물고, 은행 기록이 없는 달은 투자자산만", tabs.nth(2).get_attribute("class") == "on" and "25,500,000원" in text and "은행 기록이 없어 투자자산만" in text, text)
     page.evaluate("scrollTo(0, 0)")
@@ -725,7 +833,7 @@ def recent(t: Bench) -> None:
     follow = page.locator(".home-recent").evaluate("(node) => node.nextElementSibling.className")
     t.check("최근 거래 아래에 자산 상세 내역 단추가 있다", follow == "asset-trades", follow)
     t.shot(page, "home-390", True)
-    page.locator('.home [data-day="2026-11-02"]').click()
+    page.locator('.home [data-day="2026-11-17"]').click()
     t.check("날짜를 골라도 최근 거래는 그대로다", dated() == newest(), dated())
     lines.nth(0).click()
     t.check("거래를 누르면 거래 상자를 연다", page.locator(".home-detail h3").inner_text().startswith(lines.nth(0).locator("strong").first.inner_text()), page.locator(".home-detail").all_inner_texts())
@@ -1022,7 +1130,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, checks, monthly, spending, charts, recent, plans, reviews, memos, stale, busy, unread, switched, beat, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, periods, checks, monthly, spending, charts, recent, plans, reviews, memos, stale, busy, unread, switched, beat, layout360, layout390)}
 
 
 def main() -> int:
