@@ -1,5 +1,6 @@
 // @ts-nocheck
 import "./home-view.css";
+import { toLife } from "./report";
 import { ASSET_LOOK, CALENDAR, CARET, CHECK, CHEVRON, askList, assetDay, assetMoney, assetRemember, assetRow, assetSum, assetText, assetUnits, assetView, assetWhole, dateSheet, hush, read, wasRead } from "./asset-view";
 import { gaugeCard, indexInk } from "../shared/card";
 import { INDEX_NAME } from "../shared/chrome";
@@ -12,7 +13,7 @@ import { feelPress, feelSlide } from "../shared/telegram";
 // 홈 조각. 홈의 글씨와 그림은 모두 이 파일에 있고, 공개 화면(`home.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 빌드는 이 파일과 `home-view.css`를 `assets/home-view-*.js`·`assets/home-view-*.css`로 따로 낸다. 금액·날짜 글씨와 종목 줄은 투자 조각(`asset-view.ts`)의 것을 쓴다.
 // 홈 값의 뜻(거래, 분류, 잔고, 카드 미결제액, 거래 예정)은 claude-svr의 home-agent가 정하고, 이 파일은 고른 기간의 합계와 그림에 쓰는 누적 지출, 지금 총자산만 셈한다.
-// 홈 페이지(`homePage`)는 내 자산, 한 주씩 넘기는 달력과 고른 날짜의 할 일, 일정 제안, 고른 날짜의 거래와 거래 예정, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
+// 홈 페이지(`homePage`)는 내 자산, 한 주씩 넘기는 달력과 고른 날짜의 할 일, 일정 제안, 어젯밤 수면과 이번 주 운동, 고른 날짜의 거래와 거래 예정, 확인할 거래를 보이고, 고른 달이나 날짜, 기간의 지출 그림과 거래, 정기 지출 항목은 자산 상세 내역 화면(`ledgerPage`)이 보인다.
 const won = (v) => `${v < 0 ? "−" : ""}${assetMoney(v, "KRW")}`;
 // 막대 위의 짧은 금액. 만 원부터는 만 단위, 억 원부터는 억 단위로 쓰고, 백만 원 미만과 억 단위는 소수 첫째 자리까지 쓰며 그 아래는 버린다.
 const brief = (v) => v < 1e4 ? v.toLocaleString("ko-KR") : v < 1e6 ? `${Math.floor(v / 1e3) / 10}만` : v < 1e8 ? `${Math.floor(v / 1e4).toLocaleString("ko-KR")}만` : `${Math.floor(v / 1e7) / 10}억`;
@@ -22,7 +23,7 @@ const asOf = (time) => time ? `${assetDay(seoul(time).slice(0, 10))} ${seoul(tim
 const longDay = (day) => `${+day.slice(5, 7)}월 ${+day.slice(8, 10)}일 (${weekday(day)})`;
 const join = (...words) => words.filter(Boolean).join(" · ");
 const sum = (list, value) => list.reduce((total, item) => total + value(item), 0);
-const rows = (list) => `<div class="rows">${list.join("")}</div>`;
+export const rows = (list) => `<div class="rows">${list.join("")}</div>`;
 // 지출·수입 합계에 들어가지 않는 거래의 이름.
 const ASIDE = { transfer: "본인 이체", settlement: "카드 대금" };
 // 분류하지 못한 지출과 수입의 분류 이름. 이 분류는 거래 이름 옆 배지로 쓴다.
@@ -36,14 +37,15 @@ const card = (color, name, side, text, more = "") => `<div class="trade gate"><d
 // 일정 제안 카드의 제목 오른쪽 글씨와 본문. 메시지에서 찾은 날짜와 시각, 이름과 장소, 앱을 쓴다.
 const planWords = (p) => [join(longDay(p.date), p.time || "시각 미정"), `${join(p.title, p.place)}. ${p.app} 메시지에서 찾은 일정이에요.`];
 // 자산 상세 내역 화면의 거래는 앞의 `STEP`건, 홈의 일정 제안은 `FEW`건, 확인할 거래는 `SOME`건만 보이고, 더 보기를 누를 때마다 `STEP`개씩 더 보인다.
-const STEP = 10, FEW = 2, SOME = 5;
-const more = (list, name, count) => (list.length > count ? `<div class="news-box"><button type="button" class="more" data-more="${name}">${list.length - count}개 더 보기${CARET}</button></div>` : "");
+export const STEP = 10;
+const FEW = 2, SOME = 5;
+export const more = (list, name, count) => (list.length > count ? `<div class="news-box"><button type="button" class="more" data-more="${name}">${list.length - count}개 더 보기${CARET}</button></div>` : "");
 
 // 거래 줄. 홈의 거래 절과 자산 상세 내역 화면이 함께 쓴다.
 const sourceName = ({ accounts, cards }, id) => [...accounts, ...cards].find((source) => source.id === id)?.name || "";
 const plus = (v, kind) => (kind === "income" ? `<span class="up">+${won(v)}</span>` : `−${won(v)}`);
 // 거래 줄과 알림의 날짜. "MM/DD"로 쓴다. 은행·카드 알림은 처음 나타난 시각(`at`)을 "MM/DD HH:MM"으로 쓴다.
-const slashDay = (day) => day.slice(5).replace("-", "/");
+export const slashDay = (day) => day.slice(5).replace("-", "/");
 const since = ({ at }) => `${slashDay(at.slice(0, 10))} ${at.slice(11, 16)}`;
 // 거래 한 줄. 이름 아래에 날짜와 시각("MM/DD HH:MM"), 산 물건(`item`)을, 금액 아래에 결제한 계좌나 카드를 쓴다. 분류는 거래 상자에만 쓴다. 지출은 −, 수입은 +를 붙이고, 합계에 들어가지 않는 본인 이체와 카드 대금은 부호 없이 회색으로 쓴다.
 // 분류를 바꿀 수 있는 거래(`group`이 있는 거래)와 본인 이체, 카드 대금을 누르면 거래 상자를 연다. 날짜를 따로 쓴 목록에서는 날짜를 뺀다(`dated`).
@@ -62,7 +64,7 @@ const regulars = (data, unfolded) => [...new Set(data.regulars.map((r) => r.cycl
 }).join("") || '<div class="empty">정기 지출 항목이 없어요</div>';
 const late = (a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`);
 // 홈 값을 받지 못했을 때 맨 위에 두는 카드. 받지 못한 이유와 그린 값의 시각을 쓴다.
-const lost = (failed, time) => (failed ? card("orange", "연결 끊김", "", `${failed} 아래는 ${asOf(time).replace(" 기준", "")}에 받은 값이에요.`, '<div class="act one"><button type="button" data-retry>다시 시도</button></div>') : "");
+export const lost = (failed, time) => (failed ? card("orange", "연결 끊김", "", `${failed} 아래는 ${asOf(time).replace(" 기준", "")}에 받은 값이에요.`, '<div class="act one"><button type="button" data-retry>다시 시도</button></div>') : "");
 // 결정, 분류, 메모, 체크를 보내는 함수를 만든다. 서버가 처리하지 못했으면 이유를 알린다.
 const sender = (act) => (body) => act(body).then((heard) => {
   if (heard !== true) toast(/^4/.test(heard) ? "그사이 내용이 바뀌어 처리하지 못했어요" : "답을 받지 못했어요. 바뀌지 않았으면 다시 눌러 주세요");
@@ -153,7 +155,7 @@ const detail = (given, { id, group, ids }, act) => {
   draw();
 };
 const detailOf = (data, e, act) => detail(data, { id: data.reviews.find((one) => one.entries.includes(e.id))?.id, group: e.group, ids: data.entries.filter((o) => (e.group ? o.group === e.group : o === e)).map((o) => o.id) }, act);
-const seoulToday = () => seoul(new Date().toISOString()).slice(0, 10);
+export const seoulToday = () => seoul(new Date().toISOString()).slice(0, 10);
 const later = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
 const apart = (from, to) => (Date.parse(to) - Date.parse(from)) / 864e5;
 const dayOf = (day) => new Date(day).getUTCDay();
@@ -179,6 +181,20 @@ const dayCell = (day, { events, upcoming, holidays }, today) => {
 const cells = (week, data, today) => Array.from({ length: 7 }, (_, i) => dayCell(later(week, i), data, today)).join("");
 const totals = (days) => `지출 <b>${won(sum(days, (d) => d.spend))}</b> 수입 <b class="up">${won(sum(days, (d) => d.income))}</b>`;
 const daysFrom = ({ days }, from, to) => Object.keys(days).filter((day) => day >= from && day <= to).map((day) => days[day]);
+// 건강 기록. 홈의 라이프 절과 라이프 페이지(`life-view.ts`)가 함께 쓴다. 기록을 한 번도 받지 않았으면 두 곳 모두 `WAITING`만 쓴다.
+export const WAITING = "애플워치 기록을 기다리고 있어요.";
+// 분을 "7시간 12분"으로 쓴다.
+export const hours = (minutes) => [minutes >= 60 && `${Math.floor(minutes / 60)}시간`, (minutes < 60 || minutes % 60 > 0) && `${minutes % 60}분`].filter(Boolean).join(" ");
+// 한 주(`move.weeks`의 항목)의 운동 시간 합계.
+export const moved = (week) => sum(Object.values(week.minutes), (v) => v);
+// 홈의 라이프 절. 어젯밤 수면과 지난 7일의 막대, 이번 주 운동과 목표까지의 진행 막대를 한 칸씩 쓰고, 칸을 누르면 라이프 페이지를 연다. 오늘 깬 밤의 기록이 없으면 "기록 없음"으로 쓰고, 기록이 없는 날의 막대 자리는 비운다.
+const living = ({ heard, goal, sleep, move }, today) => {
+  if (!heard) return `<div class="empty">${WAITING}</div>`;
+  const nights = sleep.nights.slice(-7), last = nights.find((n) => n.date === today)?.minutes, high = Math.max(1, ...nights.map((n) => n.minutes)), minutes = moved(move.weeks.at(-1));
+  const tile = (name, value, figure) => `<button type="button" class="tile"><small>${name}</small><strong>${value}</strong>${figure}</button>`;
+  return `<div class="tiles">${tile("어젯밤 수면", last == null ? '<span class="none">기록 없음</span>' : hours(last), `<span class="nights">${nights.map((n) => `<i${n.date === today ? ' class="on"' : ""} style="--share: ${n.minutes / high}"></i>`).join("")}</span>`)}`
+    + `${tile("이번 주 운동", `${minutes}분 <small>/ ${goal.move}분</small>`, `<span class="reach"><i style="--share: ${Math.min(1, minutes / goal.move)}"></i></span>`)}</div>`;
+};
 // 홈의 달력에서 고른 날짜. 자산 상세 내역 화면에서 돌아온 홈은 이 날짜로 연다. 알림 화면에서 누른 일정 제안(`plan`)이 있으면 홈을 그 카드가 보이는 자리에서 연다. 문서가 열려 있는 동안만 기억한다.
 const seat = { day: "", plan: "" };
 
@@ -263,7 +279,7 @@ export function homePage(page, feed) {
     if (view.day === before || !weeks.includes(weekOf(view.day))) view.day = today;
     const calendar = `<div class="notices"></div><div class="home-assets"></div><div class="month"><button type="button" class="prev" aria-label="앞 주">${CARET}</button><h4></h4><button type="button" class="next" aria-label="다음 주">${CARET}</button></div>`
       + `<div class="home-key"><button type="button" class="today" hidden>오늘 보기</button><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>거래 예정</span></p></div><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><div class="home-day"></div>`;
-    const below = `${data.plans.length ? '<div class="plans"></div>' : ""}<h2>거래</h2><div class="home-trades"></div><button type="button" class="asset-trades">자산 상세 내역${CHEVRON}</button>`
+    const below = `${data.plans.length ? '<div class="plans"></div>' : ""}<h2>라이프</h2><div class="home-life">${living(data.life, today)}</div><h2>거래</h2><div class="home-trades"></div><button type="button" class="asset-trades">자산 상세 내역${CHEVRON}</button>`
       + (data.reviews.length ? '<h2>확인할 거래</h2><div class="reviews"></div>' : "");
     const asked = data.plans.findIndex((p) => p.id === seat.plan);
     view.plans = Math.max(view.plans, asked + 1);
@@ -295,6 +311,10 @@ export function homePage(page, feed) {
     if (hit(".asset-trades")) {
       feelPress();
       return descend({ ledger: view.day.slice(0, 7) });
+    }
+    if (hit(".tile")) {
+      feelPress();
+      return toLife();
     }
     const step = hit(".month button");
     if (step) return box.go(weeks.indexOf(weekOf(view.day)) + (step.classList.contains("next") ? 1 : -1));

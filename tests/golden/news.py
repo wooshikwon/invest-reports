@@ -71,7 +71,7 @@ PAGER = """() => { const pager = document.querySelector('.headlines .pager'); re
 BAR = """() => { const bar = document.querySelector('h2[data-title^=한] .bar').getBoundingClientRect(), on = document.querySelector('h2[data-title^=한] .tabline > button.on');
   const box = on.getBoundingClientRect(); return { tab: on.textContent, bar: [bar.left, bar.width, bar.bottom], on: [box.left, box.width, box.bottom] }; }"""
 # 지도, 거시 지표, 이슈 목록, 기사 목록이 화면에 보이는지. 가린 상자(`.glance.off`)의 안은 `visibility`로 숨는다.
-SHOWN = """() => ['.indexmap', '.carousel.indicators', '.issue-box', '.news-box'].map((q) => { const node = document.querySelector(q);
+SHOWN = """() => ['.indexmap', '.carousel.indicators', '.issue-box', '.news-box:has(> .issue-asof)'].map((q) => { const node = document.querySelector(q);
   return node.offsetParent !== null && getComputedStyle(node).visibility === 'visible'; })"""
 ON = "() => document.querySelector('nav.jump button.on')?.textContent"
 # 보이는 뉴스 상세 문단. 제목, 제목 안의 종목 스티커(없어야 한다), 소제목 줄과 그 글자 굵기, 제목·소제목 줄·그림·말머리의 차례, 그림 수, 이슈 해설 말머리 뒤 글(비어야 한다), 본문 소제목,
@@ -293,7 +293,7 @@ def main() -> int:
         run.close()
 
         page = open_news(run, BIOTECH)
-        found = page.evaluate("""() => { const box = [...document.querySelectorAll('.news-box')].find((node) => node.offsetParent);
+        found = page.evaluate("""() => { const box = document.querySelector('.news-box:has(> .issue-asof)');
           return [[...box.querySelectorAll('.pick h3')].map((h) => h.textContent), !!box.querySelector('.more:not([hidden])'), box.querySelector(':scope > .issue-asof')?.textContent]; }""")
         check("바이오 리포트는 지난 회차의 바이오 기사도 늦은 회차부터 보이고, 남은 기사가 없으면 더 보기 단추가 없으며, 마지막 업데이트는 최신 회차 시각이다",
               found == [BIOTECH_TITLES, False, "마지막 업데이트 11/19 (목) 18:00 KST"], str(found))

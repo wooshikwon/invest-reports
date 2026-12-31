@@ -8,11 +8,11 @@ import { feelPress, tg } from "./telegram";
 // 붙었는지는 머리 상자 바로 위의 빈 띠(`#berth`)의 아래 끝이 머리 상자가 붙는 높이보다 위로 올라갔는지로 정한다. iOS는 코드가 화면을 옮긴 직후 붙는 상자의 위치를 옮기기 전 화면 기준으로 알려 주므로 머리 상자의 위치로 정하지 않는다.
 export const masthead = document.getElementById("masthead");
 export const ticker = document.getElementById("ticker");
-// 머리 상자 왼쪽 끝의 페이지 이름. 바로가기 알약에서 연 페이지의 이름(홈, 투자, 지수, 시장)을 쓴다.
+// 머리 상자 왼쪽 끝의 페이지 이름. 바로가기 알약에서 연 페이지의 이름(홈, 라이프, 투자, 지수, 시장)을 쓴다.
 export const pageName = document.getElementById("page-name");
 export const berth = document.getElementById("berth");
 export const topGlass = document.getElementById("top-glass");
-// 홈의 머리 상자(`plain`)는 본문과 함께 지나가므로 붙지 않는다.
+// 홈과 라이프의 머리 상자(`plain`)는 본문과 함께 지나가므로 붙지 않는다.
 export const stick = () => topGlass.classList.toggle("off", masthead.classList.toggle("stuck", !masthead.classList.contains("plain") && scrollY > 0 && berth.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(masthead).top) + .5));
 // 붙어 있는 머리 상자에서 지수 단추와 지수 메뉴 밖을 누르면 문서 맨 위로 올라간다.
 const onMast = (event) => {

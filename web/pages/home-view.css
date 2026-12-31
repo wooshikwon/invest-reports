@@ -1,4 +1,4 @@
-/* 홈은 위에서부터 내 자산, 달력, 거래, 확인할 거래를 둔다. 내 자산 절에는 총자산과 그 항목, 은행·카드 알림을, 달력 아래에는 고른 날짜의 체크리스트와 일정, 일정 제안 카드를, 거래 절에는 고른 날짜의 거래와 거래 예정, 자산 상세 내역 화면을 여는 긴 단추를 둔다.
+/* 홈은 위에서부터 내 자산, 달력, 라이프, 거래, 확인할 거래를 둔다. 내 자산 절에는 총자산과 그 항목, 은행·카드 알림을, 달력 아래에는 고른 날짜의 체크리스트와 일정, 일정 제안 카드를, 라이프 절에는 어젯밤 수면과 이번 주 운동 칸을, 거래 절에는 고른 날짜의 거래와 거래 예정, 자산 상세 내역 화면을 여는 긴 단추를 둔다.
    자산 상세 내역 화면(`.ledger`)은 맨 위에 고른 기간의 이름과 달력 단추를 두고, 그 아래에 기간의 합계, 탭으로 넘기는 그림 카드 세 장, 거래, 정기 지출 항목 절을 잇는다. 금액 줄은 투자 페이지의 종목 줄과,
    긴 단추는 거래 내역 단추와, 알림과 제안은 거래 내역 화면의 신호등 카드·주문 요청 블록과, 달 이름 줄과 요일 줄은 조회 기간 달력과, 그림 카드와 탭 줄은 투자 페이지의 그림 카드 묶음과 같은 모양이다(`asset-view.css`). */
 .home .notices:empty { display: none; }
@@ -73,7 +73,20 @@
 .home-charts .bars .label { height: 34px; margin-top: 6px; padding: 0 2px; overflow: hidden; font-size: 11.5px; line-height: 16px; color: var(--hint); text-align: center; word-break: keep-all; }
 .home-charts .bars.picked button:not(.on) i { opacity: .35; }
 .home-charts .bars button.on :is(small, .label) { color: var(--text); font-weight: 700; }
-.home .more svg { width: 10px; }
+/* 라이프 절은 두 칸을 한 줄에 두고, 칸마다 이름, 값, 그림을 쌓는다. 수면 막대는 오늘을 진하게 칠한다. 그림의 색은 라이프 페이지의 그림(`life-view.css`)도 쓴다. */
+:is(.home-life, .page.life) { --sleep: #5b8ff0; --move: #2fa36b; }
+.home-life .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.home-life .tile { display: flex; flex-direction: column; min-width: 0; height: 118px; padding: 14px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .05); color: var(--text);
+                   font: inherit; line-height: 1.4; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.home-life .tile small { color: var(--hint); font-size: 13px; font-weight: 400; }
+.home-life .tile strong { font-size: 18px; font-weight: 700; white-space: nowrap; }
+.home-life .tile .none { color: var(--hint); }
+.home-life .nights { display: flex; align-items: flex-end; gap: 6px; height: 34px; margin-top: auto; }
+.home-life .nights i { flex: 1; height: calc(100% * var(--share)); border-radius: 4px; background: var(--sleep); opacity: .4; }
+.home-life .nights .on { opacity: 1; }
+.home-life .reach { height: 8px; margin: auto 0 6px; border-radius: 4px; background: rgba(255, 255, 255, .08); }
+.home-life .reach i { display: block; width: calc(100% * var(--share)); height: 100%; border-radius: inherit; background: var(--move); }
+:is(.home, .life) .more svg { width: 10px; }
 .home .more[aria-expanded="true"] svg { transform: rotate(180deg); }
 /* 거래 상자는 위에서부터 제안과 이유, 거래, 분류, 메모를 둔다. 상자 안을 내려도 이름과 닫기 단추는 맨 위에 남는다. 정기 항목을 고치는 제안은 이전 값을 흐리게 긋고 새 값을 이어 쓴다. */
 .home-detail .card { max-height: 60vh; }

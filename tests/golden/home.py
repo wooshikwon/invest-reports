@@ -1,8 +1,8 @@
-"""미니 앱의 홈 페이지(U1·U3·U4 화면)를 시험한다. 화면 응답은 `capture.py`의 가짜 서버를 그대로 쓰고, 홈 값은 `fixtures.home()`이 지어낸 값이다.
+"""미니 앱의 홈 페이지와 라이프 페이지를 시험한다. 화면 응답은 `capture.py`의 가짜 서버를 그대로 쓰고, 홈 값은 `fixtures.home()`이 지어낸 값이다.
 
     python3 tests/golden/home.py --ref /path/to/built --shots ~/data/invest-reports/golden/home
 
-- 본인 화면에는 홈·투자·지수·시장이 이 순서로 있고 홈이 먼저 열린다. 본인이 아닌 화면에는 지수·시장만 있고, 홈 조각을 받지 않으며, 기기와 화면에 홈 값이 남지 않는다.
+- 본인 화면에는 홈·라이프·투자·지수·시장이 이 순서로 있고 홈이 먼저 열린다. 본인이 아닌 화면에는 지수·시장만 있고, 홈 조각과 라이프 조각을 받지 않으며, 기기와 화면에 홈 값이 남지 않는다.
 - 투자 페이지의 내 투자는 고른 지수의 평가금 합계와 총자산 대비 비중을 쓴다. 홈 값을 받지 못하면 비중 대신 그 사실을 쓴다.
 - 홈의 내 자산은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다. 금액 단위와 가리기는 홈과 투자 페이지가 함께 바뀐다. 은행·카드 알림은 내 자산 아래에 있다.
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
@@ -15,6 +15,7 @@
 - 자산 상세 내역 화면의 달력 단추는 거래 내역 화면과 같은 달력 상자를 연다. 하루나 기간, 한 달 전체를 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
 - 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
 - 제안의 승인과 거절, 분류 고르기, 메모는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
+- 홈의 라이프 절은 어젯밤 수면과 이번 주 운동을 쓰고, 칸을 누르면 라이프 페이지를 연다. 라이프 페이지는 수면과 운동의 값, 그림, 기록을 보이고, 기록이 없는 밤과 날은 비운다. 두 페이지는 홈 값을 한 번만 받는다.
 - 폭 360px와 390px에서 가로로 넘치는 요소, 접힌 단추 글씨, 잘린 금액이 없다.
 """
 import argparse
@@ -31,9 +32,9 @@ import capture
 import fixtures
 import runtime
 
-PAGES = ["홈", "투자", "지수", "시장"]
+PAGES = ["홈", "라이프", "투자", "지수", "시장"]
 # 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대는 보지 않는다.
-LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page.home, .ledger");
+LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .life):not(.off), .ledger");
   if (document.documentElement.scrollWidth > wide) bad.push("문서 폭 " + document.documentElement.scrollWidth);
   for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("nav.jump *")]) {
     const box = node.getBoundingClientRect(); if (!box.width || node.closest("svg")) continue;
@@ -133,24 +134,24 @@ def pages(t: Bench) -> None:
     context.close()
 
     server, context, page = t.open(flag=False)
-    t.check("투자를 연 적 없는 본인 기기도 네 탭", names(page) == PAGES, names(page))
+    t.check("투자를 연 적 없는 본인 기기도 다섯 탭", names(page) == PAGES, names(page))
     context.close()
 
     for width in (360, 390):
         server, context, page = t.open(uid=2, width=width)
-        t.check(f"본인이 아닌 화면 {width}px은 두 탭", names(page) == PAGES[2:], names(page))
-        t.check("본인이 아닌 화면은 홈 조각을 받지 않는다", not any("home-view" in request.url or "asset-view" in request.url for request in page.requests))
-        t.check("본인이 아닌 화면에 홈이 없다", page.locator(".page.home, .asset-sum").count() == 0 and "총자산" not in page.content())
+        t.check(f"본인이 아닌 화면 {width}px은 두 탭", names(page) == PAGES[3:], names(page))
+        t.check("본인이 아닌 화면은 홈 조각과 라이프 조각을 받지 않는다", not any("home-view" in request.url or "life-view" in request.url or "asset-view" in request.url for request in page.requests))
+        t.check("본인이 아닌 화면에 홈이 없다", page.locator(".page.home, .page.life, .asset-sum").count() == 0 and not any(word in page.content() for word in ("총자산", "라이프", "수면", "심박수")))
         t.check("본인이 아닌 기기에 거절 표시만 남는다", "생활비" not in stored(page) and page.evaluate("sessionStorage.getItem('home-denied')") == "1", stored(page)[:200])
         t.shot(page, f"nonowner-{width}")
         context.close()
 
-    # 투자 표시가 있는 기기의 홈 요청이 403이면 홈을 빼고 받아 둔 값을 지운다.
+    # 투자 표시가 있는 기기의 홈 요청이 403이면 홈과 라이프를 빼고 받아 둔 값을 지운다.
     server, context, page = t.open()
     server.home_status = 403
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("뒤늦은 403은 홈만 뺀다", names(page) == PAGES[1:] and "생활비 통장" not in page.content(), names(page))
+    t.check("뒤늦은 403은 홈과 라이프만 뺀다", names(page) == PAGES[2:] and not any(word in page.content() for word in ("생활비 통장", "심박수")), names(page))
     context.close()
 
 
@@ -259,6 +260,8 @@ def failures(t: Bench) -> None:
         page.locator(".home [data-retry]").click()
         capture.settle(page)
         t.check(f"{status} 뒤 다시 시도하면 홈을 그린다", page.locator(".home-weeks").count() == 1 and page.locator("[data-retry]").count() == 0)
+        capture.turn(page, "라이프")
+        t.check(f"{status} 뒤 받은 값으로 라이프도 그린다", page.locator(".life .beds svg").count() == 1)
         context.close()
     server, context, page = t.open(flag=False, setup=lambda server: setattr(server, "home_status", 503))
     t.check("투자를 연 적 없는 본인 기기도 503이면 홈을 보인다", names(page) == PAGES and page.locator(".home [data-retry]").count() == 1, names(page))
@@ -855,7 +858,7 @@ def trades(t: Bench) -> None:
         own = sorted((e for e in server.home["entries"] if e["date"] == day), key=lambda e: e["time"], reverse=True)
         return [[e["name"], f"{e['amount']:,}원" if e["kind"] in ("transfer", "settlement") else f"{'+' if e['kind'] == 'income' else '−'}{e['amount']:,}원"] for e in own] or "거래가 없어요"
     heads = page.locator(".page.home h2").all_inner_texts()
-    t.check("내 자산, 거래, 확인할 거래 순서로 절을 나눈다", [head.split("\n")[0] for head in heads] == ["내 자산", "거래", "확인할 거래"], heads)
+    t.check("내 자산, 라이프, 거래, 확인할 거래 순서로 절을 나눈다", [head.split("\n")[0] for head in heads] == ["내 자산", "라이프", "거래", "확인할 거래"], heads)
     t.check("거래 절은 최근 거래와 거래 예정으로 나눈다", box.locator("mark").all_inner_texts() == ["최근 거래", "거래 예정"], box.inner_text())
     t.check("처음에는 오늘의 거래만 보인다", part("최근 거래") == wanted(fixtures.TODAY) and part("거래 예정") == "예정된 거래가 없어요" and "11월 19일 (목)" in box.inner_text(), box.inner_text())
     follow = box.evaluate("(node) => node.nextElementSibling.className")
@@ -893,7 +896,7 @@ def plans(t: Bench) -> None:
     lines = [[line for line in text.split("\n") if line][:3] for text in cards.all_inner_texts()]
     t.check("일정 제안은 알림 카드에 날짜, 시각, 이름, 장소, 앱을 보인다", page.locator(".plans .trade.gate .lamp").count() == 2
             and lines == [["일정 제안", "11월 21일 (토) · 18:30", "저녁 약속 · 약속 장소. 메신저 메시지에서 찾은 일정이에요."], ["일정 제안", "11월 27일 (금) · 시각 미정", "신청서 제출. 문자 메시지에서 찾은 일정이에요."]], lines)
-    t.check("일정 제안은 고른 날짜의 일정과 거래 절 사이에 있다", page.evaluate("[document.querySelector('.plans').previousElementSibling.className, document.querySelector('.plans').nextElementSibling.textContent]") == ["home-day", "거래"])
+    t.check("일정 제안은 고른 날짜의 일정과 라이프 절 사이에 있다", page.evaluate("[document.querySelector('.plans').previousElementSibling.className, document.querySelector('.plans').nextElementSibling.textContent]") == ["home-day", "라이프"])
     page.locator('.home [data-day="2026-11-16"]').click()
     t.check("날짜를 골라도 일정 제안은 그대로다", cards.count() == 2)
     t.shot(page, "plans-390", True)
@@ -1155,6 +1158,107 @@ def beat(t: Bench) -> None:
     context.close()
 
 
+# 라이프 페이지 그림의 글씨와 막대. 막대는 [x, 높이, 색, 불투명도]다.
+FIGURE = """(name) => { const svg = document.querySelector(`.life .${name} svg`); return { words: [...svg.querySelectorAll("text")].map((n) => n.textContent),
+  bars: [...svg.querySelectorAll("rect")].map((n) => [+n.getAttribute("x"), Math.round(n.getAttribute("height")), n.getAttribute("fill"), n.getAttribute("opacity")]), dots: svg.querySelectorAll("circle").length }; }"""
+
+
+def without(part: str):
+    """오늘 밤이나 심박수, 운동의 기록이 없는 홈 값을 만드는 함수."""
+    def setup(server):
+        life, empty = server.home["life"], fixtures.life_empty()
+        if part == "night":
+            life["sleep"]["nights"][-1] = empty["sleep"]["nights"][-1]
+            life["sleep"] |= {"usual": None, "before": None}
+            life["pulse"] |= {"usual": None, "high": 0}
+        elif part == "all":
+            server.home["life"] = empty
+        else:
+            life[part] = empty[part]
+    return setup
+
+
+def living(t: Bench) -> None:
+    """홈의 라이프 절과 라이프 페이지."""
+    server, context, page = t.open()
+    asked = [path for path, *_ in server.home_asked]
+    t.check("홈과 라이프는 홈 값을 한 번만 받는다", len(asked) == 1, asked)
+    heads = page.locator(".page.home h2").all_inner_texts()
+    t.check("라이프 절은 달력과 거래 사이에 있다", [head.split("\n")[0] for head in heads][1:3] == ["라이프", "거래"], heads)
+    tiles = page.locator(".home-life .tile")
+    t.check("어젯밤 수면과 이번 주 운동", [text.split("\n") for text in tiles.all_inner_texts()] == [["어젯밤 수면", "7시간 12분"], ["이번 주 운동", "92분 / 150분"]], tiles.all_inner_texts())
+    bars = page.evaluate("[...document.querySelectorAll('.home-life .nights i')].map((n) => [Math.round(n.getBoundingClientRect().height), n.className])")
+    t.check("지난 7일 막대에서 기록이 없는 날은 빈 자리이고 오늘만 진하다", len(bars) == 7 and [i for i, (high, _) in enumerate(bars) if not high] == [1] and [name for _, name in bars] == [""] * 6 + ["on"], bars)
+    page.evaluate("scrollTo(0, 300)")
+    tiles.first.click()
+    capture.settle(page)
+    t.check("칸을 누르면 라이프 페이지를 맨 위부터 연다", page.locator("nav.jump button.on").inner_text().strip() == "라이프" and page.evaluate("scrollY") == 0 and page.locator("#page-name").inner_text() == "라이프", page.locator("nav.jump button.on").all_inner_texts())
+    t.check("라이프에는 지수 단추가 없다", not page.locator(".index-pick").is_visible())
+    t.shot(page, "life-top-390")
+    text = page.locator(".page.life").inner_text()
+    t.check("어젯밤 수면의 값과 평소의 차이", all(word in text for word in ("7시간 12분", "00:06 ~ 07:26", "평소보다 35분 더 잤어요. 깊은 잠 58분, 렘수면 1시간 31분이에요.", "잠든 시각이 평균 41분씩 달랐어요. 앞선 4주보다 12분 줄었어요.")), text[:400])
+    beds = page.evaluate(FIGURE, "beds")
+    slots = [round((x + 6 - 42) / 22.5) for x, *_ in beds["bars"]]
+    t.check("기록이 없는 밤은 빈칸이고 오늘 밤은 진하다", slots == [0, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13] and [bar[3] for bar in beds["bars"]] == ["0.5"] * 11 + ["1"], beds)
+    t.check("세로축은 자정을 넘긴 밤을 담는다", [word for word in beds["words"] if word.endswith("시")] == ["0시", "3시", "6시", "9시"], beds["words"])
+    pulses = page.evaluate(FIGURE, "pulses")
+    t.check("심박수의 점은 기록이 있는 날에만 있고 마지막 값과 평소 범위를 쓴다", pulses["dots"] == 12 and pulses["words"] == ["58", "55", "61"] and "회색 띠는 평소 범위예요. 4번 이어서 평소보다 높아요." in text, pulses)
+    t.check("이번 주 운동과 근력", all(word in text for word in ("92분", "이번 주 목표 150분", "근력 운동은 0번 했어요. 목표는 2번이에요.")), text[400:900])
+    t.check("범례는 기록에 나온 종류", page.locator(".life-legend span").all_inner_texts() == ["러닝", "배드민턴", "근력", "그 밖의 운동"], page.locator(".life-legend").inner_text())
+    lines = page.locator(".records .asset-item").all_inner_texts()
+    t.check("기록은 다섯 개이고 1km를 달린 시간이나 kcal을 쓴다", len(lines) == 5 and [line for line in lines[0].split("\n") if line] == ["러닝 5.2km", "11/18 07:12 평균 심박수 148", "32분", "1km에 6분 09초"] and "412kcal" in lines[1] and "심박수" not in lines[2], lines)
+    page.locator(".records .more").click()
+    t.check("더 보기를 누르면 나머지 기록을 보인다", page.locator(".records .asset-item").count() == 7 and page.locator(".records .more").count() == 0 and "Outdoor Cycling 9.7km" in page.locator(".records").inner_text())
+    page.locator(".alert-bell").click()
+    capture.settle(page)
+    page.go_back()
+    capture.settle(page)
+    t.check("알림 화면에서 돌아오면 라이프 페이지다", page.locator("nav.jump button.on").inner_text().strip() == "라이프" and page.locator(".life .beds svg").count() == 1, page.locator("nav.jump button.on").all_inner_texts())
+    server.home_status = 503
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page)
+    t.check("그린 뒤 503이면 라이프에도 끊긴 사실을 쓴다", "연결 끊김" in page.locator(".life > .notices").inner_text() and page.locator(".life .beds svg").count() == 1)
+    t.shot(page, "life-cut-390")
+    context.close()
+
+    server, context, page = t.open(setup=without("night"))
+    t.check("오늘 밤의 기록이 없으면 홈에 기록 없음", "기록 없음" in page.locator(".home-life .tile").first.inner_text() and page.locator(".home-life .nights i").count() == 7, page.locator(".home-life").inner_text())
+    t.shot(page, "life-none-home-390")
+    capture.turn(page, "라이프")
+    text = page.locator(".page.life").inner_text()
+    t.check("오늘 밤의 기록이 없으면 라이프에 기록 없음", page.locator(".life-sum").first.inner_text() == "기록 없음" and "평소" not in text and "앞선" not in text and len(page.evaluate(FIGURE, "beds")["bars"]) == 11, text[:300])
+    t.shot(page, "life-none-390", True)
+    context.close()
+
+    # 낮에 자고 일어난 밤과 하룻밤 기록 하나뿐인 값도 모든 막대가 그림 안에 있다.
+    for name, change in (("낮잠", lambda nights: nights[-3:-2]), ("하룻밤", lambda nights: nights[:-1])):
+        def setup(server):
+            nights = server.home["life"]["sleep"]["nights"]
+            for night in change(nights):
+                night |= {"start": "13:10", "end": "15:40", "minutes": 140} if name == "낮잠" else {"start": "", "end": "", "minutes": None}
+        server, context, page = t.open(setup=setup)
+        capture.turn(page, "라이프")
+        out = page.evaluate("[...document.querySelectorAll('.life .beds rect')].filter((n) => { const y = +n.getAttribute('y'), high = +n.getAttribute('height'); return !(y >= 8 && high >= 2 && y + high <= 146.01); }).length")
+        words = [word for word in page.evaluate(FIGURE, "beds")["words"] if word.endswith("시")]
+        t.check(f"{name}이 있어도 막대가 축 안에 있다", out == 0 and 2 <= len(words) <= 7, (out, words))
+        t.shot(page, f"life-{'nap' if name == '낮잠' else 'one'}-390")
+        context.close()
+
+    for part, name in (("pulse", "pulses"), ("move", "moves"), ("sleep", "beds")):
+        server, context, page = t.open(setup=without(part))
+        capture.turn(page, "라이프")
+        t.check(f"{part} 기록만 없으면 그 그림 자리에 쓴다", page.locator(".life .empty").all_inner_texts() == ["아직 기록이 없어요"] and page.locator(f".life .{name} .empty").count() == 1, page.locator(".page.life").inner_text())
+        context.close()
+
+    server, context, page = t.open(setup=without("all"))
+    waiting = "애플워치 기록을 기다리고 있어요."
+    t.check("받은 기록이 없으면 홈의 라이프 절은 한 줄", page.locator(".home-life").inner_text().strip() == waiting, page.locator(".home-life").inner_text())
+    capture.turn(page, "라이프")
+    t.check("받은 기록이 없으면 라이프 페이지는 한 줄", page.locator(".page.life").inner_text().strip() == waiting, page.locator(".page.life").inner_text())
+    t.shot(page, "life-waiting-390")
+    context.close()
+
+
 def fit(t: Bench, width: int) -> None:
     for name, setup in (("owner", None), ("tight", tight), ("busy", lambda server: setattr(server, "home", fixtures.home_busy()))):
         server, context, page = t.open(width=width, setup=setup)
@@ -1167,6 +1271,11 @@ def fit(t: Bench, width: int) -> None:
         page.reload(wait_until="networkidle")
         capture.settle(page)
         t.shot(page, f"{name}-{width}", True)
+        capture.turn(page, "라이프")
+        bad = page.evaluate(LAYOUT)
+        t.check(f"{name} {width}px 라이프 페이지에 넘침·접힘·잘림이 없다", not bad, bad)
+        t.shot(page, f"{name}-life-{width}", True)
+        capture.turn(page, "홈")
         ledger(page)
         bad = page.evaluate(LAYOUT)
         t.check(f"{name} {width}px 자산 상세 내역 화면에 넘침·접힘·잘림이 없다", not bad, bad)
@@ -1182,7 +1291,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, living, layout360, layout390)}
 
 
 def main() -> int:

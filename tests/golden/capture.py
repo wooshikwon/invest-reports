@@ -241,6 +241,12 @@ def home(run):
     return page
 
 
+def life(run):
+    page = run.open()
+    turn(page, "라이프")
+    return page
+
+
 def asset(run):
     page = run.open()
     turn(page, "투자")
@@ -265,7 +271,7 @@ def nonowner(run):
 
 
 SCREENS = {screen.__name__: screen for screen in
-           (latest, issue, calendar, market, stock, home, asset, trades, glossary, nonowner)}
+           (latest, issue, calendar, market, stock, home, life, asset, trades, glossary, nonowner)}
 
 
 def dom(page) -> str:

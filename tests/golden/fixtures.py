@@ -181,7 +181,48 @@ def home() -> dict:
         "wealth": [{"month": "2026-08", "invest": 31000000, "stocks": 24000000, "bank": None}, {"month": "2026-09", "invest": 33500000, "stocks": 25500000, "bank": None},
                    {"month": "2026-10", "invest": 36200000, "stocks": 28700000, "bank": 13900000}, {"month": "2026-11", "invest": 35800000, "stocks": 26100000, "bank": 14845600}],
         "worth": HOME_WORTH,
+        "life": life(),
     })
+
+
+def life() -> dict:
+    """홈 값의 `life`. 잠든 시각과 깬 시각, 심박수, 운동은 모두 지어낸 값이다. 값이 `None`인 밤과 심박수는 기록이 없는 날이고, 마지막 값은 오늘이다."""
+    today = dt.date.fromisoformat(TODAY)
+    back = lambda count: [(today - dt.timedelta(days=n)).isoformat() for n in reversed(range(count))]
+    beds = [("00:24", "07:02"), ("23:51", "07:10"), None, ("01:35", "07:20"), ("23:46", "07:01"), ("00:48", "08:25"), ("00:03", "09:04"), ("00:20", "07:12"),
+            None, ("23:40", "06:55"), ("01:58", "07:18"), ("00:31", "07:12"), ("23:55", "07:36"), ("00:06", "07:26")]
+    asleep = [381, 420, None, 330, 418, 440, 512, 395, None, 415, 301, 388, 441, 432]
+    pulses = [56, 55, 57, None, 55, 54, 56, 57, None, 58, 59, 61, 62, 61]
+    monday = today - dt.timedelta(days=today.weekday())
+    weeks = [(60, 0, 40, 0), (90, 60, 0, 0), (30, 60, 40, 0), (120, 60, 30, 0), (0, 0, 0, 0), (70, 60, 40, 25), (95, 60, 20, 0), (32, 60, 0, 0)]
+    kinds = ["러닝", "배드민턴", "근력", "그 밖의 운동"]
+    listed = [("2026-11-18", "07:12", "러닝", "", 32, 5.2, 369, 148, 310), ("2026-11-16", "19:05", "배드민턴", "", 60, None, None, 136, 412),
+              ("2026-11-14", "10:20", "러닝", "", 55, 8.41, 392, None, None), ("2026-11-12", "20:15", "근력", "", 20, None, None, 118, 95),
+              ("2026-11-10", "19:00", "배드민턴", "", 60, None, None, 139, 1204), ("2026-11-09", "07:05", "러닝", "", 40, 6, 400, 151, 402),
+              ("2026-11-07", "15:30", "그 밖의 운동", "Outdoor Cycling", 25, 9.7, None, 121, 180)]
+    return {"heard": f"{TODAY}T22:10:00+09:00", "goal": {"move": 150, "strength": 2, "sleep": 420},
+            "sleep": {"nights": [{"date": date, "start": bed[0] if bed else "", "end": bed[1] if bed else "", "minutes": minutes, "deep": bed and 58, "rem": bed and 91} for date, bed, minutes in zip(back(14), beds, asleep)],
+                      "usual": 397, "steady": 41, "before": 53},
+            "pulse": {"days": [{"date": date, "value": value} for date, value in zip(back(14), pulses)], "usual": [55, 58], "high": 4},
+            "move": {"kinds": kinds, "weeks": [{"date": (monday - dt.timedelta(weeks=7 - n)).isoformat(), "minutes": {kind: v for kind, v in zip(kinds, week) if v}, "strength": int(week[2] > 0)} for n, week in enumerate(weeks)],
+                     "list": [{"id": f"w{n}", "date": date, "time": time, "kind": kind, "name": name or kind, "minutes": minutes, "km": km, "pace": pace, "pulse": pulse, "kcal": kcal}
+                              for n, (date, time, kind, name, minutes, km, pace, pulse, kcal) in enumerate(listed)]}}
+
+
+def life_empty() -> dict:
+    """기록을 한 번도 받지 않은 홈 값의 `life`."""
+    value = life()
+    value["heard"] = ""
+    for night in value["sleep"]["nights"]:
+        night |= {"start": "", "end": "", "minutes": None, "deep": None, "rem": None}
+    for day in value["pulse"]["days"]:
+        day["value"] = None
+    for week in value["move"]["weeks"]:
+        week |= {"minutes": {}, "strength": 0}
+    value["sleep"] |= {"usual": None, "steady": None, "before": None}
+    value["pulse"] |= {"usual": None, "high": 0}
+    value["move"]["list"] = []
+    return value
 
 
 def home_busy() -> dict:
