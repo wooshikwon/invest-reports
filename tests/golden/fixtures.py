@@ -795,7 +795,8 @@ def home_act(kept: dict, body: str) -> dict:
         home_goal(kept, asked)
     elif asked["action"] == "answer":
         kept["asks"] = max(0, kept.get("asks", 0) - 1)
-        home_answer(kept["life"]["meals"], asked)
+        if any(one["ask"] and one["ask"]["id"] == asked["id"] for one in kept["life"]["meals"]["list"]):
+            home_answer(kept["life"]["meals"], asked)
     elif asked["action"] == "person":
         home_person(kept["life"]["people"], asked)
     else:

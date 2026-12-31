@@ -1511,7 +1511,7 @@ def chat_page(t: Bench, mode: str = "voice", script=(), setup=None, mic: bool = 
 
 
 def phase(page, name: str, wait: int = 15000) -> None:
-    page.wait_for_selector(f'.chat-star[data-phase="{name}"]', timeout=wait)
+    page.wait_for_selector(f'.chat-orb[data-phase="{name}"]', timeout=wait)
 
 
 def sent(server, *kinds) -> list:
@@ -1578,19 +1578,19 @@ def chat(t: Bench) -> None:
     phase(page, "hear")
     t.check("물음이 없으면 여는 말 없이 바로 듣는다", page.evaluate("__played") == [])
     page.wait_for_timeout(400)
-    page.locator(".chat-star").click()
+    page.locator(".chat-orb").click()
     phase(page, "speak")
     phase(page, "hear")
     t.check("문장마다의 소리를 순서대로 이어 재생하고, 되묻는 답 뒤에는 바로 듣는다", page.evaluate("__played") == [.6, .3, .45], page.evaluate("__played"))
     gots = [body["got"] for body in sent(server, "state") if body["id"] == sent(server, "hear")[0]["id"]]
     t.check("상태를 받을 때마다 받은 소리의 수를 적는다", gots == sorted(gots) and gots[-1] == 3 and len(set(gots)) > 2, gots)
-    page.locator(".chat-star").click()
+    page.locator(".chat-orb").click()
     phase(page, "speak")
     count = page.evaluate("__played.length")
-    page.locator(".chat-star").click()
+    page.locator(".chat-orb").click()
     phase(page, "hear")
     page.wait_for_timeout(1600)
-    t.check("답하는 동안 누르면 멈추고 들으며, 뒤에 온 소리는 재생하지 않는다", page.evaluate(MICS)[-1] == "live" and page.evaluate("__played.length") == count == 4 and page.locator('.chat-star[data-phase="hear"]').count() == 1, (page.evaluate(MICS), page.evaluate("__played")))
+    t.check("답하는 동안 누르면 멈추고 들으며, 뒤에 온 소리는 재생하지 않는다", page.evaluate(MICS)[-1] == "live" and page.evaluate("__played.length") == count == 4 and page.locator('.chat-orb[data-phase="hear"]').count() == 1, (page.evaluate(MICS), page.evaluate("__played")))
     page.locator(".chat-row .back").click()
     page.wait_for_timeout(600)
     t.check("화면을 떠나면 마이크가 꺼지고 홈으로 돌아온다", set(page.evaluate(MICS)) == {"ended"} and page.locator(".page.home").is_visible() and page.locator(".chat-page").count() == 0 and "chat" not in page.url, (page.evaluate(MICS), page.url))
@@ -1605,7 +1605,7 @@ def chat(t: Bench) -> None:
     phase(page, "hear")
     phase(page, "rest")
     t.check("아무 말이 없으면 보내지 않고 쉰다", not sent(server, "hear") and set(page.evaluate(MICS)) == {"ended"}, server.chat.asked)
-    page.locator(".chat-star").click()
+    page.locator(".chat-orb").click()
     phase(page, "hear")
     context.close()
 
@@ -1628,8 +1628,8 @@ def chat(t: Bench) -> None:
 def chat_cards(t: Bench) -> None:
     """음성 모드에서 넘기는 화면."""
     server, context, page = chat_page(t, script=["goods", "search", "goods", "booking", "plain"], before="window.__deaf = true")
-    ask = lambda: (page.locator(".chat-star").click() if page.locator('.chat-star[data-phase="hear"]').count() else (page.locator(".chat-star").click(), phase(page, "hear"), page.wait_for_timeout(300), page.locator(".chat-star").click()))
-    settled = lambda: (page.wait_for_function("!document.querySelector('.chat-star').matches('[data-phase=think], [data-phase=speak]')", timeout=15000), page.wait_for_timeout(500))
+    ask = lambda: (page.locator(".chat-orb").click() if page.locator('.chat-orb[data-phase="hear"]').count() else (page.locator(".chat-orb").click(), phase(page, "hear"), page.wait_for_timeout(300), page.locator(".chat-orb").click()))
+    settled = lambda: (page.wait_for_function("!document.querySelector('.chat-orb').matches('[data-phase=think], [data-phase=speak]')", timeout=15000), page.wait_for_timeout(500))
     phase(page, "hear")
     page.wait_for_timeout(300)
     ask(), phase(page, "think"), settled()
@@ -1637,8 +1637,8 @@ def chat_cards(t: Bench) -> None:
     images = page.locator(".chat-slide:visible .a2ui").evaluate("(node) => [...node.querySelectorAll('img')].map((one) => [one.getAttribute('referrerpolicy'), one.getClientRects().length])")
     t.check("받지 못한 그림은 접고, 그림에는 주소를 알리지 않는다", [one for one in images if one[1]] == [["no-referrer", 1]] and all(one[0] == "no-referrer" for one in images), images)
     t.check("화면이 하나면 점이 없다", not page.locator(".chat-dots").is_visible())
-    star = page.locator(".chat-star").bounding_box()
-    t.check("화면이 있으면 별은 아래 줄에 있다", star["y"] > 700 and star["width"] >= 44, star)
+    star = page.locator(".chat-orb").bounding_box()
+    t.check("화면이 있으면 빛 덩어리는 아래 줄에 있다", star["y"] > 700 and star["width"] >= 44, star)
     page.locator(".a2ui button", has_text="상품 보기").first.click()
     page.wait_for_timeout(200)
     t.check("링크 단추는 텔레그램의 브라우저로 연다", page.evaluate("__opened") == ["https://shop.example.com/a"], page.evaluate("__opened"))
@@ -1673,11 +1673,11 @@ def chat_cards(t: Bench) -> None:
     page.wait_for_timeout(500)
     page.locator(".chat-button").click()
     phase(page, "hear")
-    t.check("다시 열면 별이 가운데 있고 지난 화면으로 넘길 수 있다", slide(page) == "" and page.locator(".chat-dots button.star.on").count() == 1 and page.locator(".chat-dots button").count() == 5, page.locator(".chat-dots").inner_html())
+    t.check("다시 열면 빛 덩어리가 가운데 있고 지난 화면으로 넘길 수 있다", slide(page) == "" and page.locator(".chat-dots button.orb.on").count() == 1 and page.locator(".chat-dots button").count() == 5, page.locator(".chat-dots").inner_html())
     swipe(page, -240)
-    t.check("별에서 왼쪽으로 밀면 마지막 화면이 보인다", slide(page) == "예약 확인", slide(page))
+    t.check("빛 덩어리에서 왼쪽으로 밀면 마지막 화면이 보인다", slide(page) == "예약 확인", slide(page))
     swipe(page, 240)
-    t.check("오른쪽으로 밀면 별로 돌아온다", slide(page) == "" and page.locator(".chat-star").bounding_box()["y"] < 400, slide(page))
+    t.check("오른쪽으로 밀면 빛 덩어리로 돌아온다", slide(page) == "" and page.locator(".chat-orb").bounding_box()["y"] < 400, slide(page))
     context.close()
 
 
@@ -1842,7 +1842,7 @@ def chat_fit(t: Bench) -> None:
     server, context, page = t.open(uid=2)
     page.goto(f"{capture.APP}?chat=1", wait_until="networkidle")
     page.wait_for_timeout(500)
-    t.check("본인이 아니면 별 단추도 대화도 없다", page.locator(".chat-button:visible, .chat-row, .chat-star, .chat-text").count() == 0 and not server.chat.asked and not any("chat-view" in request.url for request in page.requests), page.locator("body").inner_text()[:200])
+    t.check("본인이 아니면 별 단추도 대화도 없다", page.locator(".chat-button:visible, .chat-row, .chat-orb, .chat-text").count() == 0 and not server.chat.asked and not any("chat-view" in request.url for request in page.requests), page.locator("body").inner_text()[:200])
     t.shot(page, "chat-nonowner")
     context.close()
 

@@ -1,14 +1,14 @@
 // @ts-nocheck
+import { orb } from "./chat-orb";
 import { changed, el, sources } from "./chat-screen";
 import { GLIDE, motion } from "../shared/motion";
 import { feelPress, feelSlide } from "../shared/telegram";
 import { closeMic, level, listen, openMic, quiet, speak, wake } from "../shared/voice";
-// 음성 모드. 별 하나가 상태(`phase`)를 보인다. 듣는 동안(`hear`)과 답하는 동안(`speak`)에는 소리 크기에 맞춰 커지고, 처리하는 동안(`think`)에는 돌고, 쉬는 동안(`rest`)에는 흐리다.
-// 화면이 없으면 별을 가운데 크게 두고 그 아래에 글을 쓴다. 화면을 보는 동안에는 별이 아래 줄로 내려가고, 글은 화면과 아래 줄 사이에 쓴다.
-// 넘기는 화면은 왼쪽부터 새것이다. 새 화면은 왼쪽에서 들어오고 보던 화면은 오른쪽으로 나간다. 이 화면을 연 뒤 띄운 화면이 없는 동안에는 별을 맨 왼쪽 자리로 세어, 지난 화면에서 되돌아올 수 있다.
+// 음성 모드. 빛 덩어리(`chat-orb.ts`) 하나가 상태(`phase`)를 보인다. 듣는 동안(`hear`)과 답하는 동안(`speak`)에는 소리 크기에 맞춰 일렁이고, 처리하는 동안(`think`)에는 빠르게 휘돌고, 쉬는 동안(`rest`)에는 흐리다.
+// 화면이 없으면 빛 덩어리를 가운데 크게 두고 그 아래에 글을 쓴다. 화면을 보는 동안에는 빛 덩어리가 아래 줄로 내려가고, 글은 화면과 아래 줄 사이에 쓴다.
+// 넘기는 화면은 왼쪽부터 새것이다. 새 화면은 왼쪽에서 들어오고 보던 화면은 오른쪽으로 나간다. 이 화면을 연 뒤 띄운 화면이 없는 동안에는 빛 덩어리를 맨 왼쪽 자리로 세어, 지난 화면에서 되돌아올 수 있다.
 const LABEL = { rest: "말하기", hear: "듣고 있어요. 누르면 보내요", think: "처리하고 있어요", speak: "답하고 있어요. 누르면 멈추고 들어요" };
 const KEYS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h18V18H3zM6.5 10h.2M10.1 10h.2M13.7 10h.2M17.3 10h.2M6.5 14.3h.2M9.5 14.3h5M17.3 14.3h.2"/></svg>';
-const STAR = '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="chat-ink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="var(--index)"/><stop offset="1" stop-color="var(--index-to)"/></linearGradient></defs><path d="M50 2C53.5 35 65 46.5 98 50 65 53.5 53.5 65 50 98 46.5 65 35 53.5 2 50 35 46.5 46.5 35 50 2Z" fill="url(#chat-ink)"/></svg>';
 const TROUBLE = {
   NotAllowedError: "마이크를 쓸 수 없어요. 휴대폰 설정의 텔레그램에서 마이크를 켠 뒤 다시 시도해 주세요.",
   NotFoundError: "이 기기에서 마이크를 찾지 못했어요. 마이크를 연결한 뒤 다시 시도해 주세요.",
@@ -25,7 +25,7 @@ const base64 = (blob) => new Promise((done, fail) => {
 const SLOP = 8, FAR = .25, FAST = .4;
 
 export function voiceMode(core, page, signal, turn) {
-  const deck = el("div", "chat-screens"), dots = el("div", "chat-dots"), words = el("div", "chat-words"), star = el("button", "chat-star", { type: "button", innerHTML: `<i></i>${STAR}` });
+  const deck = el("div", "chat-screens"), dots = el("div", "chat-dots"), words = el("div", "chat-words"), light = orb(level), ball = light.node;
   const box = el("div", "chat-voice"), keys = el("button", "chat-tool", { type: "button", innerHTML: KEYS });
   words.setAttribute("aria-live", "polite");
   keys.setAttribute("aria-label", "글로 대화하기");
@@ -33,16 +33,11 @@ export function voiceMode(core, page, signal, turn) {
   box.append(deck, dots, words);
 
   // `step`은 듣기나 말하기가 바뀔 때마다 하나 늘어, 앞 단계에서 기다리던 일이 늦게 끝나도 지금 단계를 바꾸지 않게 한다.
-  let on = false, phase = "rest", step = 0, ear = null, mouth = null, allowed = null, trouble = "", frame = 0;
+  let on = false, phase = "rest", step = 0, ear = null, mouth = null, allowed = null, trouble = "";
   const set = (name) => {
     phase = name;
-    star.dataset.phase = name;
-    star.setAttribute("aria-label", LABEL[name]);
-    cancelAnimationFrame(frame);
-    star.style.setProperty("--level", 0);
-    if (motion.matches || (name !== "hear" && name !== "speak")) return;
-    const beat = () => { star.style.setProperty("--level", level().toFixed(3)); frame = requestAnimationFrame(beat); };
-    beat();
+    light.set(name);
+    ball.setAttribute("aria-label", LABEL[name]);
   };
   const hush = () => {
     step += 1;
@@ -80,7 +75,7 @@ export function voiceMode(core, page, signal, turn) {
     wake();
     hear();
   };
-  star.addEventListener("click", () => {
+  ball.addEventListener("click", () => {
     if (phase === "think") return;
     feelPress();
     if (phase === "hear") ear.send(); else tap();
@@ -108,7 +103,7 @@ export function voiceMode(core, page, signal, turn) {
     if (trouble) ask(trouble, tap);
   };
 
-  // 화면 넘기기. `seen`은 보는 화면의 번호이고, 별을 보는 동안에는 `null`이다.
+  // 화면 넘기기. `seen`은 보는 화면의 번호이고, 빛 덩어리를 보는 동안에는 `null`이다.
   const slides = new Map();
   let seen = null, fresh = false, drag = null, moved = false, timer = 0;
   const spot = (id) => core.deck.indexOf(id);
@@ -144,14 +139,14 @@ export function voiceMode(core, page, signal, turn) {
     timer = setTimeout(still, motion.matches ? 0 : GLIDE + 40);
     mark();
   };
-  // 넘길 화면이 둘 이상이거나 별을 보는 동안 지난 화면이 있으면 점을 둔다. 별의 자리는 별 모양이다.
+  // 넘길 화면이 둘 이상이거나 빛 덩어리를 보는 동안 지난 화면이 있으면 점을 둔다. 빛 덩어리의 점은 그라데이션으로 칠한다.
   const mark = () => {
     const stops = [...(fresh ? [] : [null]), ...core.deck];
     dots.hidden = stops.length < 2;
     dots.replaceChildren(...stops.map((id) => {
       const dot = el("button", id === seen ? "on" : "", { type: "button" });
-      dot.setAttribute("aria-label", id === null ? "별 보기" : `화면 보기: ${core.screens.get(id).title}`);
-      dot.classList.toggle("star", id === null);
+      dot.setAttribute("aria-label", id === null ? "말하기 보기" : `화면 보기: ${core.screens.get(id).title}`);
+      dot.classList.toggle("orb", id === null);
       dot.addEventListener("click", () => { if (id !== seen) { feelSlide(); go(id, stops.indexOf(id) < stops.indexOf(seen) ? -1 : 1); } });
       return dot;
     }));
@@ -219,14 +214,15 @@ export function voiceMode(core, page, signal, turn) {
   };
   set("rest");
   return {
-    voice: true, nodes: [box, star], tools: [el("span"), keys], draw,
+    voice: true, nodes: [box, ball], tools: [el("span"), keys], draw,
     // 대화를 열면 마이크 허용을 묻고, 대화를 여는 요청이 끝나면 듣는다. 글 모드에서 바꿨으면 바로 듣는다.
     enter: (first) => {
       on = true;
+      light.play();
       page.classList.toggle("wide", seen === null);
       if (first) allowed = openMic().then(() => {}, () => {}); else if (core.busy()) set("think"); else hear();
     },
-    leave: () => { on = false; hush(); quiet(); set("rest"); page.classList.remove("wide"); },
+    leave: () => { on = false; light.rest(); hush(); quiet(); set("rest"); page.classList.remove("wide"); },
     hide: () => {
       if (phase === "speak") core.run.mute = true;
       if (phase === "think") return;

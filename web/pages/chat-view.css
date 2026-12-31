@@ -10,24 +10,18 @@
 .chat-row button.back svg { width: 9px; height: 16px; margin-right: 2px; }
 .chat-tool { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .06); color: var(--text); }
 .chat-tool svg { width: 23px; height: 23px; }
-.chat-page svg:not(.chat-star svg) { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.chat-page svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .chat-page button:disabled { cursor: default; }
 .chat-again { padding: 8px 14px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
 
-/* 음성 모드. 화면이 없으면(`wide`) 별을 가운데 크게 두고, 화면을 보는 동안에는 아래 줄 가운데로 내린다. */
+/* 음성 모드. 화면이 없으면(`wide`) 빛 덩어리(`chat-orb.ts`)를 가운데 크게 두고, 화면을 보는 동안에는 아래 줄 가운데로 내린다. 캔버스는 번지는 빛까지 담으므로 단추보다 크다. */
 .chat-voice { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.chat-star { position: absolute; left: 50%; top: calc(100% - var(--foot) - 48px); width: 48px; height: 48px; margin-left: -24px; padding: 0; border: 0; background: none; }
-.wide .chat-star { top: 24%; width: 176px; height: 176px; margin-left: -88px; }
-.chat-page .chat-star { transition: top var(--glide), width var(--glide), height var(--glide), margin var(--glide); }
-.chat-star i { position: absolute; inset: -34%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--index-to) 60%, transparent), color-mix(in srgb, var(--index) 22%, transparent) 45%, transparent 72%);
-               opacity: 0; transform: scale(calc(.72 + var(--level) * .5)); transition: opacity .4s ease; }
-.chat-star svg { position: relative; display: block; width: 100%; height: 100%; transform: scale(calc(.8 + var(--level) * .3)); transition: opacity .4s ease; }
-.chat-star[data-phase="rest"] svg { opacity: .42; }
-.chat-star[data-phase="hear"] i { opacity: .55; }
-.chat-star[data-phase="speak"] i { opacity: 1; }
-.chat-star[data-phase="think"] i { opacity: .3; }
-.chat-star[data-phase="think"] svg { animation: chat-think 1.5s cubic-bezier(.6, 0, .3, 1) infinite; }
-@keyframes chat-think { from { transform: scale(.66); } 50% { transform: scale(.78) rotate(45deg); } to { transform: scale(.66) rotate(90deg); } }
+.chat-orb { position: absolute; left: 50%; top: calc(100% - var(--foot) - 48px); width: 48px; height: 48px; margin-left: -24px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.wide .chat-orb { top: 22%; width: 200px; height: 200px; margin-left: -100px; }
+.chat-page .chat-orb { transition: top var(--glide), width var(--glide), height var(--glide), margin var(--glide); }
+.chat-orb canvas { position: absolute; left: -35%; top: -35%; width: 170%; height: 170%; pointer-events: none; }
+.chat-orb.plain { background: radial-gradient(circle at 32% 26%, #fff, var(--index) 34%, var(--index-to) 72%, color-mix(in srgb, var(--index) 40%, var(--bg))); }
+.chat-orb.plain[data-phase="rest"] { opacity: .5; }
 .chat-screens { position: relative; flex: 1; min-height: 0; overflow: hidden; user-select: none; -webkit-user-select: none; }
 .wide .chat-screens { display: none; }
 .chat-slide { position: absolute; inset: 0; padding: 18px var(--gutter) 24px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
@@ -39,12 +33,13 @@
 .chat-dots[hidden] { display: none; }
 .chat-dots button { display: grid; place-items: center; width: 16px; height: 24px; padding: 0; border: 0; background: none; }
 .chat-dots button::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--line); transition: background .2s ease; }
-.chat-dots button.star::before { width: 11px; height: 11px; border-radius: 0; background: var(--dim); -webkit-mask: var(--star) center / contain no-repeat; mask: var(--star) center / contain no-repeat; }
+.chat-dots button.orb::before { width: 9px; height: 9px; background: linear-gradient(135deg, var(--index), var(--index-to)); opacity: .5; }
 .chat-dots button.on::before { background: var(--accent); }
+.chat-dots button.orb.on::before { background: linear-gradient(135deg, var(--index), var(--index-to)); opacity: 1; }
 .wide .chat-dots { order: 2; margin-bottom: 14px; }
 .chat-words { flex: none; max-height: 34%; padding: 4px var(--gutter) 12px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 .chat-words:empty { display: none; }
-.wide .chat-words { flex: 1; min-height: 0; max-height: none; margin-top: calc(24vh + 156px - var(--top-inset)); text-align: center; text-wrap: balance; }
+.wide .chat-words { flex: 1; min-height: 0; max-height: none; margin-top: calc(22vh + 236px - var(--top-inset)); text-align: center; text-wrap: balance; }
 .wide .chat-words:empty { display: block; }
 .chat-words p { margin: 0 0 6px; white-space: pre-line; }
 .chat-words .heard { color: var(--dim); font-size: 13.5px; line-height: 1.5; }
@@ -88,6 +83,7 @@
 .chat-list .note { margin: 0 0 8px; color: var(--hint); font-size: 14px; }
 .chat-list .wait { display: flex; align-items: center; gap: 9px; color: var(--hint); font-size: 14.5px; }
 .chat-list .wait i { flex: none; width: 17px; height: 17px; background: linear-gradient(135deg, var(--index), var(--index-to)); -webkit-mask: var(--star) center / contain no-repeat; mask: var(--star) center / contain no-repeat; animation: chat-think 1.5s cubic-bezier(.6, 0, .3, 1) infinite; }
+@keyframes chat-think { from { transform: scale(.82); } 50% { transform: scale(1) rotate(45deg); } to { transform: scale(.82) rotate(90deg); } }
 .chat-brief { flex: none; margin: 0 var(--gutter) 10px; padding: 11px 14px; border-radius: 12px; background: #26272c; color: var(--text); font-size: 14px; line-height: 1.5; }
 .chat-brief[hidden] { display: none; }
 /* 글씨가 16px보다 작으면 iOS가 칸을 누를 때 화면을 키운다. 칸은 다섯 줄까지 늘어난다. */
@@ -153,6 +149,6 @@
 /* 화면 안의 글을 밀어도 화면이 넘어가게, 그림의 손길은 화면이 받는다. */
 .a2ui .sheet { display: block; width: 100%; border: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .chat-page .chat-star, .chat-page .chat-star *, .chat-screens.move .chat-slide { transition: none; }
-  .chat-star[data-phase="think"] svg, .chat-list .wait i { animation: none; }
+  .chat-page .chat-orb, .chat-screens.move .chat-slide { transition: none; }
+  .chat-list .wait i { animation: none; }
 }
