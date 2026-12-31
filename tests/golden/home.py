@@ -52,9 +52,9 @@ LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySele
 def tight(server):
     """미납·잔고 부족 알림, 아홉 자리 금액, 긴 이름을 넣은 홈 값."""
     value = server.home
-    value["notices"] = [{"id": "n-unpaid", "kind": "unpaid", "text": "카드 하나 대금 498,200원이 결제일에 다 빠져나가지 않았어요. 남은 금액은 120,000원이에요.", "date": "2026-11-16", "amount": 120000},
-                        {"id": "n-short", "kind": "short", "text": "11월 25일 카드 하나 대금보다 생활비 통장 잔고가 적어요.", "date": "2026-11-25", "amount": 123456789, "group": "g-x1"},
-                        {"id": "n-stale", "kind": "stale", "text": "카드 하나의 값이 사흘 넘게 들어오지 않았어요."}]
+    value["notices"] = [{"id": "n-unpaid", "kind": "unpaid", "text": "카드 하나 대금 498,200원이 결제일에 다 빠져나가지 않았어요. 남은 금액은 120,000원이에요.", "date": "2026-11-16", "at": "2026-11-17T00:03:12+09:00"},
+                        {"id": "n-short", "kind": "short", "text": "11월 25일 카드 하나 대금보다 생활비 통장 잔고가 적어요.", "date": "2026-11-25", "at": "2026-11-20T09:13:05+09:00"},
+                        {"id": "n-stale", "kind": "stale", "text": "카드 하나의 값이 사흘 넘게 들어오지 않았어요.", "date": "2026-11-12", "at": "2026-11-20T00:03:09+09:00"}]
     value["accounts"][0]["balance"], value["cards"][0]["unpaid"], value["upcoming"][0]["amount"] = 1234567890, 123456789, 123456789
     value["entries"] += [{"id": "x1", "date": "2026-11-11", "time": "11:11", "kind": "spend", "source": "c1", "name": "이름이 아주 길어서 한 줄에 다 들어가지 않는 가맹점", "category": "확인 필요", "item": "이름이 아주 길어서 한 줄에 다 들어가지 않는 산 물건 이름 외 12개", "amount": 123456789, "group": "g-x1"},
                          {"id": "x2", "date": "2026-11-11", "time": "11:12", "kind": "income", "source": "a1", "name": "큰 입금", "category": "기타 수입", "item": "", "amount": 987654321, "group": "g-x2"}]
@@ -531,7 +531,7 @@ def monthly(t: Bench) -> None:
     cycles.nth(1).click()
     dues = rows(page, ".home-regulars")
     small = page.locator(".home-regulars .asset-item").nth(1).locator("small").all_inner_texts()
-    t.check("정기 지출 항목은 주기마다 건수와 합계를 쓴다", title.inner_text() == "11월 전체" and marks == ["매월 2건 · 850,000원", "매년 1건"], marks)
+    t.check("정기 지출 항목은 주기마다 건수와 합계를 쓴다", title.inner_text() == "11월 전체" and marks == ["매월 2건\n850,000원", "매년 1건"] and look(".home-regulars .cycle small") == look(".ledger .asset-item small"), marks)
     t.check("정기 지출 항목마다 결제일과 종료일, 계좌를 쓴다", dues == {"정기 상대 하나": "−700,000원", "나누어 내는 물건": "−150,000원", "해마다 내는 회비": "금액 모름"} and small == ["매월 30일 · 2027.2.1까지", "저축 통장"], (dues, small))
     t.shot(page, "regulars-open-390", True)
     cycles.nth(0).click()
@@ -604,6 +604,8 @@ def alerts(t: Bench) -> None:
     t.check("홈에는 투자 알림이 없다", "게이트" not in page.locator(".page.home").inner_text())
     order = [top(selector) for selector in (".home .asset-head", ".asset-more", ".home-assets .notices", ".home .month", ".home-day", ".home .plans", ".home-trades", ".home .asset-trades")]
     t.check("은행·카드 알림은 내 자산 아래에 있다", order == sorted(order) and page.locator(".home-assets .trade.gate").count() == 3 and "남은 금액은 120,000원이에요" in page.locator(".home-assets .notices").inner_text(), order)
+    times = ["11/17 00:03", "11/20 09:13", "11/20 00:03"]
+    t.check("은행·카드 알림 카드의 오른쪽에는 알림이 나타난 날짜와 시각만 쓴다", page.locator(".home-assets .notices .day").all_inner_texts() == times, page.locator(".home-assets .notices .day").all_inner_texts())
     fresh = lambda: "new" in page.locator(".alert-bell").get_attribute("class").split()
     t.check("읽지 않은 알림이 있으면 알림 단추에 빨간 점", fresh() and page.locator(".alert-bell").get_attribute("aria-label") == "알림, 읽지 않은 알림 있음")
     t.shot(page, "bell-390")
@@ -615,6 +617,8 @@ def alerts(t: Bench) -> None:
     titles = pick.locator("h3").all_inner_texts()
     t.check("종 단추는 문서를 다시 열지 않고 알림 화면을 연다", page.evaluate("window.__same") == 1 and page.locator("#issue-bar").inner_text() == "알림" and not any("app.html" in request.url for request in page.requests[asked:]))
     t.check("은행·카드 알림, 투자 알림, 일정 제안, 오래된 값 순서", titles[:2] == ["카드 대금 미납", "잔고 부족"] and titles[-3:] == ["일정 제안", "일정 제안", "오래된 값"] and "옵티마이저 게이트" in titles and "조건부 게이트" in titles, titles)
+    ages = pick.locator(".age").all_inner_texts()
+    t.check("알림 화면에도 같은 날짜와 시각을 쓴다", ages[:2] + ages[-1:] == times and not any("." in age for age in ages), ages)
     t.check("투자 알림에는 지수 이름이 붙는다", pick.filter(has_text="옵티마이저 게이트").locator(".ticker").all_inner_texts() == ["나스닥"] and pick.filter(has_text="조건부 게이트").locator(".ticker").all_inner_texts() == ["바이오"])
     capture.settle(page)
     line = pick.nth(1).evaluate("(node) => [getComputedStyle(node).borderTopWidth, getComputedStyle(node).backgroundColor]")
@@ -675,7 +679,7 @@ def alerts(t: Bench) -> None:
             capture.settle(page)
     t.check("다 읽으면 빨간 점이 없다", not fresh() and page.locator(".alert-bell").get_attribute("aria-label") == "알림")
     t.check("읽은 기록에는 알림의 번호만 있다", "미납" not in stored(page) and "498,200" not in stored(page))
-    server.home["notices"].append({"id": "n-new", "kind": "short", "text": "새로 생긴 알림이에요.", "date": "2026-11-26", "amount": 1000})
+    server.home["notices"].append({"id": "n-new", "kind": "short", "text": "새로 생긴 알림이에요.", "date": "2026-11-26", "at": "2026-11-21T08:03:00+09:00"})
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
     t.check("새 알림이 오면 빨간 점이 다시 붙는다", fresh())
