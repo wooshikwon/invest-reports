@@ -23,7 +23,7 @@
 - 자산 상세 내역 화면의 달력 단추는 거래 내역 화면과 같은 달력 상자를 연다. 하루나 기간, 한 달 전체를 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
 - 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
 - 제안의 승인과 거절, 분류 고르기, 메모는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
-- 홈의 라이프 절은 어젯밤 수면, 이번 주 운동, 이번 주 술을 쓰고, 칸을 누르면 라이프 페이지를 연다. 라이프 페이지는 몸 상태의 글과 갈래, 수면과 운동의 값, 그림, 기록을 보이고, 기록이 없는 밤과 날은 비운다. 몸 상태의 갈래는 단추를 누르거나 옆으로 밀어 넘긴다. 두 페이지는 홈 값을 한 번만 받는다.
+- 홈의 라이프 절은 어젯밤 수면, 이번 주 운동, 이번 주 술을 쓰고, 칸을 누르면 라이프 페이지를 연다. 라이프 페이지는 맨 위에 라이프 요약과 제안을 두고, 몸 상태의 갈래, 수면과 운동의 값, 그림, 기록을 보이고, 기록이 없는 밤과 날은 비운다. 몸 상태의 갈래는 단추를 누르거나 옆으로 밀어 넘긴다. 두 페이지는 홈 값을 한 번만 받는다.
 - 라이프 페이지의 식사와 술 절은 이번 주 술 마신 날수와 요일, 최근 식사 다섯 개를 보인다. 식사 상자에서 적고 고치고 지운 값은 `meal`로 보낸다. 상자는 메모 상자처럼 일부만 보냈으면 남은 것만 다시 보내고, 저장하지 않고 닫을 때 묻는다. 식사와 사람, 사진은 기기에 남지 않는다.
 - 라이프 페이지의 사람 절은 챙기는 사람 다섯 명의 이름, 마지막으로 만난 날, 가장 가까운 약속이나 생일을 보인다. 정한 간격보다 오래 만나지 못한 사람에는 배지를 단다. 사람 상자는 카카오톡 친구와 만난 적 있는 사람을 이름으로 찾아 고르거나 적은 이름을 그대로 쓰고, 채운 칸이나 바꾼 칸만 보낸다. 홈의 라이프 절에는 가장 가까운 생일이나 약속 한 칸을 둔다. `people`이 없는 홈 값에는 두 곳 모두 없다. 사람과 친구는 기기에 남지 않는다.
 - 걸리는 시간을 아는 일정 아래에는 나갈 시각을 쓰고, 누르면 카카오맵을 연다. 일정이 시작하면 사라진다.
@@ -708,6 +708,16 @@ def checks(t: Bench) -> None:
     t.check("지난 날에 한 일", "체크리스트 2/2" in day.inner_text() and "했어요" not in day.inner_text(), day.inner_text())
     page.locator('.home [data-day="2026-11-20"]').click()
     t.check("오지 않은 날에는 체크리스트가 없다", "체크리스트" not in day.inner_text(), day.inner_text())
+    context.close()
+
+    server, context, page = t.open(setup=lambda server: server.home["events"].append({"date": "2026-11-20", "time": "", "title": "대금 납부", "place": "", "state": "open"}))
+    day = page.locator(".home-day")
+    page.locator('.home [data-day="2026-11-20"]').click()
+    day.locator(".task", has_text="대금 납부").click()
+    capture.settle(page)
+    t.check("앞날의 할 일을 끝내면 오늘 한 일로 옮기고 알린다", "대금 납부" not in day.inner_text() and page.locator(".toast").inner_text() == "오늘 한 일로 옮겼어요", (day.inner_text(), page.locator(".toast").all_inner_texts()))
+    page.locator(f'.home [data-day="{fixtures.TODAY}"]').click()
+    t.check("옮긴 일은 오늘에 체크된 채로 있다", day.locator(".task", has_text="대금 납부").get_attribute("aria-checked") == "true", day.inner_text())
     context.close()
 
 
@@ -3433,7 +3443,7 @@ def advised(server) -> None:
 
 def untold(server) -> None:
     """글을 쓴 지 오래돼 판정만 있는 홈 값."""
-    server.home["life"]["body"] |= {"at": "", "text": "", "todo": []}
+    server.home["life"]["body"] |= {"at": "", "lead": "", "text": "", "todo": []}
 
 
 def body(t: Bench) -> None:
@@ -3446,7 +3456,8 @@ def body(t: Bench) -> None:
     t.check("몸 상태는 수면 위에 있다", heads == ["몸 상태", "수면", "운동", "식사와 술"], heads)
     text = page.locator(".page.life").inner_text().split("\n수면\n")[0]
     order = page.evaluate("[...document.querySelector('.page.life').children].slice(0, 6).map((n) => n.className || n.localName)")
-    t.check("요약과 해볼 일을 갈래 위에 한 번만 쓰고, 병원 안내와 기록이 모자란 지표는 쓰지 않는다", "활동은 4주 전보다 줄었어요." in text and order == ["h2", "life-text", "mark", "ul", "life-parts", "h2"] and page.locator(".life > ul li").count() == 2 and "기록이 모자란" not in text and "유산소 체력" not in text, (order, text))
+    said = page.locator(".life > .brief").inner_text().split("\n")
+    t.check("요약과 제안을 몸 상태 위의 카드에 한 번만 쓰고, 병원 안내와 기록이 모자란 지표는 쓰지 않는다", [line for line in said if line][:4] == ["라이프 요약", "11/19 10:03", "잠은 충분했고, 활동은 4주 전보다 줄었어요.", "쉴 때 심박수가 평소보다 높아요. 호흡은 평소와 비슷해요."] and text.count("제안") == 1 and order == ["brief", "h2", "life-parts", "h2", "life-sum", "mark"] and page.locator(".life > .brief li").count() == 2 and "기록이 모자란" not in text and "유산소 체력" not in text, (order, text))
     t.check("판정한 지표가 있는 갈래를 단추로 나누고, 살펴볼 갈래에만 점을 찍는다", page.locator(".life-parts .tabs button").all_inner_texts() == ["심장", "호흡", "활동", "수면"]
             and page.locator(".life-parts .tabs button:has(i)").evaluate_all("(list) => list.map((n) => n.dataset.part)") == ["heart", "active"], page.locator(".life-parts .tabs").inner_text())
     t.check("갈래를 열면 살펴볼 지표를 골라 그림 하나로 보인다", page.evaluate(PICKED) == ["심장", "쉴 때 심박수"] and part(0).locator("svg").count() == 1, page.evaluate(PICKED))
@@ -3472,7 +3483,7 @@ def body(t: Bench) -> None:
     server.home["life"]["body"]["text"] = "새로 쓴 글이에요."
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("새 값을 받아도 고른 갈래와 지표는 그대로 있다", "새로 쓴 글이에요." in page.locator(".life-text").first.inner_text() and page.evaluate(PICKED) == ["심장", "걸을 때 심박수"], (page.locator(".life-text").first.inner_text(), page.evaluate(PICKED)))
+    t.check("새 값을 받아도 고른 갈래와 지표는 그대로 있다", "새로 쓴 글이에요." in page.locator(".life > .brief").inner_text() and page.evaluate(PICKED) == ["심장", "걸을 때 심박수"], (page.locator(".life > .brief").inner_text(), page.evaluate(PICKED)))
     page.locator('[data-part="sleep"]').click()
     capture.settle(page, 700)
     t.check("다른 갈래를 열면 그 갈래의 앞선 지표를 고르고, 한 시간이 넘는 시간은 시간과 분으로 쓴다", page.evaluate(PICKED) == ["수면", "깊은 잠"] and "평소 48분~1시간 4분" in part(3).locator(".metric").inner_text()
@@ -3481,13 +3492,13 @@ def body(t: Bench) -> None:
 
     server, context, page = t.open(setup=untold)
     capture.turn(page, "라이프")
-    t.check("글이 없으면 판정한 지표만 보인다", page.locator(".life-text, .life > ul").count() == 0 and page.locator(".life-part").count() == 4, page.locator(".life-parts").inner_text())
+    t.check("글이 없으면 판정한 지표만 보인다", page.locator(".life > .brief").count() == 0 and page.locator(".life-part").count() == 4, page.locator(".life-parts").inner_text())
     context.close()
 
     server, context, page = t.open(setup=advised)
     capture.turn(page, "라이프")
     order = page.evaluate("[...document.querySelector('.page.life').children].slice(0, 6).map((n) => n.className || n.localName)")
-    t.check("병원 안내는 요약 바로 아래에 있다", order == ["h2", "life-text", "trade gate", "mark", "ul", "life-parts"] and "병원에서 확인해 보세요." in page.locator(".life > .gate").inner_text(), order)
+    t.check("병원 안내는 요약 바로 아래에 있다", order[:4] == ["brief", "trade gate", "h2", "life-parts"] and "병원에서 확인해 보세요." in page.locator(".life > .gate").inner_text(), order)
     context.close()
 
     server, context, page = t.open(setup=without("body"))

@@ -136,9 +136,9 @@ export function lifePage(page, feed) {
     if (!heard) page.innerHTML = `<p class="status">${WAITING}</p>${tail}`;
     else {
       const night = sleep.nights.find((n) => n.date === today && n.minutes != null), week = move.weeks.at(-1), kinds = move.kinds.filter((kind) => move.weeks.some((one) => one.minutes[kind]));
-      const written = body.at.slice(0, 10);
-      page.innerHTML = `<h2>몸 상태${written && written !== today ? `<time>${slashDay(written)}</time>` : ""}</h2>${body.text ? `<p class="life-text">${assetText(body.text)}</p>` : ""}${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}`
-        + `${body.todo.length ? `<mark>해볼 일</mark><ul>${body.todo.map((todo) => `<li>${assetText(todo)}</li>`).join("")}</ul>` : ""}<div class="life-parts"></div>`
+      page.innerHTML = (body.lead ? `<div class="brief"><h3>라이프 요약<time>${slashDay(body.at.slice(0, 10))} ${body.at.slice(11, 16)}</time></h3><p>${assetText(body.lead)}</p><p class="more">${assetText(body.text)}</p>`
+        + `${body.todo.length ? `<h4>제안</h4><ul>${body.todo.map((todo) => `<li>${assetText(todo)}</li>`).join("")}</ul>` : ""}</div>` : "")
+        + `${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}<h2>몸 상태</h2><div class="life-parts"></div>`
         + `<h2>수면</h2><div class="life-sum">${night ? `<b>${hours(night.minutes)}</b><span>${night.start} ~ ${night.end}</span>` : '<b class="none">기록 없음</b>'}</div>`
         + `<mark>2주 동안 잠든 시각과 깬 시각</mark><div class="life-figure beds"></div>`
         + `<h2>운동</h2><div class="life-sum"><b>${moved(week)}분</b><span>이번 주 목표 ${goal.move}분</span><span>근력 ${week.strength}번 / ${goal.strength}번</span></div>`

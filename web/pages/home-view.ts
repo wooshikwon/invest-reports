@@ -708,7 +708,11 @@ export function homePage(page, feed) {
       const { date, time, title, state } = last.data[ticked.dataset.kind][+ticked.dataset.check];
       ticked.classList.add("busy");
       ticked.closest(".task").classList.toggle("on", state !== "done");
-      return send({ action: "check", date, time, title, done: state !== "done" }).then(() => ticked.isConnected && dayView());
+      // 앞날의 할 일을 끝내면 서버가 오늘 한 일로 옮긴다.
+      return send({ action: "check", date, time, title, done: state !== "done" }).then(() => {
+        if (ticked.isConnected) dayView();
+        if (state !== "done" && date > seoulToday() && !last.data.events.some((e) => e.date === date && e.time === time && e.title === title)) toast("오늘 한 일로 옮겼어요");
+      });
     }
     const row = hit("[data-entry]");
     if (row) {

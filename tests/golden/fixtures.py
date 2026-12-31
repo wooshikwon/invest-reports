@@ -271,7 +271,7 @@ def life_body(dates: list) -> dict:
         days = [None if usual is None or n in (4, 13, 14, 22) or n == 27 and part != "sleep" else round((value if n > 20 else (low + high) / 2) + (high - low) * (n * 7 % 5 - 2) / 5, 1) for n in range(28)]
         return {"id": id, "name": name, "unit": unit, "value": value, "usual": usual, "state": state, "care": id in BODY_CARE, "out": 5 if state in ("high", "low") else 0,
                 "change": change, "before": before, "after": after, "last": max((date for date, day in zip(dates, days) if day is not None), default=""), "days": days}
-    return {"at": f"{TODAY}T10:03:00+09:00", "text": "쉴 때 심박수가 평소보다 높고, 활동은 4주 전보다 줄었어요. 호흡은 평소와 비슷해요.", "todo": ["오늘은 조금 일찍 누워 보세요.", "점심을 먹고 가볍게 걸어 보세요."], "doctor": "", "dates": dates,
+    return {"at": f"{TODAY}T10:03:00+09:00", "lead": "잠은 충분했고, 활동은 4주 전보다 줄었어요.", "text": "쉴 때 심박수가 평소보다 높아요. 호흡은 평소와 비슷해요.", "todo": ["오늘은 조금 일찍 누워 보세요.", "점심을 먹고 가볍게 걸어 보세요."], "doctor": "", "dates": dates,
             "parts": [{"id": id, "name": name, "text": text, "items": [item(id, *row) for row in items]} for id, (name, text, items) in BODY.items()]}
 
 
@@ -348,7 +348,7 @@ def life_empty() -> dict:
     for week in value["move"]["weeks"]:
         week |= {"minutes": {}, "strength": 0}
     value["sleep"] |= {"usual": None, "steady": None, "before": None}
-    value["body"] |= {"at": "", "text": "", "todo": []}
+    value["body"] |= {"at": "", "lead": "", "text": "", "todo": []}
     for part in value["body"]["parts"]:
         part["text"] = ""
         for item in part["items"]:
@@ -872,6 +872,8 @@ def home_act(kept: dict, body: str) -> dict:
     elif asked["action"] == "check":
         found = next(c for c in kept["checks"] + kept["events"] if (c["date"], c["time"], c["title"]) == (asked["date"], asked["time"], asked["title"]))
         found["state"] = "done" if asked["done"] else "open" if asked["date"] == TODAY else "missed"
+        if asked["done"]:
+            found["date"] = min(asked["date"], TODAY)     # 앞날의 할 일은 오늘 한 일이 된다
         if "schedules" in kept:
             kept["done"] = [one for one in kept["done"] if one != [asked["date"], found["id"]]] + [[asked["date"], found["id"]]] * asked["done"]
     elif asked["action"] == "memo":
