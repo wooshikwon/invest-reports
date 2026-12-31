@@ -6,13 +6,14 @@
 - 투자 페이지의 내 투자는 고른 지수의 평가금 합계와 총자산 대비 비중을 쓴다. 홈 값을 받지 못하면 비중 대신 그 사실을 쓴다.
 - 홈의 내 자산은 총자산이다. 항목은 접혀 있고, 자세히 보기를 누르면 펼친다. 총자산은 은행 잔고, 증권 평가액, 증권 현금의 합이고, 항목마다 세부 금액의 합이 그 항목의 금액이다. 카드 사용액 빼기는 카드 미결제액만큼 총자산을 줄이고 그 항목을 흐리게 하며 다시 열어도 남는다. 계좌 요약을 받지 못하면 합계 대신 은행과 카드 항목만 쓴다. 금액 단위와 가리기는 홈과 투자 페이지가 함께 바뀐다. 은행·카드 알림은 내 자산 아래에 있다.
 - 홈에는 지수 단추와 화면 위에 붙는 시세가 없고, 다른 페이지에는 있다.
-- 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림을 한 목록에 쓴다. 누르면 자산 상세 내역 화면과 그 지수의 거래 내역 화면을 연다. 투자 페이지에서 끈 투자 알림도 목록에 남는다. 누른 알림은 흐려지고, 읽지 않은 알림이 있는 동안 알림 단추에 빨간 점이 있다. 본인이 아니면 알림 설정만 있다.
+- 머리 상자의 알림 단추는 알림 화면을 연다. 본인에게는 알림과 설정 두 탭이 있고, 알림 탭은 은행·카드 알림과 두 지수의 투자 알림, 일정 제안을 한 목록에 쓴다. 누르면 자산 상세 내역 화면, 그 지수의 거래 내역 화면, 그 날짜를 고른 홈을 연다. 투자 페이지에서 끈 투자 알림도 목록에 남는다. 누른 알림은 흐려지고, 읽지 않은 알림이 있는 동안 알림 단추에 빨간 점이 있다. 본인이 아니면 알림 설정만 있다.
 - 거래 상자는 화면의 60%를 넘지 않고, 띄운 동안 뒤의 페이지는 움직이지 않는다.
 - 자산 상세 내역 단추는 보던 달의 자산 상세 내역 화면을 열고, 뒤로 가면 보던 달의 홈으로 돌아온다. 자산 상세 내역 화면은 달을 넘기며 그림 카드 세 장과 거래를 보인다. 마지막 절의 정기 지출 항목은 어느 달에서나 같다.
 - 지수 밖 종목은 나스닥 화면의 상세 보유 종목에만 있고, 지수 금액에 들어가지 않는다.
 - 홈 서버가 500·503·504를 답하면 이유와 다시 시도 단추를 쓰고, 답을 되찾으면 홈을 그린다. 그린 뒤에 끊기면 그린 값 위에 그 사실과 값의 시각을 쓴다.
-- 달력은 달을 넘기고, 달마다 주의 수가 달라도 높이가 같다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓴다. 거래가 없는 달은 빈 안내를 쓴다.
-- 최근 거래 절은 고른 날짜와 관계없이 새 거래부터 다섯 건을 보인다. 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
+- 홈의 달력은 주를 넘긴다. 누른 날짜의 체크리스트와 일정을 시각 순서로 쓰고, 그 아래에 일정 제안을 알림 카드로 둔다. 거래 절은 누른 날짜의 거래와 거래 예정만 보인다.
+- 자산 상세 내역 화면의 달력은 달을 넘기고, 달마다 주의 수가 달라도 높이가 같다. 날짜나 기간을 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
+- 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
 - 제안의 승인과 거절, 분류 고르기, 메모는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
 - 폭 360px와 390px에서 가로로 넘치는 요소, 접힌 단추 글씨, 잘린 금액이 없다.
 """
@@ -280,8 +281,8 @@ def calendar(t: Bench) -> None:
     t.check("일정은 시각 순서이고 시각 없는 일정이 맨 뒤", times == ["10:30", "19:00", "시각 미정"], times)
     t.check("날짜 칸의 표시와 짧은 금액", cell("2026-11-24").locator(".plan").count() == 1 and cell("2026-11-25").locator(".due").count() == 1
             and cell("2026-11-02").locator("small").all_inner_texts() == ["−1.1만", "+310만"], cell("2026-11-02").inner_text())
-    order = page.evaluate("[...document.querySelectorAll('.page.home > *')].slice(0, 6).map((n) => n.classList[0])")
-    t.check("달력 제목은 없고, 표시의 뜻은 요일 줄 위에 있다", order == ["notices", "month", "home-total", "home-key", "week", "carousel"] and "일정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
+    order = page.evaluate("[...document.querySelectorAll('.page.home > *')].slice(0, 7).map((n) => n.classList[0])")
+    t.check("내 자산이 맨 위에 있고 달력이 그다음이다. 표시의 뜻은 요일 줄 위에 있다", order == ["notices", "home-assets", "month", "home-total", "home-key", "week", "carousel"] and "일정" in page.locator(".home-key").inner_text() and "거래 예정" in page.locator(".home-key").inner_text() and "달력" not in page.locator(".page.home").inner_text(), order)
     red = page.evaluate("[...document.querySelectorAll('.home [data-day] b')].filter((b) => getComputedStyle(b).color === 'rgb(255, 92, 92)').map((b) => b.parentNode.dataset.day)")
     dates = page.evaluate("[...document.querySelectorAll('.home [data-day]')].map((node) => node.dataset.day)")
     t.check("일요일과 공휴일의 날짜만 빨간색", red == [date for date in dates if dt.date.fromisoformat(date).weekday() == 6 or date in server.home["holidays"]] and "2026-10-05" in red
@@ -586,7 +587,7 @@ def alerts(t: Bench) -> None:
     server, context, page = t.open(setup=tight)
     top = lambda selector: page.locator(selector).first.bounding_box()["y"]
     t.check("홈에는 투자 알림이 없다", page.locator(".page.home .signal").count() == 0)
-    order = [top(selector) for selector in (".home .asset-head", ".asset-more", ".home-assets .notices", ".home-recent", ".home .asset-trades")]
+    order = [top(selector) for selector in (".home .asset-head", ".asset-more", ".home-assets .notices", ".home .month", ".home-day", ".home .plans", ".home-trades", ".home .asset-trades")]
     t.check("은행·카드 알림은 내 자산 아래에 있다", order == sorted(order) and page.locator(".home-assets .trade.gate").count() == 3 and "남은 금액은 120,000원이에요" in page.locator(".home-assets .notices").inner_text(), order)
     fresh = lambda: "new" in page.locator(".alert-bell").get_attribute("class").split()
     t.check("읽지 않은 알림이 있으면 알림 단추에 빨간 점", fresh() and page.locator(".alert-bell").get_attribute("aria-label") == "알림, 읽지 않은 알림 있음")
@@ -598,7 +599,7 @@ def alerts(t: Bench) -> None:
     pick = page.locator(".alert-tabs .pick")
     titles = pick.locator("h3").all_inner_texts()
     t.check("종 단추는 문서를 다시 열지 않고 알림 화면을 연다", page.evaluate("window.__same") == 1 and page.locator("#issue-bar").inner_text() == "알림" and not any("app.html" in request.url for request in page.requests[asked:]))
-    t.check("은행·카드 알림, 투자 알림, 오래된 값 순서", titles[:2] == ["카드 대금 미납", "잔고 부족"] and titles[-1] == "오래된 값" and "옵티마이저 게이트" in titles and "조건부 게이트" in titles, titles)
+    t.check("은행·카드 알림, 투자 알림, 일정 제안, 오래된 값 순서", titles[:2] == ["카드 대금 미납", "잔고 부족"] and titles[-3:] == ["일정 제안", "일정 제안", "오래된 값"] and "옵티마이저 게이트" in titles and "조건부 게이트" in titles, titles)
     t.check("투자 알림에는 지수 이름이 붙는다", pick.filter(has_text="옵티마이저 게이트").locator(".ticker").all_inner_texts() == ["나스닥"] and pick.filter(has_text="조건부 게이트").locator(".ticker").all_inner_texts() == ["바이오"])
     capture.settle(page)
     line = pick.nth(1).evaluate("(node) => [getComputedStyle(node).borderTopWidth, getComputedStyle(node).backgroundColor]")
@@ -651,7 +652,10 @@ def alerts(t: Bench) -> None:
         page.wait_for_load_state("networkidle")
         capture.settle(page)
         for _ in range(2):
-            page.locator("button.back").click()
+            if page.locator("button.back").is_visible():
+                page.locator("button.back").click()
+            else:
+                page.go_back()
             page.wait_for_load_state("networkidle")
             capture.settle(page)
     t.check("다 읽으면 빨간 점이 없다", not fresh() and page.locator(".alert-bell").get_attribute("aria-label") == "알림")
@@ -697,7 +701,7 @@ def modal(t: Bench) -> None:
         finger.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
         page.wait_for_timeout(400)
 
-    page.locator(".home-recent .asset-item[role=button]").first.click()
+    page.locator(".home-trades .asset-item[role=button]").first.click()
     card = page.locator(".home-detail .card")
     box, at = card.bounding_box(), page.evaluate("scrollY")
     t.check("거래 상자의 높이는 화면의 60% 이하", box["height"] <= 480, box)
@@ -821,47 +825,78 @@ def charts(t: Bench) -> None:
     context.close()
 
 
-def recent(t: Bench) -> None:
-    """홈의 최근 거래 절."""
+def trades(t: Bench) -> None:
+    """홈의 거래 절. 고른 날짜의 거래와 거래 예정."""
     server, context, page = t.open()
-    lines = page.locator(".home-recent .asset-item")
-    dated = lambda: [text.split(" · ")[:2] for text in page.locator(".home-recent .asset-item > :first-child small").all_inner_texts()]
-    newest = lambda: [[f"{int(e['date'][5:7])}.{e['date'][8:]}", e["time"]] for e in sorted(server.home["entries"], key=lambda e: (e["date"], e["time"]), reverse=True)[:5]]
+    box = page.locator(".home-trades")
+    part = lambda name: page.evaluate("(name) => { const node = [...document.querySelectorAll('.home-trades mark')].find((n) => n.textContent === name).nextElementSibling; return node.matches('.empty') ? node.textContent : [...node.children].map((n) => [n.querySelector('strong').firstChild.textContent, n.lastElementChild.querySelector('strong').textContent]); }", name)
+    pick = lambda day: page.locator(f'.home [data-day="{day}"]').click()
+    def turn(way):
+        page.locator(f".home .month .{way}").click()
+        capture.settle(page, 700)
+    def wanted(day):
+        own = sorted((e for e in server.home["entries"] if e["date"] == day), key=lambda e: e["time"], reverse=True)
+        return [[e["name"], f"{e['amount']:,}원" if e["kind"] in ("transfer", "settlement") else f"{'+' if e['kind'] == 'income' else '−'}{e['amount']:,}원"] for e in own] or "거래가 없어요"
     heads = page.locator(".page.home h2").all_inner_texts()
-    t.check("내 자산, 최근 거래, 확인할 거래, 일정 제안 순서로 절을 나눈다", [head.split("\n")[0] for head in heads] == ["내 자산", "최근 거래", "확인할 거래", "일정 제안"], heads)
-    t.check("최근 거래는 새 거래부터 다섯 건이다", dated() == newest() and lines.count() == 5 and page.locator(".home-recent .more").count() == 0, (dated(), newest()))
-    follow = page.locator(".home-recent").evaluate("(node) => node.nextElementSibling.className")
-    t.check("최근 거래 아래에 자산 상세 내역 단추가 있다", follow == "asset-trades", follow)
+    t.check("내 자산, 거래, 확인할 거래 순서로 절을 나눈다", [head.split("\n")[0] for head in heads] == ["내 자산", "거래", "확인할 거래"], heads)
+    t.check("거래 절은 최근 거래와 거래 예정으로 나눈다", box.locator("mark").all_inner_texts() == ["최근 거래", "거래 예정"], box.inner_text())
+    t.check("처음에는 오늘의 거래만 보인다", part("최근 거래") == wanted(fixtures.TODAY) and part("거래 예정") == "예정된 거래가 없어요" and "11월 19일 (목)" in box.inner_text(), box.inner_text())
+    follow = box.evaluate("(node) => node.nextElementSibling.className")
+    t.check("거래 아래에 자산 상세 내역 단추가 있다", follow == "asset-trades", follow)
     t.shot(page, "home-390", True)
-    page.locator('.home [data-day="2026-11-17"]').click()
-    t.check("날짜를 골라도 최근 거래는 그대로다", dated() == newest(), dated())
-    lines.nth(0).click()
-    t.check("거래를 누르면 거래 상자를 연다", page.locator(".home-detail h3").inner_text().startswith(lines.nth(0).locator("strong").first.inner_text()), page.locator(".home-detail").all_inner_texts())
+    for day in ("2026-11-17", "2026-11-18"):
+        pick(day)
+        t.check(f"{day}을 누르면 그날의 거래만 보인다", part("최근 거래") == wanted(day), (part("최근 거래"), wanted(day)))
+    turn("next")
+    pick("2026-11-25")
+    t.check("거래 예정이 있는 날은 그날의 거래 예정만 보인다", part("최근 거래") == "거래가 없어요" and part("거래 예정") == [["카드 하나 대금", "−372,100원"]] and "생활비 통장" in box.inner_text(), box.inner_text())
+    t.shot(page, "due-390", True)
+    turn("prev")
+    turn("prev")
+    day = "2026-11-12"
+    t.check("주를 넘기면 새로 고른 날짜의 거래를 보인다", part("최근 거래") == wanted(day) and "11월 12일" in box.inner_text(), box.inner_text())
+    page.locator(".home-key .today").click()
+    capture.settle(page, 900)
+    t.check("오늘 보기를 누르면 오늘의 거래로 돌아온다", part("최근 거래") == wanted(fixtures.TODAY), box.inner_text())
+    line = box.locator(".asset-item").first
+    line.click()
+    t.check("거래를 누르면 거래 상자를 연다", page.locator(".home-detail h3").inner_text().startswith(line.locator("strong").first.inner_text()), page.locator(".home-detail").all_inner_texts())
     page.locator(".home-detail .close").click()
     server.home["entries"].append({"id": "new", "date": fixtures.TODAY, "time": "23:10", "kind": "spend", "source": "c1", "name": "새 상대", "category": "식비", "item": "", "amount": 7700, "group": "g-new"})
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("새 거래가 오면 맨 위에 쓴다", "새 상대" in lines.nth(0).inner_text() and lines.count() == 5, lines.nth(0).inner_text())
-    context.close()
-
-    server, context, page = t.open(setup=lambda server: server.home.update(entries=[], reviews=[]) or fixtures.home_sums(server.home))
-    t.check("거래가 없으면 빈 안내", page.locator(".home-recent").inner_text() == "거래가 없어요", page.locator(".home-recent").inner_text())
+    t.check("새 거래가 오면 맨 위에 쓴다", part("최근 거래") == wanted(fixtures.TODAY) and "새 상대" in line.inner_text(), line.inner_text())
     context.close()
 
 
 def plans(t: Bench) -> None:
-    """메시지에서 찾은 일정은 승인하면 달력의 일정이 되고, 거절하면 사라진다."""
+    """메시지에서 찾은 일정은 일정 아래의 알림 카드와 알림 화면에 있고, 승인하면 달력의 일정이 되고, 거절하면 사라진다."""
     server, context, page = t.open()
-    cards = page.locator("[data-plan]")
-    t.check("일정 제안은 날짜, 시각, 장소, 앱을 보인다", [[line for line in text.split("\n") if line][:3] for text in cards.all_inner_texts()] == [["저녁 약속", "메신저", "11월 21일 (토) · 18:30 · 약속 장소"], ["신청서 제출", "문자", "11월 27일 (금) · 시각 미정"]], cards.all_inner_texts())
+    cards, notes = page.locator("[data-plan]"), page.locator(".alert-tabs .pick", has_text="일정 제안")
+    lines = [[line for line in text.split("\n") if line][:3] for text in cards.all_inner_texts()]
+    t.check("일정 제안은 알림 카드에 날짜, 시각, 이름, 장소, 앱을 보인다", page.locator(".plans .trade.gate .lamp").count() == 2
+            and lines == [["일정 제안", "11월 21일 (토) · 18:30", "저녁 약속 · 약속 장소. 메신저 메시지에서 찾은 일정이에요."], ["일정 제안", "11월 27일 (금) · 시각 미정", "신청서 제출. 문자 메시지에서 찾은 일정이에요."]], lines)
+    t.check("일정 제안은 고른 날짜의 일정과 거래 절 사이에 있다", page.evaluate("[document.querySelector('.plans').previousElementSibling.className, document.querySelector('.plans').nextElementSibling.textContent]") == ["home-day", "거래"])
+    page.locator('.home [data-day="2026-11-16"]').click()
+    t.check("날짜를 골라도 일정 제안은 그대로다", cards.count() == 2)
     t.shot(page, "plans-390", True)
+    bell(page)
+    t.check("알림 화면에도 일정 제안이 있다", notes.count() == 2 and "저녁 약속 · 약속 장소" in notes.nth(0).inner_text() and "11월 21일 (토) · 18:30" in notes.nth(0).inner_text(), notes.all_inner_texts())
+    notes.nth(1).click()
+    capture.settle(page, 700)
+    seen = page.evaluate("(() => { const box = document.querySelector('[data-plan=\"1\"]').getBoundingClientRect(); return box.top >= 0 && box.bottom <= innerHeight; })()")
+    t.check("알림을 누르면 그 날짜를 고른 홈에서 그 카드를 보인다", page.locator("nav.jump button.on").inner_text().strip() == "홈" and "11월 27일" in page.locator(".home-day h3").inner_text() and seen, (page.locator(".home-day h3").inner_text(), seen))
+    t.shot(page, "plan-open-390")
+    t.check("누른 일정 제안은 읽은 알림이다", "plan-m2" in page.evaluate("localStorage.getItem('alerts-read')") and "신청서" not in page.evaluate("JSON.stringify(localStorage)"))
     cards.filter(has_text="저녁 약속").get_by_role("button", name="승인").click()
     capture.settle(page)
+    page.locator(".home .month .prev").click()
+    capture.settle(page, 700)
     page.locator('.home [data-day="2026-11-21"]').click()
     t.check("승인한 일정은 달력에 있다", ("/act", {"action": "plan", "id": "m1", "decision": "approve"}) in server.home_asked and cards.count() == 1 and "저녁 약속" in page.locator(".home-day").inner_text(), server.home_asked)
     cards.get_by_role("button", name="거절").click()
     capture.settle(page)
-    t.check("모두 결정하면 절도 없다", ("/act", {"action": "plan", "id": "m2", "decision": "reject"}) in server.home_asked and "일정 제안" not in page.locator(".page.home").inner_text()
+    t.check("모두 결정하면 카드도 없다", ("/act", {"action": "plan", "id": "m2", "decision": "reject"}) in server.home_asked and page.locator(".plans").count() == 0 and "일정 제안" not in page.locator(".page.home").inner_text()
             and page.locator("[data-review]").count() == 3, server.home_asked)
     context.close()
 
@@ -1018,7 +1053,7 @@ def busy(t: Bench) -> None:
     t.check("확인할 거래 다섯 건만 먼저 보인다", lines.count() == 5 and "29건 ·" in page.locator(".reviews").inner_text(), lines.count())
     t.check("홈 길이는 화면 다섯 개 안", page.evaluate("document.documentElement.scrollHeight") < 800 * 5, page.evaluate("document.documentElement.scrollHeight"))
     t.shot(page, "busy-390", True)
-    t.check("일정 제안도 두 건만 먼저 보인다", page.locator("[data-plan]").count() == 2 and "5건 ·" in page.locator(".plans").inner_text(), page.locator("[data-plan]").count())
+    t.check("일정 제안도 두 건만 먼저 보인다", page.locator("[data-plan]").count() == 2 and "3개 더 보기" in page.locator(".plans").inner_text(), page.locator("[data-plan]").count())
     page.locator(".plans .more").click()
     t.check("일정 제안 더 보기", page.locator("[data-plan]").count() == 5 and lines.count() == 5, page.locator("[data-plan]").count())
     page.locator(".reviews .more").click()
@@ -1130,7 +1165,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, periods, checks, monthly, spending, charts, recent, plans, reviews, memos, stale, busy, unread, switched, beat, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, modal, hiding, calendar, periods, checks, monthly, spending, charts, trades, plans, reviews, memos, stale, busy, unread, switched, beat, layout360, layout390)}
 
 
 def main() -> int:

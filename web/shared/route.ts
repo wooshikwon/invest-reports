@@ -59,9 +59,10 @@ export const visit = (target, more = {}) => {
   location.search = address(target, more);
 };
 // 알림 화면(`alerts`)과 자산 상세 내역 화면(`ledger`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
-export const descend = (more) => {
+// 알림 화면의 일정 제안도 이 함수로 리포트 화면의 홈을 연다. 처음 보일 페이지는 `state`로 기록에 적는다.
+export const descend = (more, state = {}) => {
   history.replaceState({ ...history.state, y: scrollY }, "");
-  history.pushState({ depth: depth + 1, from: key }, "", `?${address(key, more)}`);
+  history.pushState({ depth: depth + 1, from: key, ...state }, "", `?${address(key, more)}`);
   reshow(false);
 };
 export const fail = (message) => { report.innerHTML = `<p class="status">${message}</p>`; };
