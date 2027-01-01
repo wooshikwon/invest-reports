@@ -86,10 +86,12 @@
 .goal-pages .goal.past { padding: 4px 0 14px; border-top: 0; }
 .goal.past :is(.goal-face, .goal-box, .goal-log .rows, .goal-docs button) { background: rgba(255, 255, 255, .04); }
 .goal.past .goal-name strong { display: none; }
-.goal .ends { display: flex; gap: 8px; margin-top: 22px; }
+.goal .ends { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; }
 .ends button { flex: 1; height: 42px; padding: 0; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .07); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .ends .on { background: var(--goal); color: var(--bg); }
-.ends .remove { flex: 0 0 44px; display: grid; place-items: center; color: var(--hint); }
+.ends :is(.remove, .turn) { flex: 0 0 44px; display: grid; place-items: center; color: var(--hint); }
+.ends .turn { margin-right: -12px; background: none; }
+.goal .ends .turn[aria-expanded="false"] svg { stroke-width: 2.2; }
 .ends button:disabled { opacity: .4; cursor: default; }
 /* 값을 적는 상자는 메모 상자와 같은 틀이다(`home-view.css`). 글 칸의 글씨가 16px보다 작으면 iOS가 칸을 누를 때 화면을 키운다. */
 .goal-sheet .line { display: flex; gap: 8px; margin-bottom: 10px; }

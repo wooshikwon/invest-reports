@@ -22,6 +22,8 @@ const docIcon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="
 const KIND = { steady: "꾸준히", finish: "끝내기", record: "기록", pile: "쌓기" }, CLOSED = { done: "마침", quit: "그만둠" };
 const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 const TRASH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 4.4h10.4M6.2 4.4V3a.8.8 0 0 1 .8-.8h2a.8.8 0 0 1 .8.8v1.4M4.2 4.4l.5 8.2a1.1 1.1 0 0 0 1.1 1h4.4a1.1 1.1 0 0 0 1.1-1l.5-8.2M6.7 7v4M9.3 7v4"/></svg>';
+const DOTS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h.01M8 8h.01M13 8h.01"/></svg>';
+const CROSS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8"/></svg>';
 const later = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
 const named = ({ label, kind }) => assetText(label || KIND[kind]);
 const isOpen = ({ state }) => state === "open", writes = ({ kind }) => kind === "record" || kind === "pile";
@@ -184,8 +186,8 @@ const tiles = (goal) => `<div class="goal-docs">${(goal.pages || []).map((doc) =
 let seen = null;
 // 목표 페이지(`page`)를 그리는 함수(`fill`)와 목표 하나의 쪽을 여는 함수(`pick`)를 돌려준다. `goals.ts`가 홈 값(`data`)으로 `fill`을 부른다. `feed.act(body)`는 요청을 서버에 보낸다.
 export function goalPage(page, feed) {
-  // 목록은 `FEW`개까지 보이고, 숨길 것이 `SPARE`개보다 적으면 모두 보인다. 고른 지표(`measure`)와 펼친 자리(`open`), 지난 기록의 줄 수(`count`), 펼친 끝난 목표(`past`)는 기기에 남기지 않는다.
-  const FEW = 5, SPARE = 3, send = sender(feed.act), view = { measure: {}, open: {}, count: {}, past: 0 };
+  // 목록은 `FEW`개까지 보이고, 숨길 것이 `SPARE`개보다 적으면 모두 보인다. 고른 지표(`measure`)와 펼친 자리(`open`), 지난 기록의 줄 수(`count`), 펼친 끝난 목표(`past`), 마침과 지우기 단추를 꺼낸 목표(`ends`)는 기기에 남기지 않는다.
+  const FEW = 5, SPARE = 3, send = sender(feed.act), view = { measure: {}, open: {}, count: {}, past: 0, ends: 0 };
   let last = null, box = null, order = "", at = 0;
   page.innerHTML = '<div class="goal-brief"></div><div class="name-tabs" role="tablist"></div><div class="goal-none"></div>';
   const [top, tabs, none] = page.children;
@@ -213,7 +215,12 @@ export function goalPage(page, feed) {
       + (goal.tasks.length ? sub("할 일") + box5(`left${goal.id}`, left.map((item) => task(goal, item)), "할 일을 모두 마쳤어요") : "")
       + (done.length ? fold(`done${goal.id}`, `끝낸 일 ${done.length}`) + (view.open[`done${goal.id}`] ? `<div class="goal-box">${done.map((item) => task(goal, item)).join("")}</div>` : "") : "")
       + (goal.pages && (open || goal.pages.length) ? sub("문서") + tiles(goal) : "")
-      + `<div class="ends">${open ? `<button type="button" data-state="quit">${CLOSED.quit}</button><button type="button" data-state="done"${one.reached && one.kind !== "steady" ? ' class="on"' : ""}>${CLOSED.done}</button>` : '<button type="button" data-state="open">다시 하기</button>'}<button type="button" class="remove" aria-label="목표 지우기">${TRASH}</button></div>`;
+      + ends(goal, open, one);
+  };
+  // 마침, 그만둠, 지우기는 잘못 누르지 않도록 점 단추를 눌러야 나온다. 나온 줄의 같은 자리에 줄을 접는 단추가 있다.
+  const ends = (goal, open, one) => {
+    const shown = view.ends === goal.id, turn = `<button type="button" class="turn" data-ends aria-expanded="${shown}" aria-label="${open ? "마침, 그만둠, 지우기" : "다시 하기, 지우기"}">${shown ? CROSS : DOTS}</button>`;
+    return `<div class="ends">${!shown ? "" : `${open ? `<button type="button" data-state="quit">${CLOSED.quit}</button><button type="button" data-state="done"${one.reached && one.kind !== "steady" ? ' class="on"' : ""}>${CLOSED.done}</button>` : '<button type="button" data-state="open">다시 하기</button>'}<button type="button" class="remove" aria-label="목표 지우기">${TRASH}</button>`}${turn}</div>`;
   };
   // 목표 한 줄. 이름과 값, 다음 할 일, 얇은 막대를 쓴다.
   const row = (goal) => {
@@ -226,6 +233,7 @@ export function goalPage(page, feed) {
       + (past.length ? fold("past", `끝난 목표 ${past.length}`) + (view.open.past ? `<div class="goal-box">${past.map((goal) => `<button type="button" class="goal-closed" data-past="${goal.id}" aria-expanded="${view.past === goal.id}"><strong>${assetText(goal.name)}</strong><span>${dayText(goal.closed)} ${CLOSED[goal.state]}</span>${CARET}</button>${view.past === goal.id ? `<section class="goal past" data-goal="${goal.id}">${single(goal, today)}</section>` : ""}`).join("")}</div>` : "") : "");
   };
   const mark = (i) => {
+    const left = box && i !== at && view.ends;
     at = i;
     if (!tabs.children[i]) return;
     seen = i ? opened()[i - 1]?.id ?? 0 : 0;
@@ -233,6 +241,7 @@ export function goalPage(page, feed) {
     [...box?.querySelectorAll(".slide") ?? []].forEach((slide, n) => { slide.inert = n !== i; });
     const on = tabs.children[i];
     tabs.scrollTo({ left: on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+    if (left) { view.ends = 0; draw(); }
   };
   const brief = briefs(page, GOAL, () => draw());
   const put = (node, html) => { if (node.held !== html) { node.held = html; node.innerHTML = html; } };
@@ -243,6 +252,7 @@ export function goalPage(page, feed) {
     if (!!card !== !!top.firstChild || top.held !== card) { top.held = card; top.innerHTML = card; }
     if (now !== order || !box) {
       order = now;
+      view.ends = 0;
       // 진행 중인 목표가 하나면 그 목표의 쪽부터 연다.
       const start = seen == null ? +(open.length === 1) : Math.max(0, open.findIndex(({ id }) => id === seen) + 1);
       box?.remove();
@@ -296,6 +306,7 @@ export function goalPage(page, feed) {
     if (past) {
       feelPress();
       view.past = view.past === +past.dataset.past ? 0 : +past.dataset.past;
+      view.ends = 0;
       return draw();
     }
     if (!goal) return;
@@ -333,6 +344,11 @@ export function goalPage(page, feed) {
       feelPress();
       return askSheet({ title: "어떤 문서를 만들까요?", placeholder: "예: 짐 싸기 목록을 만들어 줘", hints: goal.pages.length ? ["준비물 목록", "비용 정리", "참고할 자료 모음"] : ["일정 정리", "준비물 목록", "비용 정리"], told: (text) => `${goal.name} 목표에 문서를 만들어 줘: ${text}` });
     }
+    if (hit("[data-ends]")) {
+      feelPress();
+      view.ends = view.ends === goal.id ? 0 : goal.id;
+      return draw();
+    }
     if (state) {
       feelPress();
       return close(goal.id, state.dataset.state);
@@ -341,6 +357,12 @@ export function goalPage(page, feed) {
     feelPress();
     confirming("이 목표를 지울까요?", `<p>적은 기록과 할 일, 문서도 함께 지우고 되돌릴 수 없어요.${isOpen(goal) ? " 기록을 남기려면 그만둠을 골라 주세요." : ""}</p>`, () => ask(goal.id, { do: "remove" }));
   });
+  // 다른 화면으로 옮기거나 앱을 내려 두면 꺼낸 단추를 접는다.
+  const shut = () => { if (view.ends && (page.classList.contains("off") || document.hidden)) { view.ends = 0; draw(); } };
+  const watch = new MutationObserver(shut);
+  watch.observe(page, { attributes: true, attributeFilter: ["class"] });
+  document.addEventListener("visibilitychange", shut, { signal: life.signal });
+  life.signal.addEventListener("abort", () => watch.disconnect(), { once: true });
   return {
     fill: (given) => { last = given; draw(); },
     // 목표 하나의 쪽을 열고, 요약 카드가 위에 있으면 화면을 옮길 자리인 이름 탭을 돌려준다.
