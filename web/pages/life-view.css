@@ -1,4 +1,4 @@
-/* 라이프 페이지는 라이프 요약 카드와 몸 상태, 수면, 운동, 식사와 술(`meal-view.css`), 사람(`people-view.css`) 절을 둔다. 운동 절은 큰 값을 맨 위에 두고, 말머리와 그림을 잇는다. 상태를 설명하는 글과 제안은 맨 위의 요약 카드에만 둔다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
+/* 라이프 페이지는 라이프 요약 카드와 몸 상태, 수면, 운동, 식사와 술(`meal-view.css`), 사람(`people-view.css`) 절을 둔다. 상태를 설명하는 글과 제안은 맨 위의 요약 카드에만 둔다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
    그림의 색(`--sleep`, `--move`, `--drink`)은 홈의 라이프 절과 함께 쓴다(`home-view.css`). */
 .life-sum { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .life-sum b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--accent); }
@@ -18,19 +18,20 @@
 #report .life > .brief + h2::before, #report .life > .brief + .trade + h2::before { display: none; }
 .brief time { font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .brief p.more { margin-top: 8px; font-size: 14.5px; font-weight: 400; line-height: 1.6; letter-spacing: 0; color: rgba(255, 255, 255, .9); }
+.brief p.more + p.more { margin-top: 10px; }
 .brief h4 { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .13); font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .78); }
 .brief ul { margin: 6px 0 0; padding-left: 16px; font-size: 14.5px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
 .brief li + li { margin-top: 5px; }
 /* 몸 상태 절은 갈래마다 한 장인 묶음(`motion.ts` `buttonSlider`)이다. 장에는 고른 지표의 큰 값과 그림, 지표 목록을 둔다. 목록에서 고른 지표는 연한 둥근 상자에 담고, 상자가 문단보다 좌우로 10px 넓으므로 장도 그만큼 넓힌다.
    강조색(`--care`)은 살펴볼 쪽으로 벗어난 지표에만 쓴다. */
 .life { --care: #ff9f0a; }
-/* 수면 절도 같은 묶음이다. 단계의 색은 깊은 잠일수록 어둡고, 2주 그림은 눌러서 밤을 고른다. */
-:is(.life-parts, .life-nights) { margin-top: 18px; }
-:is(.life-body, .life-sleep) { margin: 0; }
-:is(.life-body, .life-sleep) .track { gap: 0; margin: 0 -10px; }
-:is(.life-body, .life-sleep) .slide { box-sizing: border-box; padding: 0 10px; }
+/* 수면 절과 운동 절도 같은 묶음이다. 단계의 색은 깊은 잠일수록 어둡고, 2주 그림은 눌러서 밤을 고른다. */
+:is(.life-parts, .life-nights, .life-moves) { margin-top: 18px; }
+:is(.life-body, .life-sleep, .life-move) { margin: 0; }
+:is(.life-body, .life-sleep, .life-move) .track { gap: 0; margin: 0 -10px; }
+:is(.life-body, .life-sleep, .life-move) .slide { box-sizing: border-box; padding: 0 10px; }
 .life-parts .tabs i { display: inline-block; width: 5px; height: 5px; margin-left: 5px; border-radius: 50%; background: var(--care); vertical-align: middle; }
-:is(.life-parts, .life-nights) .tabs { margin-bottom: 0; }
+:is(.life-parts, .life-nights, .life-moves) .tabs { margin-bottom: 0; }
 .life-parts mark { margin-top: 20px; }
 .metric .life-figure { color: var(--hint); }
 .metric.care :is(.life-sum span, .life-figure), .measures .care { color: var(--care); }
@@ -41,8 +42,8 @@
 .measures b { color: var(--accent); font-weight: 700; }
 /* 수면 절의 단계 목록은 색, 이름과 평소 시간, 비율, 시간을 한 줄에 쓴다. */
 .life-nights { --awake: #e0793f; --rem: #74cdf2; --core: #5b8ff0; --deep: #4257cc; }
-.life-nights .life-sum { margin-top: 20px; }
-.life-nights :is(.asleep, .beds) svg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+:is(.life-nights, .life-moves) .life-sum { margin-top: 20px; }
+:is(.asleep, .beds, .active) svg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .stage-bar { display: flex; gap: 2px; height: 26px; }
 .stage-bar i { min-width: 2px; border-radius: 4px; }
 .stages { margin-top: 18px; }
@@ -52,4 +53,38 @@
 .stages em { margin-left: auto; color: var(--hint); font-style: normal; }
 .stages b { min-width: 92px; color: var(--accent); font-weight: 700; text-align: right; }
 .life .records { margin-top: 6px; }
+.records [data-workout] { cursor: pointer; }
+/* 운동 절의 활동 장은 링과 활동마다의 값을 나란히 둔다. 활동의 색은 움직이기(`--kcal`), 운동하기(`--minutes`), 일어서기(`--stand`)다. */
+.life { --kcal: #f0566a; --minutes: #7fd3a8; --stand: #3d9bd6; --beat: #f0566a; }
+.rings { display: flex; align-items: center; gap: 24px; margin-top: 18px; font-variant-numeric: tabular-nums; }
+.rings svg { flex: none; width: 120px; height: 120px; }
+.rings > div { flex: 1; min-width: 0; }
+.rings p { margin: 0; }
+.rings p + p { margin-top: 10px; }
+.rings span { display: flex; align-items: center; gap: 6px; color: var(--hint); font-size: 12.5px; }
+.rings i { width: 9px; height: 9px; border-radius: 2px; }
+.rings b { color: var(--accent); font-size: 18px; font-weight: 700; line-height: 1.35; }
+.rings b small { color: var(--hint); font-size: 13px; font-weight: 400; }
+/* 운동 상세 화면은 값 두 칸을 한 줄에 두고, 심박수, 구간, 경로를 절로 나눈다. 영역과 구간의 줄은 이름, 막대, 값이다. */
+.workout { --move: #2fa36b; }
+.workout > h3 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.4px; color: var(--accent); }
+.workout .when { margin: 4px 0 0; color: var(--hint); font-size: 14px; font-variant-numeric: tabular-nums; }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; margin: 24px 0 40px; font-variant-numeric: tabular-nums; }
+.facts small { display: block; color: var(--hint); font-size: 13px; }
+.facts b { font-size: 20px; font-weight: 700; line-height: 1.4; color: var(--accent); }
+.zones { margin-top: 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.zones div { display: flex; align-items: center; gap: 12px; min-height: 50px; line-height: 1.35; }
+.zones span { flex: none; width: 74px; }
+.zones span small { display: block; }
+.zones small { color: var(--hint); font-size: 12px; }
+.zones em { flex: 1; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .06); }
+.zones em i { display: block; height: 100%; border-radius: inherit; background: var(--beat); }
+.zones b { min-width: 42px; text-align: right; font-weight: 700; color: var(--accent); }
+.splits div { min-height: 40px; }
+.splits span { width: 48px; }
+.splits em i { background: var(--move); }
+.splits b { min-width: 72px; }
+.workout .drop { display: flex; justify-content: space-between; margin: 20px 0 0; font-size: 14px; }
+.workout .drop b { color: var(--accent); }
+.route svg { max-height: 320px; }
 .life .asset-item > :first-child { min-width: 0; }

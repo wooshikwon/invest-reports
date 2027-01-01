@@ -238,6 +238,19 @@ def stage_spans() -> list:
     return spans
 
 
+def workout_more(n: int) -> dict:
+    """운동 상세 화면의 값. 첫 운동은 모든 기록이 있고, 둘째는 심박수만, 나머지는 기록이 없는 운동이다."""
+    none = {"end": "20:30", "high": None, "up": None, "cadence": None, "effort": None, "temp": None, "humidity": None, "beats": [], "spent": [], "drop": None, "splits": [], "route": []}
+    beats = [min(178, 112 + minute * 6 - minute * minute // 6 + (minute * 7) % 9) if minute < 18 else 158 + (minute * 5) % 21 for minute in range(33)]
+    if n > 1:
+        return none
+    none |= {"high": 181, "effort": 7, "beats": beats if n == 0 else [*beats[:12], None, None, *beats[14:]], "spent": [6, 5, 9, 9, 4]}
+    if n:
+        return none
+    return none | {"end": "07:44", "up": 12, "cadence": 168, "temp": 9, "humidity": 62, "drop": 31, "splits": [{"km": 1, "seconds": 381, "pulse": 139}, {"km": 1, "seconds": 372, "pulse": 148}, {"km": 1, "seconds": 366, "pulse": 155}, {"km": 1, "seconds": 358, "pulse": 161}, {"km": 1, "seconds": 363, "pulse": 163}, {"km": .2, "seconds": 70, "pulse": None}],
+                   "route": [[120, 690], [60, 520], [0, 300], [90, 120], [300, 0], [560, 40], [760, 160], [940, 130], [1000, 300], [900, 480], [700, 520], [520, 640], [300, 700], [150, 680]]}
+
+
 def life() -> dict:
     """홈 값의 `life`. 잠든 시각과 깬 시각, 운동, 몸 상태는 모두 지어낸 값이다. 값이 `None`인 밤은 기록이 없는 날이고, 마지막 값은 오늘이다."""
     today = dt.date.fromisoformat(TODAY)
@@ -256,8 +269,9 @@ def life() -> dict:
             "sleep": {"nights": [{"date": date, "start": bed[0] if bed else "", "end": bed[1] if bed else "", "minutes": minutes, **night_parts(bed and minutes), "stages": stage_spans() if date == TODAY else []} for date, bed, minutes in zip(back(14), beds, asleep)],
                       "parts": {"deep": [48, 64], "core": [240, 292], "rem": [80, 97], "awake": None},
                       "usual": 397, "steady": 41, "before": 53},
-            "move": {"kinds": kinds, "weeks": [{"date": (monday - dt.timedelta(weeks=7 - n)).isoformat(), "minutes": {kind: v for kind, v in zip(kinds, week) if v}, "strength": int(week[2] > 0)} for n, week in enumerate(weeks)],
-                     "list": [{"id": f"w{n}", "date": date, "time": time, "kind": kind, "name": name or kind, "minutes": minutes, "km": km, "pace": pace, "pulse": pulse, "kcal": kcal}
+            "move": {"kinds": kinds, "zones": [136, 149, 162, 175], "ring": {"kcal": 500, "minutes": 30, "stand": 12},
+                     "days": [{"date": date, "kcal": kcal, "minutes": kcal and kcal // 11, "stand": kcal and 6 + kcal % 7} for date, kcal in zip(back(14), [310, 420, None, 275, 512, 388, 640, 295, 330, 560, 402, 288, 471, 386])], "weeks": [{"date": (monday - dt.timedelta(weeks=7 - n)).isoformat(), "minutes": {kind: v for kind, v in zip(kinds, week) if v}, "strength": int(week[2] > 0)} for n, week in enumerate(weeks)],
+                     "list": [{"id": f"w{n}", "date": date, "time": time, "kind": kind, "name": name or kind, "minutes": minutes, "km": km, "pace": pace, "pulse": pulse, "kcal": kcal, **workout_more(n)}
                               for n, (date, time, kind, name, minutes, km, pace, pulse, kcal) in enumerate(listed)]},
             "body": life_body(back(28)), "meals": meals()}
 
@@ -287,7 +301,7 @@ def life_body(dates: list) -> dict:
         days = [None if usual is None or n in (4, 13, 14, 22) or n == 27 and part != "sleep" else round((value if n > 20 else (low + high) / 2) + (high - low) * (n * 7 % 5 - 2) / 5, 1) for n in range(28)]
         return {"id": id, "name": name, "unit": unit, "value": value, "usual": usual, "state": state, "care": id in BODY_CARE, "out": 5 if state in ("high", "low") else 0,
                 "change": change, "before": before, "after": after, "last": max((date for date, day in zip(dates, days) if day is not None), default=""), "days": days}
-    return {"at": f"{TODAY}T10:03:00+09:00", "lead": "잠은 충분했고, 활동은 4주 전보다 줄었어요.", "text": "쉴 때 심박수가 평소보다 높아요. 호흡은 평소와 비슷해요.", "todo": ["오늘은 조금 일찍 누워 보세요.", "점심을 먹고 가볍게 걸어 보세요."], "doctor": "", "dates": dates,
+    return {"at": f"{TODAY}T10:03:00+09:00", "lead": "체력은 또래 가운데쯤이고, 줄어든 움직임이 가장 큰 변수예요.", "text": "몸의 바탕은 잘 버티고 있어요. 쉴 때 심박수와 걷는 속도가 4주 전과 비슷해요.\n달라진 것은 움직이는 양이에요. 가을에 자주 하던 달리기가 줄었고, 차로 출근하는 날에는 걸을 틈이 적었을 수 있어요.\n배드민턴 사이의 날에 걷기가 더해지면 체력이 올라갈 여지가 있어요.", "todo": ["오늘은 조금 일찍 누워 보세요.", "점심을 먹고 가볍게 걸어 보세요."], "doctor": "", "dates": dates,
             "parts": [{"id": id, "name": name, "text": text, "items": [item(id, *row) for row in items]} for id, (name, text, items) in BODY.items()]}
 
 
@@ -370,6 +384,8 @@ def life_empty() -> dict:
         for item in part["items"]:
             item |= {"value": None, "usual": None, "state": "few", "care": False, "out": 0, "change": None, "before": None, "after": None, "last": "", "days": [None] * 28}
     value["move"]["list"] = []
+    for day in value["move"]["days"]:
+        day |= {"kcal": None, "minutes": None, "stand": None}
     value["meals"] = meal_sums({"list": []})
     return value
 

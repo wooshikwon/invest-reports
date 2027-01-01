@@ -55,7 +55,7 @@ PAGES = ["홈", "목표", "라이프", "투자", "시장"]
 # 홈 값에 `goals`가 있는지 아직 모르는 기기의 탭.
 WITHOUT_GOALS = [name for name in PAGES if name != "목표"]
 # 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대와 사진, 상자 안에서 잘라 쓰는 날씨 배경은 보지 않는다.
-LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .goals, .life):not(.off), .ledger, .links-page, .chat-page");
+LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .goals, .life):not(.off), .ledger, .workout, .links-page, .chat-page");
   if (document.documentElement.scrollWidth > wide) bad.push("문서 폭 " + document.documentElement.scrollWidth);
   for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("nav.jump *")]) {
     const box = node.getBoundingClientRect(); if (!box.width || node.closest("svg")) continue;
@@ -3018,7 +3018,7 @@ def living(t: Bench) -> None:
         t.shot(page, f"life-{'nap' if name == '낮잠' else 'one'}-390")
         context.close()
 
-    for part, name in (("move", "moves"), ("sleep", "life-nights")):
+    for part, name in (("move", "life-moves"), ("sleep", "life-nights")):
         server, context, page = t.open(setup=without(part))
         capture.turn(page, "라이프")
         t.check(f"{part} 기록만 없으면 그 그림 자리에 쓴다", page.locator(".life .empty").all_inner_texts() == ["아직 기록이 없어요"] and page.locator(f".life .{name} .empty").count() == 1, page.locator(".page.life").inner_text())
@@ -3472,6 +3472,69 @@ def untold(server) -> None:
     server.home["life"]["body"] |= {"at": "", "lead": "", "text": "", "todo": []}
 
 
+def moving(t: Bench) -> None:
+    """라이프 페이지의 운동 절과 운동 상세 화면."""
+    server, context, page = t.open()
+    capture.turn(page, "라이프")
+    box = page.locator(".life-moves")
+    box.scroll_into_view_if_needed()
+    t.check("운동 절은 활동과 운동 시간을 단추로 나눈다", box.locator(".tabs button").all_inner_texts() == ["활동", "운동 시간"] and box.locator(".tabs .on").inner_text() == "활동")
+    said = lambda: [line for line in page.locator(".life-part:has(.rings)").inner_text().split("\n") if line.strip()]
+    t.check("활동은 세 가지 값과 목표를 쓴다", said()[:8] == ["386kcal", "11/19", "움직이기", "386 / 500kcal", "운동하기", "35 / 30분", "일어서기", "7 / 12시간"] and page.locator(".rings circle").count() == 6, said())
+    t.shot(page, "life-rings-390")
+    chart = page.locator(".active svg").bounding_box()
+    page.mouse.click(chart["x"] + (42 + 9 * 22.5) / 350 * chart["width"], chart["y"] + chart["height"] / 2)
+    t.check("막대를 누르면 그날의 활동을 보인다", said()[:2] == ["560kcal", "11/15"] and [bar[3] for bar in page.evaluate(FIGURE, "active")["bars"]].index("1") == 8, said())
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page, 600)
+    t.check("새 값을 받아도 고른 날이 그대로다", said()[:2] == ["560kcal", "11/15"], said())
+    box.locator(".tabs button", has_text="운동 시간").click()
+    capture.settle(page, 600)
+    t.shot(page, "life-moves-390")
+
+    page.locator(".records .asset-item").first.evaluate("(row) => scrollBy(0, row.getBoundingClientRect().top - 300)")
+    y = page.evaluate("scrollY")
+    page.locator(".records .asset-item").first.click()
+    capture.settle(page)
+    facts = page.locator(".facts > div").all_inner_texts()
+    t.check("기록을 누르면 운동 상세 화면을 연다", "workout=w0" in page.url and page.locator(".workout > h3").inner_text() == "러닝" and page.locator(".workout .when").inner_text() == "11/18 07:12 ~ 07:44", page.url)
+    t.check("아는 값을 모두 쓴다", [fact.replace("\n", " ") for fact in facts] == ["운동 시간 32분", "거리 5.2km", "1km 평균 6분 09초", "움직여 쓴 열량 310kcal", "평균 심박수 148회/분", "최고 심박수 181회/분", "오른 높이 12m", "1분에 걸음 168걸음", "노력도 7 / 10", "기온 9°C", "습도 62%"], facts)
+    zones = [" ".join(text.split()) for text in page.locator(".zones:not(.splits) > div").all_inner_texts()]
+    t.check("심박수 영역은 높은 쪽부터 범위와 시간을 쓴다", zones == ["영역 5 175 이상 4분", "영역 4 162~174 9분", "영역 3 149~161 9분", "영역 2 136~148 5분", "영역 1 135 이하 6분"], zones)
+    splits = [" ".join(text.split()) for text in page.locator(".splits > div").all_inner_texts()]
+    t.check("구간은 1km에 걸린 시간과 심박수를 쓰고, 마지막 구간은 거리를 쓴다", len(splits) == 6 and splits[0] == "1km 139회/분 6분 21초" and splits[-1] == "0.2km 5분 50초", splits)
+    t.check("심박수와 구간, 경로 절이 있다", page.locator(".workout h2").all_inner_texts() == ["심박수", "구간", "경로"] and page.locator(".beats path").count() == 1 and page.locator(".route polyline").count() == 1 and "31회/분" in page.locator(".drop").inner_text())
+    t.shot(page, "workout-390", True)
+    page.locator(".back").click()
+    capture.settle(page)
+    t.check("뒤로 가면 보던 자리의 라이프 페이지다", page.locator("nav.jump button.on").inner_text().strip() == "라이프" and abs(page.evaluate("scrollY") - y) < 4 and page.locator(".life-moves .tabs .on").inner_text() == "운동 시간", (page.evaluate("scrollY"), y))
+    page.locator(".records .asset-item").nth(1).press("Enter")
+    capture.settle(page)
+    path = page.locator(".beats path").get_attribute("d")
+    t.check("심박수를 모르는 분에서 선을 끊고, 기록이 없는 절은 두지 않는다", path.count("M") == 2 and page.locator(".workout h2").all_inner_texts() == ["심박수"] and page.locator(".drop").count() == 0, page.locator(".workout h2").all_inner_texts())
+    page.locator(".back").click()
+    capture.settle(page)
+    page.locator(".records .asset-item").nth(3).click()
+    capture.settle(page)
+    t.check("값만 있는 운동은 값만 보인다", page.locator(".workout h2").count() == 0 and page.locator(".facts > div").count() == 3, page.locator(".workout").inner_text())
+    memory = stored(page)
+    t.check("기기에 운동 기록이 남지 않는다", not any(word in memory for word in ("러닝", "beats", "심박수")), memory[:200])
+    server.home["life"]["move"]["ring"]["kcal"] = None
+    page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&workout=w0", wait_until="networkidle")
+    capture.settle(page)
+    t.check("주소로 바로 열어도 그린다", page.locator(".splits > div").count() == 6)
+    page.locator(".back").click()
+    capture.settle(page)
+    t.check("주소로 연 화면의 뒤로가기는 라이프 페이지를 연다", page.locator("nav.jump button.on").inner_text().strip() == "라이프", page.locator("nav.jump button.on").all_inner_texts())
+    t.check("움직이기 목표를 모르면 그 링을 그리지 않는다", page.locator(".rings circle").count() == 4 and "386kcal" in page.locator(".rings").inner_text().replace("\n", ""), page.locator(".rings").inner_text())
+    context.close()
+    server, context, page = t.open(uid=2)
+    page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&workout=w0", wait_until="networkidle")
+    capture.settle(page)
+    t.check("본인이 아니면 운동 상세 화면에 값이 없다", "본인 계정에서만" in page.locator(".workout").inner_text(), page.locator(".workout").inner_text())
+    context.close()
+
+
 def body(t: Bench) -> None:
     """라이프 페이지의 몸 상태 절."""
     server, context, page = t.open(has_touch=True)
@@ -3483,7 +3546,7 @@ def body(t: Bench) -> None:
     text = page.locator(".page.life").inner_text().split("\n수면\n")[0]
     order = page.evaluate("[...document.querySelector('.page.life').children].slice(0, 6).map((n) => n.className || n.localName)")
     said = page.locator(".life > .brief").inner_text().split("\n")
-    t.check("요약과 제안을 몸 상태 위의 카드에 한 번만 쓰고, 병원 안내와 기록이 모자란 지표는 쓰지 않는다", [line for line in said if line][:4] == ["라이프 요약", "11/19 10:03", "잠은 충분했고, 활동은 4주 전보다 줄었어요.", "쉴 때 심박수가 평소보다 높아요. 호흡은 평소와 비슷해요."] and text.count("제안") == 1 and order == ["brief", "h2", "life-parts", "h2", "life-nights", "h2"] and page.locator(".life > .brief li").count() == 2 and "기록이 모자란" not in text and "유산소 체력" not in text, (order, text))
+    t.check("요약과 제안을 몸 상태 위의 카드에 한 번만 쓰고, 병원 안내와 기록이 모자란 지표는 쓰지 않으며 풀어 쓴 글을 문단으로 나눈다", [line for line in said if line][:6] == ["라이프 요약", "11/19 10:03", *(said_body := server.home["life"]["body"])["lead"].split("\n"), *said_body["text"].split("\n")] and text.count("제안") == 1 and order == ["brief", "h2", "life-parts", "h2", "life-nights", "h2"] and page.locator(".life > .brief li").count() == 2 and "기록이 모자란" not in text and "유산소 체력" not in text, (order, text))
     bands = page.evaluate("[...document.querySelectorAll('.page.life > h2')].map((n) => getComputedStyle(n, '::before').display)")
     t.check("요약 카드와 몸 상태 사이에는 띠를 두지 않고, 나머지 절은 띠로 나눈다", bands == ["none", "block", "block", "block"], bands)
     t.check("판정한 지표가 있는 갈래를 단추로 나누고, 살펴볼 갈래에만 점을 찍는다", page.locator(".life-parts .tabs button").all_inner_texts() == ["심장", "호흡", "활동", "수면"]
@@ -3714,7 +3777,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, living, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, living, moving, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:
