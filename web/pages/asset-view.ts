@@ -98,21 +98,21 @@ const forcedText = (data, index) => {
 // 사용자가 거래 내역 화면에서 [수기 요청]을 눌러 승인한 수기 리밸런싱 요청은 `forcedText`를 쓴다.
 // 집행 신호등 알림은 가장 늦은 날의 게이트 판정(`assetGate`)이 주황이나 빨강일 때만 둔다. 초록이면 주문 요청 알림이 그날 집행을 알리고,
 // 그날 그 지수의 수기 리밸런싱 요청을 승인했으면(`overruled`) 집행 시각 전에는 그 요청 알림이 게이트 판정을 대신하고, 집행 시각 뒤에는 다음 판정 전까지 알림을 두지 않는다.
-// 두 지수에 같은 알림으로 두는 수기 요청은 `both`가 참이다.
+// 두 지수에 같은 알림으로 두는 수기 요청은 `both`가 참이다. `at`은 요청이나 판정을 만든 시각이다.
 export const askList = (data, index) => {
   const trades = data.trades, request = trades?.request, asks = [];
   if (request && Date.now() < Date.parse(`${request.run_at}:00+09:00`)) {
     const at = request.run_at.slice(11, 16);
     const block = request.sectors?.[index]?.order_count > 0 && (trades.sectors?.[index] || []).find((b) => b.date === request.date && b.source === "llm");
-    if (block) asks.push([request.date, index, "green", `${at} 리밸런싱 주문 요청`, block.reason || ""]);
-    if (trades.instructed && request.sectors?.instructed?.order_count > 0) asks.push([request.date, "instructed", "green", `${at} 수기 주문 요청`, instructedText(data, "KRW")]);
+    if (block) asks.push([request, index, "green", `${at} 리밸런싱 주문 요청`, block.reason || ""]);
+    if (trades.instructed && request.sectors?.instructed?.order_count > 0) asks.push([request, "instructed", "green", `${at} 수기 주문 요청`, instructedText(data, "KRW")]);
     // 수기 리밸런싱 요청서는 사용자가 [수기 요청]을 눌러 승인한 뒤에만 알림으로 둔다.
-    if (overruled(data, index)) asks.push([request.date, `forced-${index}`, "green", `${at} 수기 리밸런싱 주문 요청`, forcedText(data, index)]);
+    if (overruled(data, index)) asks.push([request, `forced-${index}`, "green", `${at} 수기 리밸런싱 주문 요청`, forcedText(data, index)]);
   }
   // 수기 리밸런싱 요청을 승인한 지수는 집행 시각 전에는 그 요청 알림이, 집행 시각이 지난 뒤에는 다음 판정 전까지 아무 알림도 게이트 판정을 대신한다.
   const gate = assetGate(trades?.signal, index);
-  if (gate && gate.color !== "green" && !overruled(data, index)) asks.push([trades.signal.date, `gate-${index}`, gate.color, gate.name, gate.reason]);
-  return asks.map(([date, key, color, name, text]) => ({ ask: `${date}:${key}`, index, both: key === "instructed", color, name, text }));
+  if (gate && gate.color !== "green" && !overruled(data, index)) asks.push([trades.signal, `gate-${index}`, gate.color, gate.name, gate.reason]);
+  return asks.map(([{ date, at }, key, color, name, text]) => ({ ask: `${date}:${key}`, at: at || data.trades.time, index, both: key === "instructed", color, name, text }));
 };
 // 읽은 투자 알림과 본 제안의 번호 목록. 적으면 알림 단추의 빨간 점을 다시 그리게 한다(`READ`). 목록은 최근 200개만 남긴다.
 export const wasRead = (id) => (kept(READ) || []).includes(id);

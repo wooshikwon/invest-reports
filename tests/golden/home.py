@@ -1362,9 +1362,10 @@ def alerts(t: Bench) -> None:
     titles = pick.locator("h3").all_inner_texts()
     t.check("종 단추는 문서를 다시 열지 않고 알림 화면을 연다", page.evaluate("window.__same") == 1 and page.locator("#issue-bar").inner_text() == "알림" and not any("app.html" in request.url for request in page.requests[asked:]))
     gates = [title for title in titles if "게이트" in title or "주문 요청" in title]
-    t.check("주문 요청과 게이트, 최근 알림 순서다", gates and titles == gates + [one["title"] for one in server.home["alarms"]], titles)
-    ages = pick.locator(".age").all_inner_texts()
-    t.check("알림마다 날짜와 시각을 쓴다", ages[len(gates):] == ["11/20 12:40", "11/20 10:02", "11/20 09:30", "11/20 09:13", "11/19 23:10"], ages)
+    own = [one["title"] for one in server.home["alarms"]]
+    t.check("주문 요청과 게이트, 서버 알림을 최근 것부터 함께 놓는다", gates and titles == own[:2] + gates + own[2:], titles)
+    ages = [age[:11] for age in pick.locator(".age").all_inner_texts()]
+    t.check("알림마다 날짜와 시각을 쓴다", ages == sorted(ages, reverse=True) and [*ages[:2], *ages[2 + len(gates):]] == ["11/20 12:40", "11/20 10:02", "11/20 09:30", "11/20 09:13", "11/19 23:10"] and {*ages[2:2 + len(gates)]} <= {"11/20 09:50", "11/20 09:55"}, ages)
     t.check("투자 알림에는 지수 이름이 붙는다", pick.filter(has_text="옵티마이저 게이트").locator(".ticker").all_inner_texts() == ["나스닥"] and pick.filter(has_text="조건부 게이트").locator(".ticker").all_inner_texts() == ["바이오"])
     lamps = [pick.filter(has_text=name).locator(".lamp").evaluate_all("(list) => list.map((node) => node.className)") for name in ("식사 기록", "잔고 부족", "저녁 자리 찾기")]
     t.check("답할 물음은 주황색, 돈 알림은 빨간색이고 나머지는 색이 없다", lamps == [["lamp orange"], ["lamp red"], []], lamps)
@@ -2488,7 +2489,7 @@ def plans(t: Bench) -> None:
     cards = page.locator("[data-plan]")
     lines = [[line for line in text.split("\n") if line][:3] for text in cards.all_inner_texts()]
     t.check("일정 제안은 알림 카드에 날짜, 시각, 이름, 장소, 앱을 보인다", page.locator("[data-plan] .lamp").count() == 2
-            and lines == [["일정 제안", "11월 21일 (토) · 18:30", "저녁 약속 · 약속 장소. 메신저 메시지에서 찾은 일정이에요."], ["일정 제안", "11월 27일 (금) · 시각 미정", "신청서 제출. 문자 메시지에서 찾은 일정이에요."]], lines)
+            and lines == [["일정 제안", "11월 27일 (금) · 시각 미정", "신청서 제출. 문자 메시지에서 찾은 일정이에요."], ["일정 제안", "11월 21일 (토) · 18:30", "저녁 약속 · 약속 장소. 메신저 메시지에서 찾은 일정이에요."]], lines)
     t.shot(page, "plans-390", True)
     cards.filter(has_text="저녁 약속").get_by_role("button", name="승인").click()
     capture.settle(page)
@@ -2520,8 +2521,8 @@ def questions(t: Bench) -> None:
     cards, box = page.locator("[data-ask]"), page.locator(".offers")
     acts = lambda: [body for path, body in server.home_asked if path == "/act"]
     lines = [[line for line in text.split("\n") if line][:3] for text in cards.all_inner_texts()]
-    t.check("물음은 제안 탭의 맨 위에 종류와 묻는 일의 때, 글을 쓴다", box.locator("> :first-child").get_attribute("data-ask") and lines == [["식사 확인", "11/19 18:05", "18:00 저녁 모임에서 하나, 두리와 만났어요? 술도 마셨어요?"], ["장소 확인", "11/18 14:20", "14:20부터 두 시간 머문 곳은 어디예요?"]], lines)
-    t.check("물음, 일정 제안, 거래 확인의 차례로 모두 보인다", [one.locator("b").first.inner_text() for one in box.locator("> .trade").all()] == ["식사 확인", "장소 확인", "일정 제안", "일정 제안", "거래 확인"], box.inner_text())
+    t.check("가장 최근 물음은 제안 탭의 맨 위에 있고, 물음마다 종류와 묻는 일의 때, 글을 쓴다", box.locator("> :first-child").get_attribute("data-ask") and lines == [["식사 확인", "11/19 18:05", "18:00 저녁 모임에서 하나, 두리와 만났어요? 술도 마셨어요?"], ["장소 확인", "11/18 14:20", "14:20부터 두 시간 머문 곳은 어디예요?"]], lines)
+    t.check("물음과 일정 제안, 거래 확인을 최근 것부터 함께 놓는다", [one.locator("b").first.inner_text() for one in box.locator("> .trade").all()] == ["식사 확인", "일정 제안", "일정 제안", "거래 확인", "장소 확인"], box.inner_text())
     t.check("고를 답은 단추로, 없으면 글을 적는 칸으로 답한다", cards.nth(0).locator(".act button").all_inner_texts() == ["만나서 술도 마셨어요", "만났고 술은 안 마셨어요", "만나지 않았어요"] and cards.nth(1).locator("input").count() == 1)
     t.shot(page, "asks-390")
     context.route(f"{capture.HOME_URL}/act", lambda route: route.fulfill(status=503, body="", headers=capture.JSON_HEAD))
@@ -2558,6 +2559,8 @@ def reviews(t: Bench) -> None:
     server, context, page = t.open()
     offers(page)
     line, box = lambda name: page.locator("[data-review]", has_text=name), page.locator(".home-detail")
+    names = page.locator("[data-review] strong").all_inner_texts()
+    t.check("확인할 거래도 최근 것부터 놓는다", [name[:5] for name in names if name.startswith(("가맹점", "급여"))] == ["가맹점 다", "가맹점 가", "급여 입금"], names)
     t.check("줄마다 짐작한 내용이 있다", "월요일마다 먹는 점심값으로 보여요" in line("가맹점 가").inner_text() and "정기 제안" in line("가맹점 가").inner_text() and "정기 변경" in line("급여 입금처").inner_text(), page.locator(".offers").inner_text())
     line("가맹점 가").click()
     text = box.inner_text()

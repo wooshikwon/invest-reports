@@ -75,7 +75,7 @@ def account() -> dict:
     def order(symbol, side, usd, shares):
         return {"symbol": symbol, "side": side, "krw": usd * 1330.5, "usd": usd, "shares": shares}
 
-    signal = {"date": TODAY, "sectors": {
+    signal = {"date": TODAY, "at": "2026-11-20T09:50:00+09:00", "sectors": {
         "nasdaq": {"color": "red",
                    "optimizer": {"color": "red", "reason": "나스닥 추종 배율 격차 0.061이 문턱 0.05를 넘었지만 필요 3일 가운데 2일만 채워 오늘 발동하지 않는다."},
                    "conditional": {"color": "green", "reason": "오늘 나스닥에 걸린 조건부 일정이 없다."}},
@@ -90,7 +90,7 @@ def account() -> dict:
                   item("IBB", 15, 200, 190, "biotech"), item("BIB", 22, 61.2, 58.4, "biotech"), item("SGOV", 40, 100.5, 100.4, "sgov"),
                   {**item("OUTS", 6, 150, 140, None), "name": "지수 밖 종목"}],
         "performance": {"sectors": {"nasdaq": perf(1.5, 1.82, 1.61, 38), "biotech": perf(1.0, 0.86, 0.92, 15)}},
-        "trades": {"signal": signal, "time": stamp.isoformat(), "request": {"date": TODAY, "run_at": run_at, "sectors": {
+        "trades": {"signal": signal, "time": stamp.isoformat(), "request": {"date": TODAY, "run_at": run_at, "at": "2026-11-20T09:55:00+09:00", "sectors": {
             "nasdaq": {"status": "pending", "order_count": 2, "decided_at": None},
             "biotech": {"status": "pending", "order_count": 1, "decided_at": None}}},
             "sectors": {
@@ -176,14 +176,14 @@ def home() -> dict:
            {"date": "2026-11-24", "time": "14:00", "title": "상담 예약", "place": "상담실", "state": "open"},
            {"date": "2026-12-03", "time": "09:30", "title": "건강 검진", "place": "검진 센터", "state": "open"}],
         "questions": [], "unread": 0,
-        "plans": [{"id": "m1", "date": "2026-11-21", "time": "18:30", "title": "저녁 약속", "place": "약속 장소", "app": "메신저"},
-                  {"id": "m2", "date": "2026-11-27", "time": "", "title": "신청서 제출", "place": "", "app": "문자"}],
+        "plans": [{"id": "m1", "date": "2026-11-21", "time": "18:30", "title": "저녁 약속", "place": "약속 장소", "app": "메신저", "at": "2026-11-19T20:10:00+09:00"},
+                  {"id": "m2", "date": "2026-11-27", "time": "", "title": "신청서 제출", "place": "", "app": "문자", "at": "2026-11-20T11:20:00+09:00"}],
         "reviews": [
-            {"id": "p1", "group": "g-가맹점 가", "name": "가맹점 가", "kind": "spend", "entries": ["e16", "e12", "e7"], "ready": True, "category": "", "guess": "월요일마다 먹는 점심값으로 보여요",
+            {"id": "p1", "group": "g-가맹점 가", "name": "가맹점 가", "kind": "spend", "at": "2026-11-16T12:18:00+09:00", "entries": ["e16", "e12", "e7"], "ready": True, "category": "", "guess": "월요일마다 먹는 점심값으로 보여요",
              "reason": "월요일 12시쯤 11,000원에서 13,500원이 세 주 이어서 나갔어요.", "regular": {"rule": "매주 월요일", "amount": 12000, "method": "카드 하나", "before": None}},
-            {"id": "p2", "group": "g-급여 입금처", "name": "급여 입금처", "kind": "income", "entries": ["e6", "e2"], "ready": True, "category": "", "guess": "월급으로 보여요",
+            {"id": "p2", "group": "g-급여 입금처", "name": "급여 입금처", "kind": "income", "at": "2026-11-05T09:00:00+09:00", "entries": ["e6", "e2"], "ready": True, "category": "", "guess": "월급으로 보여요",
              "reason": "적어 둔 급여와 이름이 같은데 들어온 날과 금액이 달라졌어요.", "regular": {"rule": "매월 1일", "amount": 3100000, "method": "", "before": {"rule": "매월 5일", "amount": 2950000}}},
-            {"id": "g-가맹점 다", "group": "g-가맹점 다", "name": "가맹점 다", "kind": "spend", "entries": ["e10"], "ready": True, "category": "쇼핑", "guess": "청소용품을 산 돈으로 보여요",
+            {"id": "g-가맹점 다", "group": "g-가맹점 다", "name": "가맹점 다", "kind": "spend", "at": "2026-11-18T19:30:00+09:00", "entries": ["e10"], "ready": True, "category": "쇼핑", "guess": "청소용품을 산 돈으로 보여요",
              "reason": "주문 알림의 상품이 먼지 봉투예요.", "regular": None}],
         "memos": [],
         "wealth": [{"month": "2026-08", "invest": 31000000, "stocks": 24000000, "bank": None}, {"month": "2026-09", "invest": 33500000, "stocks": 25500000, "bank": None},
@@ -323,8 +323,8 @@ def meals() -> dict:
 
 def questions() -> list:
     """홈 값의 `questions`. 첫 물음은 첫 식사를, 둘째 물음은 고를 답 없이 머문 곳의 이름을 묻는다."""
-    return [{"id": "8a1d00000001", "date": TODAY, "time": "18:05", "kind": "meal", "text": "18:00 저녁 모임에서 하나, 두리와 만났어요? 술도 마셨어요?", "choices": ["만나서 술도 마셨어요", "만났고 술은 안 마셨어요", "만나지 않았어요"]},
-            {"id": "8a1d00000002", "date": "2026-11-18", "time": "14:20", "kind": "stay", "text": "14:20부터 두 시간 머문 곳은 어디예요?", "choices": []}]
+    return [{"id": "8a1d00000001", "date": TODAY, "time": "18:05", "at": "2026-11-20T12:40:00+09:00", "kind": "meal", "text": "18:00 저녁 모임에서 하나, 두리와 만났어요? 술도 마셨어요?", "choices": ["만나서 술도 마셨어요", "만났고 술은 안 마셨어요", "만나지 않았어요"]},
+            {"id": "8a1d00000002", "date": "2026-11-18", "time": "14:20", "at": "2026-11-18T16:40:00+09:00", "kind": "stay", "text": "14:20부터 두 시간 머문 곳은 어디예요?", "choices": []}]
 
 
 def meal_sums(value: dict) -> dict:

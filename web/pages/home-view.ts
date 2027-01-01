@@ -46,7 +46,7 @@ export const card = (color, name, side, text, more = "") => `<div class="trade g
 // 일정 제안 카드의 제목 오른쪽 글씨와 본문. 메시지에서 찾은 날짜와 시각, 이름과 장소, 앱을 쓴다.
 const planWords = (p) => [join(longDay(p.date), p.time || "시각 미정"), `${join(p.title, p.place)}. ${p.app} 메시지에서 찾은 일정이에요.`];
 // 물음 카드의 제목. 서버가 정한 종류(`kind`)마다 다르다.
-const ASKED = { stay: "장소 확인", meal: "식사 확인", person: "사람 확인", todo: "할 일 확인", day: "하루 확인" };
+const ASKED = { stay: "장소 확인", meal: "식사 확인", person: "사람 확인", todo: "할 일 확인", day: "하루 확인", watch: "일정 확인", care: "나에 대해" };
 // 자산 상세 내역 화면의 거래와 제안 탭의 확인할 거래는 앞의 `STEP`건, 거래 상자의 거래는 `SOME`건만 보이고, 더 보기를 누를 때마다 `STEP`개씩 더 보인다.
 export const STEP = 10;
 const SOME = 5;
@@ -819,12 +819,14 @@ const holding = (data, stock, view) => {
     + `<button type="button" class="asset-more" aria-expanded="${view.open}">${view.open ? "접기" : "자세히 보기"}${CARET}</button><div class="asset-parts"${view.open ? "" : " hidden"}>${part("은행 잔고", bank)}${part("출금 전 카드 사용액", owed, stock && view.minus)}${held}</div>`;
 };
 
-// 알림 목록. 두 지수의 주문 요청과 게이트 상태가 먼저이고, 서버의 알림이 최근 것부터 그 뒤를 잇는다. 급한 정도는 제목 앞 신호등 색으로 쓴다. 답을 기다리는 물음은 주황색이다.
+// 최근 것부터 놓는다. 시각(`at`)을 모르는 것은 맨 뒤다.
+const latest = (list) => list.sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
+// 알림 목록. 두 지수의 주문 요청과 게이트 상태, 서버의 알림을 최근 것부터 함께 놓는다. 급한 정도는 제목 앞 신호등 색으로 쓴다. 답을 기다리는 물음은 주황색이다.
 // `view`는 누르면 여는 화면의 주소 값이다. 비어 있으면 홈을 연다.
 const alerts = (data, stock) => {
   const asks = Object.keys(INDEX_NAME).flatMap((index) => (stock ? askList(stock, index) : [])).filter((c, i, list) => list.findIndex(({ ask }) => ask === c.ask) === i)
-    .map((c) => ({ ...c, id: c.ask, read: wasRead(c.ask), foot: slashDay(c.ask.slice(0, 10)) + (c.both ? Object.keys(INDEX_NAME) : [c.index]).map((index) => `<span class="ticker">${INDEX_NAME[index]}</span>`).join("") }));
-  return [...asks, ...data.alarms.map((one) => ({ ...one, name: assetText(one.title), color: one.open ? "orange" : one.kind === "money" ? "red" : "", foot: since(one) }))];
+    .map((c) => ({ ...c, id: c.ask, read: wasRead(c.ask), foot: since(c) + (c.both ? Object.keys(INDEX_NAME) : [c.index]).map((index) => `<span class="ticker">${INDEX_NAME[index]}</span>`).join("") }));
+  return latest([...asks, ...data.alarms.map((one) => ({ ...one, name: assetText(one.title), color: one.open ? "orange" : one.kind === "money" ? "red" : "", foot: since(one) }))]);
 };
 // 물음 말고 사용자가 답할 일정 제안과 확인할 거래의 번호. 물음의 알림은 서버가 따로 낸다. 서버가 살펴보는 중인 거래는 뺀다.
 const offered = ({ plans, reviews }) => [...plans, ...reviews.filter((one) => one.ready)].map(({ id }) => `offer:${id}`);
@@ -862,7 +864,7 @@ export function offersPage(page, feed, tell) {
   let last = null, drawn = "", count = STEP;
   const send = sender(feed.act);
   const DECIDE = '<div class="act"><button type="button" data-decision="reject">거절</button><button type="button" data-decision="approve">승인</button></div>';
-  // 카드는 물음, 메시지에서 찾은 일정 제안, 확인할 거래의 차례다. 물음은 고를 답을 단추로 두고, 고를 답이 없으면 글을 적는 칸을 둔다.
+  // 카드는 물음, 메시지에서 찾은 일정 제안, 확인할 거래이고, 만든 시각이 최근인 것부터 놓는다. 확인할 거래의 카드는 가장 최근 거래의 시각을 따른다. 물음은 고를 답을 단추로 두고, 고를 답이 없으면 글을 적는 칸을 둔다.
   // 일정 제안은 승인하면 일정에 적고, 거절하면 다시 묻지 않는다. 확인할 거래는 정기 항목 제안과 분류하지 못한 거래의 묶음마다 한 줄을 두고, 서버가 짐작한 내용을 이름 아래에 쓴다. 누르면 거래 상자를 연다.
   // 카드가 그대로면 다시 그리지 않아 적고 있던 글이 남는다.
   const mine = (id, name) => `"trade gate" data-${name}="${assetText(id)}"`;
@@ -877,11 +879,12 @@ export function offersPage(page, feed, tell) {
   };
   const draw = () => {
     const { questions, plans, reviews } = last.data;
-    const list = [...questions.map((q) => card("orange", ASKED[q.kind], [slashDay(q.date), q.time].filter(Boolean).join(" "), q.text, q.choices.length
+    latest(reviews);
+    const list = latest([...questions.map((q) => ({ at: q.at, html: card("orange", ASKED[q.kind], [slashDay(q.date), q.time].filter(Boolean).join(" "), q.text, q.choices.length
       ? `<div class="act picks">${q.choices.map((choice) => `<button type="button" data-choice>${assetText(choice)}</button>`).join("")}</div>`
-      : `<form class="act reply"><input maxlength="${ANSWER}" autocomplete="off" enterkeyhint="send" aria-label="${ASKED[q.kind]}" placeholder="${q.kind === "stay" ? "장소 이름" : "답"}"><button>보내기</button></form>`).replace('"trade gate"', mine(q.id, "ask"))),
-    ...plans.map((p) => card("orange", "일정 제안", ...planWords(p), DECIDE).replace('"trade gate"', mine(p.id, "plan"))), ...(reviews.length ? [reviewCard()] : [])];
-    const html = list.join("") || '<div class="empty">답할 제안이 없어요</div>', now = JSON.stringify([html, reviews.map((one) => one.id)]);
+      : `<form class="act reply"><input maxlength="${ANSWER}" autocomplete="off" enterkeyhint="send" aria-label="${ASKED[q.kind]}" placeholder="${q.kind === "stay" ? "장소 이름" : "답"}"><button>보내기</button></form>`).replace('"trade gate"', mine(q.id, "ask")) })),
+    ...plans.map((p) => ({ at: p.at, html: card("orange", "일정 제안", ...planWords(p), DECIDE).replace('"trade gate"', mine(p.id, "plan")) })), ...(reviews.length ? [{ at: reviews[0].at, html: reviewCard() }] : [])]);
+    const html = list.map((one) => one.html).join("") || '<div class="empty">답할 제안이 없어요</div>', now = JSON.stringify([html, reviews.map((one) => one.id)]);
     if (drawn === now) return;
     drawn = now;
     page.innerHTML = html;
