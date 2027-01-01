@@ -166,7 +166,7 @@ export function lifePage(page, feed) {
     if (picks.today !== today) Object.assign(picks, { today, night: "", day: "" });
     if (!heard) page.innerHTML = `<p class="status">${WAITING}</p>${tail}`;
     else {
-      page.innerHTML = (body.lead ? `<div class="brief"><h3>라이프 요약<time>${slashDay(body.at.slice(0, 10))} ${body.at.slice(11, 16)}</time></h3><p>${assetText(body.lead)}</p>${body.text.split("\n").map((part) => `<p class="more">${assetText(part)}</p>`).join("")}`
+      page.innerHTML = (body.lead ? `<div class="brief"><h3>라이프 요약<time>${slashDay(body.at.slice(0, 10))} ${body.at.slice(11, 16)}</time></h3><p>${assetText(body.lead)}</p><p class="more">${assetText(body.text)}</p>`
         + `${body.todo.length ? `<h4>제안</h4><ul>${body.todo.map((todo) => `<li>${assetText(todo)}</li>`).join("")}</ul>` : ""}</div>` : "")
         + `${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}<h2>몸 상태</h2><div class="life-parts"></div><h2>수면</h2><div class="life-nights"></div><h2>운동</h2><div class="life-moves"></div>${tail}`;
       bodyParts(page.querySelector(".life-parts"), body, picks.part, picks);

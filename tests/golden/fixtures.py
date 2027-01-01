@@ -301,7 +301,7 @@ def life_body(dates: list) -> dict:
         days = [None if usual is None or n in (4, 13, 14, 22) or n == 27 and part != "sleep" else round((value if n > 20 else (low + high) / 2) + (high - low) * (n * 7 % 5 - 2) / 5, 1) for n in range(28)]
         return {"id": id, "name": name, "unit": unit, "value": value, "usual": usual, "state": state, "care": id in BODY_CARE, "out": 5 if state in ("high", "low") else 0,
                 "change": change, "before": before, "after": after, "last": max((date for date, day in zip(dates, days) if day is not None), default=""), "days": days}
-    return {"at": f"{TODAY}T10:03:00+09:00", "lead": "체력은 또래 가운데쯤이고, 줄어든 움직임이 가장 큰 변수예요.", "text": "몸의 바탕은 잘 버티고 있어요. 쉴 때 심박수와 걷는 속도가 4주 전과 비슷해요.\n달라진 것은 움직이는 양이에요. 가을에 자주 하던 달리기가 줄었고, 차로 출근하는 날에는 걸을 틈이 적었을 수 있어요.\n배드민턴 사이의 날에 걷기가 더해지면 체력이 올라갈 여지가 있어요.", "todo": ["오늘은 조금 일찍 누워 보세요.", "점심을 먹고 가볍게 걸어 보세요."], "doctor": "", "dates": dates,
+    return {"at": f"{TODAY}T10:03:00+09:00", "lead": "체력은 또래 중간쯤인데 전보다 덜 움직여요.", "text": "쉴 때 심박수는 무난해요. 그런데 가을에 자주 하던 달리기를 쉬었고 하루 걸음도 줄었어요. 배드민턴을 이어 가면서 걷기와 가벼운 달리기를 더하면 체력에 도움이 돼요.", "todo": ["오늘은 조금 일찍 누워 보세요.", "점심을 먹고 가볍게 걸어 보세요."], "doctor": "", "dates": dates,
             "parts": [{"id": id, "name": name, "text": text, "items": [item(id, *row) for row in items]} for id, (name, text, items) in BODY.items()]}
 
 

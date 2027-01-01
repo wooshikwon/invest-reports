@@ -18,7 +18,6 @@
 #report .life > .brief + h2::before, #report .life > .brief + .trade + h2::before { display: none; }
 .brief time { font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .brief p.more { margin-top: 8px; font-size: 14.5px; font-weight: 400; line-height: 1.6; letter-spacing: 0; color: rgba(255, 255, 255, .9); }
-.brief p.more + p.more { margin-top: 10px; }
 .brief h4 { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .13); font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .78); }
 .brief ul { margin: 6px 0 0; padding-left: 16px; font-size: 14.5px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
 .brief li + li { margin-top: 5px; }

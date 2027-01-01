@@ -3546,7 +3546,7 @@ def body(t: Bench) -> None:
     text = page.locator(".page.life").inner_text().split("\n수면\n")[0]
     order = page.evaluate("[...document.querySelector('.page.life').children].slice(0, 6).map((n) => n.className || n.localName)")
     said = page.locator(".life > .brief").inner_text().split("\n")
-    t.check("요약과 제안을 몸 상태 위의 카드에 한 번만 쓰고, 병원 안내와 기록이 모자란 지표는 쓰지 않으며 풀어 쓴 글을 문단으로 나눈다", [line for line in said if line][:6] == ["라이프 요약", "11/19 10:03", *(said_body := server.home["life"]["body"])["lead"].split("\n"), *said_body["text"].split("\n")] and text.count("제안") == 1 and order == ["brief", "h2", "life-parts", "h2", "life-nights", "h2"] and page.locator(".life > .brief li").count() == 2 and "기록이 모자란" not in text and "유산소 체력" not in text, (order, text))
+    t.check("요약과 제안을 몸 상태 위의 카드에 한 번만 쓰고, 병원 안내와 기록이 모자란 지표는 쓰지 않는다", [line for line in said if line][:4] == ["라이프 요약", "11/19 10:03", server.home["life"]["body"]["lead"], server.home["life"]["body"]["text"]] and text.count("제안") == 1 and order == ["brief", "h2", "life-parts", "h2", "life-nights", "h2"] and page.locator(".life > .brief li").count() == 2 and "기록이 모자란" not in text and "유산소 체력" not in text, (order, text))
     bands = page.evaluate("[...document.querySelectorAll('.page.life > h2')].map((n) => getComputedStyle(n, '::before').display)")
     t.check("요약 카드와 몸 상태 사이에는 띠를 두지 않고, 나머지 절은 띠로 나눈다", bands == ["none", "block", "block", "block"], bands)
     t.check("판정한 지표가 있는 갈래를 단추로 나누고, 살펴볼 갈래에만 점을 찍는다", page.locator(".life-parts .tabs button").all_inner_texts() == ["심장", "호흡", "활동", "수면"]
