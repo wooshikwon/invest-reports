@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { account, assetSaved, homeAsk } from "./account";
-import { locked } from "./device";
+import { HOME_APP, locked } from "./device";
 import { beat } from "./live";
 import { rolled } from "./roll";
 import { feelPress } from "./telegram";
@@ -19,8 +19,11 @@ export const why = (error) => WHY[error.message] || "홈 서버에 연결하지 
 export const homeCut = () => cut;
 // 홈 값을 듣는 화면들. 어느 화면이 부른 요청이든 받은 값은 모두에게 알린다.
 const ears = new Set();
+// 홈 화면 앱의 아이콘에는 읽지 않은 알림의 수를 뱃지로 붙인다. 아이폰은 알림을 허용한 앱에만 뱃지를 보인다.
+const badge = (data) => { if (HOME_APP && data) navigator.setAppBadge?.(data.alarms.filter((one) => !one.read).length).catch(() => {}); };
 const take = (data) => {
   held = data;
+  badge(data);
   missed = 0;
   cut = null;
   ears.forEach((ear) => ear.heard(data));

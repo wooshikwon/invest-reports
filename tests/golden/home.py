@@ -3139,7 +3139,7 @@ def docs(t: Bench) -> None:
     server.home["goals"] = server.home["goals"][1:]
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
-    t.check("보는 동안 목표가 지워지면 탭도 없앤다", "지운 문서예요" in page.locator(".doc-page").inner_text() and page.locator(".doc-page .name-tabs button").count() == 0)
+    t.check("보는 동안 목표가 지워지면 탭도 없앤다", soon(page, lambda: "지운 문서예요" in page.locator(".doc-page").inner_text()) and page.locator(".doc-page .name-tabs button").count() == 0, page.locator(".doc-page").inner_text())
     page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&doc=99", wait_until="networkidle")
     capture.settle(page)
     t.check("없는 문서", "지운 문서예요" in page.locator(".doc-page").inner_text() and not page.locator(".doc-fix").is_visible())
@@ -3919,6 +3919,7 @@ def fit(t: Bench, width: int) -> None:
 STANDALONE = """(() => { delete window.Telegram; Object.defineProperty(navigator, "standalone", { value: true });
   let held = null; const made = { endpoint: "https://web.push.apple.com/try", toJSON: () => ({ endpoint: made.endpoint, keys: { p256dh: "p", auth: "a" } }), unsubscribe: async () => { held = null; return true; } };
   window.pushManager = { getSubscription: async () => held, subscribe: async ({ applicationServerKey, userVisibleOnly }) => { window.__sub = [applicationServerKey.length, userVisibleOnly]; return (held = made); } };
+  navigator.setAppBadge = async (count) => { window.__badge = count; };
   window.Notification = { requestPermission: async () => window.__deny ? "denied" : "granted" }; })();"""
 
 
@@ -3938,6 +3939,7 @@ def passkey(context, page):
 def device(t: Bench) -> None:
     """홈 화면 앱의 등록, Face ID 로그인, 푸시 알림과 텔레그램에서 만드는 등록 코드."""
     server, context, page = t.open(flag=False, script=STANDALONE)
+    server.home["alarms"] = [fixtures.alarm("a", "money", "잔고 부족", "모자라요.", "", "2026-11-19T08:00:00+09:00"), fixtures.alarm("b", "news", "종목 뉴스", "기사", "", "2026-11-19T07:00:00+09:00", read=True)]
     link, key = passkey(context, page)
     door = page.locator(".door:visible")
     t.check("로그인하지 않은 홈 화면 앱은 홈과 시장만 두고 홈에 등록 상자를 보인다", names(page) == ["홈", "시장"] and door.locator("input").is_visible() and not page.locator("#masthead.own").count(), names(page))
@@ -3958,8 +3960,11 @@ def device(t: Bench) -> None:
     t.check("등록하면 본인 화면이 모두 열린다", names(page) == PAGES and page.locator("#masthead.own .alert-bell").count() == 1, names(page))
     t.check("기기에는 서명과 등록 여부만 남는다", set(page.evaluate("Object.keys(localStorage)")) - {"asset", "goals", "aim"} == {"pass", "joined"}, page.evaluate("Object.keys(localStorage)"))
     t.shot(page, "door-home-390")
+    unread = sum(not one["read"] for one in server.home["alarms"])
+    t.check("앱 아이콘의 뱃지에 읽지 않은 알림의 수를 쓴다", unread > 0 and page.evaluate("window.__badge") == unread, (unread, page.evaluate("window.__badge")))
     page.locator(".alert-bell").click()
     capture.settle(page)
+    t.check("알림을 읽으면 뱃지를 지운다", soon(page, lambda: page.evaluate("window.__badge") == 0), page.evaluate("window.__badge"))
     page.locator(".alerts-page .tabline button").nth(2).click()
     capture.settle(page, 900)
     flip, trial = page.locator(".device .switch").first, page.locator(".device .plain")
