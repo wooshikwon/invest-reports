@@ -108,7 +108,7 @@ export function voiceMode(core, page, signal, turn) {
     says("heard", state?.heard || run?.text);
     if (run && !run.done && !state?.reply) says("doing", state?.doing);
     says("reply", state?.reply);
-    if (changes.length) words.append(changed(changes, () => core.undo(run.id), core.notes.get(run.id)));
+    if (changes.length) words.append(changed(changes, () => core.undo(run.id), core.go, core.notes.get(run.id)));
     if (state?.links.length) words.append(sources(state.links, core.screens.get(state.show)?.node));
     if (run?.lost) ask(run.lost, run.again);
     if (trouble) ask(trouble, tap);

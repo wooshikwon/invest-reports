@@ -7,6 +7,7 @@
 .chat-page button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .chat-row { flex: none; display: grid; grid-template-columns: 48px 1fr 48px; align-items: end; gap: 8px; padding: 0 var(--gutter); }
 .chat-row button.back { position: relative; left: auto; bottom: auto; width: 48px; height: 48px; box-shadow: none; }
+.chat-row button.back.hide { opacity: 1; visibility: visible; }
 .chat-row button.back svg { width: 9px; height: 16px; margin-right: 2px; }
 .chat-tool { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .06); color: var(--text); }
 .chat-tool svg { width: 23px; height: 23px; }
@@ -124,6 +125,7 @@
 .chat-page .changes ul { min-width: 0; margin: 0; padding: 7px 0; list-style: none; }
 .chat-page .changes li { margin: 0; }
 .chat-page .changes li + li { margin-top: 4px; }
+.chat-page .changes .go { width: 100%; min-height: 32px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
 .chat-page .changes s { color: var(--dim); }
 .chat-page .changes small { margin-left: 8px; color: var(--hint); font-size: 12.5px; white-space: nowrap; }
 .chat-page .changes .undo { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--hint); }

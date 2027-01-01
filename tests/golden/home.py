@@ -1992,8 +1992,16 @@ def chat_text(t: Bench) -> None:
     seen = page.evaluate("[document.querySelector('.chat-input').getBoundingClientRect(), [...document.querySelectorAll('.turn')].at(-1).getBoundingClientRect(), document.querySelector('#issue-bar').getBoundingClientRect()].map((box) => [Math.round(box.top), Math.round(box.bottom)])")
     t.check("자판이 올라와도 마지막 말과 입력 칸이 보인다", seen[0][1] <= 500 and seen[1][1] <= seen[0][0] and seen[1][0] >= seen[2][1] and seen[0][1] - seen[0][0] > 80, seen)
     t.shot(page, "text-typing")
-    page.evaluate("(() => { delete visualViewport.height; visualViewport.dispatchEvent(new Event('resize')); })()")
     page.locator(".chat-input").fill("")
+    # 홈 화면에 둔 앱에서는 `innerHeight`도 함께 줄고, 본문을 내리면 뒤로가기 단추에 `hide`가 붙는다.
+    page.evaluate("(() => { const full = innerHeight; window.__height = Object.getOwnPropertyDescriptor(window, 'innerHeight'); Object.defineProperty(window, 'innerHeight', { get: () => full - 300, configurable: true }); Object.defineProperty(visualViewport, 'height', { get: () => full - 300, configurable: true }); document.querySelector('button.back').classList.add('hide'); visualViewport.dispatchEvent(new Event('resize')); })()")
+    page.wait_for_timeout(300)
+    seen = page.evaluate("[document.querySelector('.chat-input').getBoundingClientRect(), { height: innerHeight, gutter: parseFloat(getComputedStyle(document.querySelector('.chat-row')).paddingLeft) }]")
+    t.check("홈 화면 앱에서도 입력 칸이 자판에 붙고 왼쪽 끝에서 시작한다", seen[1]["height"] - seen[0]["bottom"] <= 10 and abs(seen[0]["left"] - seen[1]["gutter"]) < 1, seen)
+    t.shot(page, "text-typing-alone")
+    page.evaluate("(() => { delete visualViewport.height; Object.defineProperty(window, 'innerHeight', window.__height); visualViewport.dispatchEvent(new Event('resize')); })()")
+    page.wait_for_timeout(300)
+    t.check("자판이 내려가면 뒤로가기 단추가 보인다", page.locator("button.back").evaluate("(node) => getComputedStyle(node).opacity + getComputedStyle(node).visibility") == "1visible")
     page.locator(".chat-tool").click()
     phase(page, "hear")
     t.check("마이크 단추는 음성 모드로 바꾸고 듣는다", page.locator(".chat-input").count() == 0 and page.evaluate(MICS) == ["live"] and len(sent(server, "open")) == 1, page.evaluate(MICS))
@@ -2278,6 +2286,52 @@ BLANK = {"version": 8, "sources": {}, "layers": [{"id": "background", "type": "b
 
 
 @talking
+def chat_go(t: Bench) -> None:
+    """바꾼 것을 누르면 그것이 보이는 화면을 열고, 뒤로 가면 보던 대화로 돌아온다."""
+    change = lambda id, text, view, **more: {**fixtures.MOVED, "id": id, "text": text, "view": view, **more}
+    lines = [[change(1, "일정 변경: 시험치과", {"day": "2026-11-21"}), change(2, "되돌린 일정", {"day": "2026-11-21"}, undone=True), change(3, "기억 추가", None)], [change(4, "할 일 변경: 배편 확인", {"goal": 1})],
+             [change(5, "섬 여행 문서 변경", {"doc": 12, "spot": 23})], [change(6, "식사 추가: 국수", {"life": "meals"})], [change(7, "거래 변경: 시험가게", {"ledger": "2026-11"})], [change(8, "예약 작업 추가: 시험 스시", {"job": 3})]]
+    def setup(server):
+        server.chat.say("user", "다른 대화", "z", talk=2)
+        server.chat.say("agent", "네.", "z", "answer")
+        for n, made in enumerate(lines):
+            server.chat.say("user", f"부탁 {n}", f"go-{n}", talk=1)
+            server.chat.say("agent", "바꿨어요.", f"go-{n}", "answer", changes=made)
+        server.chat.jobs = [{"id": 3, "title": "시험 스시 자리", "task": "자리를 본다", "when": "매일 09:00", "until": "", "state": "on", "next": "2026-11-20T09:00:00+09:00", "talk": None, "booking": [], "mark": "", "runs": []}]
+    server, context, page = chat_page(t, "text", [], setup)
+    page.wait_for_selector(".changes")
+    t.check("되돌린 것과 볼 화면이 없는 것은 누를 수 없다", page.locator(".changes").first.locator(".go").all_inner_texts() == ["일정 변경: 시험치과"], page.locator(".changes").first.inner_html()[:400])
+    t.shot(page, "chat-go")
+    def go(text):
+        page.locator(".changes .go", has_text=text).click()
+        page.wait_for_timeout(900)
+    def back(name):
+        page.evaluate("history.back()")
+        page.wait_for_selector(".chat-page .changes")
+        page.wait_for_timeout(300)
+        t.check(f"{name}에서 뒤로 가면 그 대화로 돌아온다", "부탁 0" in page.locator(".chat-list").inner_text(), page.url)
+    go("시험치과")
+    t.check("일정은 홈 달력의 그날을 연다", page.locator(".page.home:not(.off) [data-day].on").get_attribute("data-day") == "2026-11-21", page.url)
+    t.shot(page, "chat-go-day")
+    back("홈")
+    go("배편 확인")
+    t.check("목표의 할 일은 목표 탭의 그 쪽을 연다", page.locator(".page.goals:not(.off) .name-tabs .on").inner_text() == "섬 여행", page.url)
+    back("목표")
+    go("섬 여행 문서")
+    t.check("문서는 바뀐 장소를 보인다", "doc=12" in page.url and page.locator('.doc-page [data-spot="23"]').is_visible(), page.url)
+    back("문서")
+    go("식사 추가")
+    top = page.locator(".page.life .meal-head").bounding_box()["y"]
+    t.check("식사는 라이프의 식사 절로 내려간다", page.locator(".page.life:not(.off)").count() == 1 and 0 <= top < 400, top)
+    back("라이프")
+    go("거래 변경")
+    t.check("거래는 그달의 자산 상세 내역을 연다", "ledger=2026-11" in page.url, page.url)
+    back("자산 상세 내역")
+    go("예약 작업")
+    t.check("예약 작업은 대화 위에 그 작업을 연다", page.locator(".chat-jobs h2").inner_text() == "시험 스시 자리", page.locator(".chat-jobs").inner_text()[:200])
+    context.close()
+
+
 def chat_maps(t: Bench) -> None:
     """대화에 뜨는 지도와 목표 문서의 부품."""
     def setup(server):
@@ -4030,6 +4084,15 @@ def device(t: Bench) -> None:
     t.check("로그인하지 않은 홈 화면 앱은 홈과 시장만 두고 홈에 등록 상자를 보인다", names(page) == ["홈", "시장"] and door.locator("input").is_visible() and not page.locator("#masthead.own").count(), names(page))
     t.check("로그인하기 전에는 홈 값과 계좌를 부르지 않는다", not server.home_asked and server.device.asked == ["challenge"], (server.home_asked, server.device.asked))
     go, field = door.locator(".go"), door.locator("input")
+    # iOS가 자판을 내린 뒤 화면 높이를 상태 표시줄만큼 짧게 재는 것을 흉내 낸다.
+    field.focus()
+    page.evaluate("(() => { const full = innerHeight + 62; Object.defineProperty(screen, 'height', { get: () => full, configurable: true }); window.__drawn = []; new MutationObserver((all) => all.forEach(({ oldValue }) => window.__drawn.push(oldValue))).observe(document.body, { attributes: true, attributeFilter: ['style'], attributeOldValue: true }); scrollTo(0, 30); window.__y = scrollY; })()")
+    page.wait_for_timeout(600)
+    still = page.evaluate("window.__drawn.length")
+    field.blur()
+    page.wait_for_timeout(600)
+    seen = page.evaluate("[window.__drawn, document.body.style.display, scrollY === window.__y]")
+    t.check("자판이 내려간 뒤 화면 높이가 짧으면 본문을 다시 그려 높이를 새로 잰다", still == 0 and any("none" in (old or "") for old in seen[0]) and seen[1:] == ["", True], (still, seen))
     t.shot(page, "door-join-390")
     field.fill("1234 567")
     t.check("코드를 다 적어야 등록할 수 있다", go.is_disabled())
@@ -4144,7 +4207,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, living, moving, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_go, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, living, moving, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:

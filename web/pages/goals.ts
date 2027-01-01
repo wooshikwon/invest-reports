@@ -3,7 +3,7 @@ import { HOME_DENIED, assetFlagged, refused } from "../shared/account";
 import { homeFeed, homeHeld } from "../shared/homefeed";
 import { keep, kept } from "../shared/keep";
 import { beat } from "../shared/live";
-import { life } from "../shared/route";
+import { life, taken } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 목표 페이지를 만들고 본인 계정이면 `show(page, true)`로 리포트 화면에 넣는다(`report.ts` `owned`).
 // 목표 페이지는 홈 값의 `goals`와 그 요약(`digests`)을 그린다. `goals`가 없는 홈 값을 받으면 페이지를 넣지 않는다. `goals`가 있었는지는 기기의 `GOALS`에 남겨, 다음에 열 때는 홈 값을 받기 전에 페이지를 넣는다.
@@ -19,7 +19,7 @@ export function goals(show) {
     arm();
   };
   // 목표를 그리는 글씨와 그림은 목표 조각(`goals-view.ts`)에 있고, Worker가 홈 값을 건넨 뒤에야 조각을 불러온다. 홈 값을 받기 전과 한 번도 받지 못했을 때는 안내와 다시 시도 단추만 쓴다.
-  let failed = "", seen = null, paint = null, pick = null, asked = null;
+  let failed = "", seen = null, paint = null, pick = null, asked = taken("goal");
   const draw = () => {
     const last = homeHeld();
     if (!last) {

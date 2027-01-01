@@ -75,6 +75,19 @@ export const descend = (more, state = {}) => {
   history.pushState({ depth: depth + 1, from: key, ...state }, "", `?${address(key, more)}`);
   reshow(false);
 };
+// 앞 화면이 기록에 적은 것 하나를 읽고 지운다. 뒤로 가기로 돌아왔을 때 다시 쓰지 않는다.
+export const taken = (name) => {
+  const { [name]: value, ...rest } = history.state || {};
+  if (value !== undefined) history.replaceState(rest, "");
+  return value;
+};
+// 대화에서 바꾼 것(`view`, 서버 `changes.view`)을 볼 화면을 연다. 목표는 목표 탭의 그 쪽, 날짜는 홈 달력의 그날, 라이프는 식사나 사람 절이다.
+export const reveal = ({ goal, doc, spot, day, life: part, ledger, alerts }) => {
+  if (doc) return descend({ doc }, { spot: spot ?? null });
+  if (ledger) return descend({ ledger });
+  if (alerts) return descend({ alerts });
+  descend({}, part ? { page: LIFE, part } : day ? { page: HOME, day } : { page: GOAL, goal });
+};
 // 알림이 여는 화면. `view`는 주소의 `?` 뒤에 쓰는 값이고, 푸시를 눌러도 같은 값으로 문서를 연다. 비어 있으면 홈을 연다. 홈 값으로 그리는 화면은 그 자리에서 그리고, 시장과 거래 내역 화면은 문서를 다시 연다.
 export const follow = (view) => {
   const more = Object.fromEntries(new URLSearchParams(view));

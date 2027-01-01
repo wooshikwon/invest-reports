@@ -28,7 +28,7 @@ const detail = (job) => `<h2>${assetText(job.title)}</h2><div class="job-state">
     (job.state === "off" || job.state === "done" && !job.booking.length) && button("resume", "다시 시작"), job.talk && button("talk", "대화 열기"), button("remove", "지우기")].filter(Boolean).join("")}</div>`
   + `<mark>실행 기록</mark>${job.runs.length ? job.runs.map(past).join("") : '<p class="job-note">아직 실행하지 않았어요.</p>'}`;
 
-// `ask(body)`는 서버에 보내고 답을 받는다. `open(talk)`은 그 대화를 연다. 화면을 여는 함수를 돌려준다.
+// `ask(body)`는 서버에 보내고 답을 받는다. `open(talk)`은 그 대화를 연다. 화면을 여는 함수를 돌려주고, 작업의 번호를 주면 그 작업부터 보인다.
 export function jobsPanel(page, bar, { ask, open, signal }) {
   const panel = Object.assign(document.createElement("section"), { className: "chat-jobs links-page home" }), body = document.createElement("div");
   const back = Object.assign(document.createElement("button"), { type: "button", className: "back", innerHTML: '<svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>' });
@@ -88,8 +88,8 @@ export function jobsPanel(page, bar, { ask, open, signal }) {
     if (dx > 60 && dx > 1.5 * Math.abs(dy)) back.click();
   }, { passive: true });
   signal.addEventListener("abort", () => { clearInterval(timer); quit?.(); panel.remove(); bar.classList.remove("alone"); }, { once: true });
-  return () => {
-    [shown, said, page.inert] = [0, "", true];
+  return (job = 0) => {
+    [shown, said, page.inert] = [job, "", true];
     document.body.append(panel);
     title("예약 작업");
     draw();

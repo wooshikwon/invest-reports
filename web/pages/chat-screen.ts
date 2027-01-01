@@ -254,13 +254,15 @@ export function surface(components, data, { edit, press }) {
 }
 
 const UNDO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 4 9.5l4.5 4.5M4.5 9.5H14a5.2 5.2 0 0 1 0 10.5H9"/></svg>';
-// 말 하나에서 바꾼 것. 줄마다 하나씩 쓰고, 되돌릴 것이 있으면 오른쪽에 되돌리기 단추 하나를 둔다. 되돌린 줄은 긋고 그 사실을 쓴다. 되돌리지 못한 이유(`note`)는 그 아래에 쓴다.
+// 말 하나에서 바꾼 것. 줄마다 하나씩 쓰고, 바꾼 것을 볼 화면(`view`)이 있는 줄은 누르면 `go(view)`로 그 화면을 연다. 되돌릴 것이 있으면 오른쪽에 되돌리기 단추 하나를 둔다. 되돌린 줄은 긋고 그 사실을 쓴다. 되돌리지 못한 이유(`note`)는 그 아래에 쓴다.
 const LINES = 4;
-export const changed = (changes, undo, note = "") => {
+export const changed = (changes, undo, go, note = "") => {
   const node = el("div", "changes"), list = node.appendChild(el("ul"));
-  changes.slice(0, LINES).forEach(({ text, undone }) => {
+  changes.slice(0, LINES).forEach(({ text, undone, view }) => {
     const line = list.appendChild(el("li", undone ? "undone" : ""));
-    line.append(el(undone ? "s" : "span", "", { textContent: text }));
+    if (view && !undone) {
+      line.appendChild(button("go", { textContent: text })).addEventListener("click", () => { feelPress(); go(view); });
+    } else line.append(el(undone ? "s" : "span", "", { textContent: text }));
     if (undone) line.append(el("small", "", { textContent: "되돌렸어요" }));
   });
   if (changes.length > LINES) list.append(el("li", "", { textContent: `외 ${changes.length - LINES}개` }));

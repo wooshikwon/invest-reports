@@ -9,7 +9,7 @@ import { PEOPLE_HEAD, peoplePart } from "./people-view";
 import { NONE, L, W, X, canvas, dayAt, dayAxis, facing, headline, level, shade, word } from "./life-figure";
 import { moveParts } from "./move-view";
 import { buttonSlider } from "../shared/motion";
-import { life } from "../shared/route";
+import { life, taken } from "../shared/route";
 import { shape } from "../shared/svg";
 import { feelPress } from "../shared/telegram";
 // 라이프 조각. 라이프 페이지의 글씨와 그림은 모두 이 파일과 운동 절(`move-view.ts`), 식사와 술 절(`meal-view.ts`), 사람 절(`people-view.ts`)에 있고, 공개 화면(`life.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
@@ -162,7 +162,7 @@ export function lifePage(page, feed) {
   const meals = mealPart(page, feed.act), people = peoplePart(page, feed.act);
   const look = () => page.querySelector(".life-nights") && Object.assign(picks, { part: page.querySelector(".life-body > .tabs .on")?.dataset.part, face: facing(page, "life-sleep"), side: facing(page, "life-move") });
   life.signal.addEventListener("abort", look, { once: true });
-  let last = null;
+  let last = null, part = taken("part");
   const brief = briefs(page, LIFE, () => fill({ data: last })), fill = ({ data }) => {
     last = data;
     const { heard, goal, sleep, move, body } = data.life, tail = `${MEAL_HEAD}<div class="meals"></div>${data.life.people ? `${PEOPLE_HEAD}<div class="people"></div>` : ""}`, y = scrollY, today = sleep.nights.at(-1).date;
@@ -180,6 +180,9 @@ export function lifePage(page, feed) {
     meals(data.life.meals);
     if (data.life.people) people(data.life.people);
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
+    // 대화에서 바꾼 식사나 사람을 보러 왔으면 그 절로 내려간다.
+    if (part) page.querySelector(part === "meals" ? ".meal-head" : ".people-head")?.scrollIntoView();
+    part = null;
   };
   return fill;
 }

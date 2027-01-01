@@ -12,7 +12,7 @@ import { beat } from "../shared/live";
 import { slider, tabLine, toast } from "../shared/motion";
 import { shrink } from "../shared/photo";
 import { roll } from "../shared/roll";
-import { descend, follow, key, life, visit } from "../shared/route";
+import { descend, follow, key, life, taken, visit } from "../shared/route";
 import { DIMS, legend, nearest, onTap, shape } from "../shared/svg";
 import { feelPress, feelSlide, tg } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
@@ -469,7 +469,7 @@ const seat = { day: "" };
 // `feed.act(body)`는 제안의 결정, 분류, 메모, 체크, 일정을 서버에 보내고, 처리했으면 `true`를, 아니면 이유를 돌려준다. 400번대는 결정할 제안이나 고칠 줄이 그사이 바뀐 경우다.
 export function homePage(page, feed) {
   // 고른 상태. 날짜(`day`), 내 자산의 항목을 펼쳤는지(`open`)는 기기에 남기지 않는다. 금액 단위(`unit`)와 카드 사용액 빼기(`minus`)는 기기에 남긴다.
-  const { unit, minus } = assetView(), view = { day: seat.day, open: false, unit, minus };
+  const { unit, minus } = assetView(), view = { day: taken("day") ?? seat.day, open: false, unit, minus };
   let last = null, today = "", weeks = [], box = null, drawn = "";
   const send = sender(feed.act);
   const brief = briefs(page, HOME, () => briefing());

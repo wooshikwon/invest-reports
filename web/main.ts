@@ -9,11 +9,13 @@ import { initRoute, initHistory, initPopstate, present } from "./shared/route";
 import { initChrome } from "./shared/chrome";
 import { initData } from "./shared/data";
 import { initLive } from "./shared/live";
+import { initViewport } from "./shared/viewport";
 
 initPress();
 initTelegram();
 initPull();
 initDevice();
+initViewport();
 initRoute();
 initChrome();
 initHistory();

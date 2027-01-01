@@ -26,7 +26,7 @@
   --inset: calc(var(--gutter) - 16px);
 }
 /* 홈 화면에 추가한 앱은 상태 표시줄 아래까지 그리므로 그 높이만큼 비운다. */
-@media (display-mode: standalone) { :root { --top-inset: env(safe-area-inset-top, 0px); } }
+@media (display-mode: standalone) { :root { --top-inset: env(safe-area-inset-top, 0px); min-height: 100lvh; } }
 /* 단추를 빠르게 두 번 눌러도 화면을 확대하지 않는다. 두 손가락 확대와 스크롤은 그대로 되고, 따로 touch-action을 정한 요소는 그 값을 쓴다. */
 * { box-sizing: border-box; touch-action: manipulation; }
 /* 누를 수 있는 요소(`PRESSABLE`)는 누르고 있는 동안 3% 줄인다. 자리를 옮기는 transform을 쓰는 요소는 그 규칙에서 옮김과 줄임을 함께 적는다. */

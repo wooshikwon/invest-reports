@@ -64,7 +64,7 @@ export function textMode(core, signal, turn) {
     const words = el("div", "said");
     if (one.who === "user") words.textContent = one.text; else words.append(...rich(one.text));
     const more = [];
-    if (one.changes.length) more.push(changed(one.changes, () => core.undo(one.request), note));
+    if (one.changes.length) more.push(changed(one.changes, () => core.undo(one.request), core.go, note));
     else if (note) more.push(el("p", "note", { textContent: note }));
     if (one.links.length) more.push(sources(one.links, core.screens.get(one.screen)?.node));
     [...node.children].forEach((child) => child === node.seat || child.remove());

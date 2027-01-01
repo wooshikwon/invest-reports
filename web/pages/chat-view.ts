@@ -8,6 +8,7 @@ import { voiceMode } from "./chat-voice";
 import { homeFeed } from "../shared/homefeed";
 import { keep } from "../shared/keep";
 import { beat } from "../shared/live";
+import { query, reveal } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 import { MODE, wake } from "../shared/voice";
 // 대화 조각. 대화 화면의 글씨는 모두 이 조각에 있고, 공개 화면(`chat.ts`)은 본인을 확인한 뒤에만 이 파일을 `import()`로 불러온다.
@@ -35,14 +36,25 @@ export function chatPage(page, { signal, mode, id, state, talk, deny }) {
     enter(name, false);
   };
   const modes = { voice: voiceMode(core, page, signal, () => turn("text")), text: textMode(core, signal, () => turn("voice")) };
-  const side = sidebar(page, bar, core, signal, () => view, back, jobsPanel(page, bar, { ask: core.ask, open: core.open, signal }));
+  const jobs = jobsPanel(page, bar, { ask: core.ask, open: core.open, signal }), side = sidebar(page, bar, core, signal, () => view, back, jobs);
+  // 바꾼 것을 볼 화면을 연다. 뒤로 가면 보던 대화로 돌아오도록 그 번호를 주소에 적는다.
+  core.go = (to) => {
+    if ("job" in to) return jobs(to.job);
+    query.set("talk", core.talk);
+    history.replaceState(history.state, "", `?${query}`);
+    reveal(to);
+  };
   // 대화가 부르는 화면. 모드의 화면을 그릴 때 목록 단추의 점도 함께 그린다.
   const seen = { get voice() { return view.voice; }, begin: (run) => view.begin(run), sound: (...given) => view.sound(...given), end: (run) => view.end(run), draw: () => { view.draw(); side.draw(); } };
+  // 홈 화면에 둔 앱에서는 자판이 올라오면 `innerHeight`도 함께 줄므로, 같은 폭에서 가장 컸던 높이와 견준다.
+  let wide = 0, tall = 0;
   const room = () => {
     const { offsetTop, height } = visualViewport;
+    if (wide !== innerWidth) [wide, tall] = [innerWidth, 0];
+    tall = Math.max(tall, innerHeight, height);
     Object.assign(page.style, { top: `${offsetTop}px`, height: `${height}px` });
     bar.style.top = `${offsetTop}px`;
-    page.classList.toggle("typing", innerHeight - height > 120);
+    page.classList.toggle("typing", tall - height > 120);
   };
   ["resize", "scroll"].forEach((type) => visualViewport.addEventListener(type, room, { signal }));
   signal.addEventListener("abort", () => { bar.style.top = ""; view.leave(); }, { once: true });
