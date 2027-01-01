@@ -16,6 +16,7 @@ import { keep, kept } from "../shared/keep";
 import { subscribe } from "../shared/live";
 import { atEdge, home, motion, settle, settleStart } from "../shared/motion";
 import { TURNED, key, life, news, opened, query, report, reshow, returned } from "../shared/route";
+import { scroller } from "../shared/scroller";
 import { fold, notes, toneTags, trail } from "../shared/sections";
 import { feelPress, feelSlide } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
@@ -64,7 +65,7 @@ function reportPage(body, listing, cards, history, given) {
     // 이 지수의 목록 항목 가운데 날짜가 보는 리포트보다 늦은 것이 생기면 `arrive`로 화면을 그 자리에서 다시 그린다. 토요일 배치와 월요일 배치는 날짜 지점이 앞 리포트와 같거나 앞서 있어도 날짜로 알아본다.
     let asking = false;
     const arrive = (name) => {
-      carry = { y: scrollY, page: window.history.state?.page };
+      carry = { y: scroller.scrollTop, page: window.history.state?.page };
       const params = new URLSearchParams(location.search);
       params.set("r", name);
       window.history.replaceState(window.history.state, "", `?${params}`);
@@ -142,7 +143,7 @@ function reportPage(body, listing, cards, history, given) {
     owned(page, place, land ? landPage : called ? MARKET : carried?.page ?? window.history.state?.page);
   }
   settle();
-  if (carried) scrollTo(0, carried.y);
+  if (carried) scroller.scrollTo(0, carried.y);
   // 예측과 일정처럼 글자가 작은 그림은 눌러서 미니 앱 안에서 화면 폭으로 띄우고, 두 손가락으로 키우고 줄이며
   // 키운 그림은 한 손가락으로 옮긴다. 원래 크기에서 좌우로 밀면 같은 묶음의 이전·다음 그림으로 넘긴다.
   // 손가락을 움직이지 않고 한 번 누르면 닫는다.
@@ -155,12 +156,12 @@ function reportPage(body, listing, cards, history, given) {
       || new Promise((done) => { img.addEventListener("load", done, { once: true }); img.addEventListener("error", done, { once: true }); })))
       .then(() => {
         const y = window.history.state?.y;
-        if (signal.aborted || scrollY !== 0 || !y) return;
+        if (signal.aborted || scroller.scrollTop !== 0 || !y) return;
         let placed = 0;
         const place = () => {
-          if (signal.aborted || scrollY !== placed || placed === y) return watch.disconnect();
-          scrollTo(0, y);
-          placed = scrollY;
+          if (signal.aborted || scroller.scrollTop !== placed || placed === y) return watch.disconnect();
+          scroller.scrollTo(0, y);
+          placed = scroller.scrollTop;
         };
         const watch = new ResizeObserver(place);
         place();
@@ -199,7 +200,7 @@ function owned(market, place, name) {
     place([...own.map((title) => held.get(title)), market], [...own, MARKET], at, still);
   };
   const show = (title, page, on) => {
-    const y = scrollY, at = window.history.state?.page, gone = !on && at === title;
+    const y = scroller.scrollTop, at = window.history.state?.page, gone = !on && at === title;
     if (on) {
       (order.slice(order.indexOf(title) + 1).map((next) => held.get(next)).find(Boolean) ?? market).before(page);
       held.set(title, page);
@@ -209,7 +210,7 @@ function owned(market, place, name) {
     }
     if (!ready) return;
     lay(gone ? null : at, true);
-    if (!gone) scrollTo(0, y);
+    if (!gone) scroller.scrollTo(0, y);
   };
   OWN.forEach(([title, open]) => open((page, on) => show(title, page, on)));
   ready = true;
@@ -309,7 +310,7 @@ export function jump(pages, names) {
     ICON_MOTIONS[names[i]](svg);
   };
   const open = (i, head, still = false) => {
-    const from = page, left = scrollY;
+    const from = page, left = scroller.scrollTop;
     if (i !== page) {
       pages.forEach((node, j) => node.classList.toggle("off", j !== i));
       buttons.forEach((button, j) => button.classList.toggle("on", j === i));
@@ -329,17 +330,17 @@ export function jump(pages, names) {
     let top = 0;
     if (head) {
       top = Math.max(0, textTop(head) - textTop(pages[i].querySelector(".brief, h2")));
-      const lack = top + innerHeight - document.documentElement.scrollHeight;
+      const lack = top + scroller.clientHeight - scroller.scrollHeight;
       if (lack > 0) pages[i].style.paddingBottom = `${parseFloat(getComputedStyle(pages[i]).paddingBottom) + lack}px`;
     }
     if (from >= 0 && from !== i && !still && !motion.matches) flow(from, i, top, left);
     else if (from >= 0 && from !== i) home(pages[i]);
-    scrollTo(0, top);
+    scroller.scrollTo(0, top);
     document.dispatchEvent(new Event(TURNED));
   };
   const press = (i) => {
     feelPress();
-    if (i === page) { wave(i); scrollTo({ top: 0, behavior: "smooth" }); }
+    if (i === page) { wave(i); scroller.scrollTo({ top: 0, behavior: "smooth" }); }
     else open(i);
   };
   let drag = null, dragged = false;

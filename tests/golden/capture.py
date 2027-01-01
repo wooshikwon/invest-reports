@@ -220,7 +220,7 @@ def settle(page, wait: int = SETTLE):
 
 def top(page, locator, below: int = 90):
     """`locator`의 보이는 첫 요소를 화면 위에서 `below`px 아래(머리 상자 아래)에 둔다."""
-    locator.filter(visible=True).first.evaluate("(node, below) => scrollTo(0, node.getBoundingClientRect().top + scrollY - below)", below)
+    locator.filter(visible=True).first.evaluate("(node, below) => { const box = document.getElementById('scroller') ?? document.scrollingElement; box.scrollTo(0, node.getBoundingClientRect().top + box.scrollTop - below); }", below)
     settle(page, 600)
 
 
@@ -228,7 +228,7 @@ def turn(page, name: str):
     """아래 내비게이션의 `name` 페이지를 연다."""
     page.locator("nav.jump button", has_text=name).first.click()
     settle(page)
-    page.evaluate("scrollTo(0, 0)")
+    page.evaluate("(document.getElementById('scroller') ?? document.scrollingElement).scrollTo(0, 0)")
     settle(page, 400)
 
 

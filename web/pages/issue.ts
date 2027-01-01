@@ -3,6 +3,7 @@ import { backward } from "../shared/back";
 import { issueChart } from "../shared/gauge";
 import { EASE, GLIDE, glide, motion } from "../shared/motion";
 import { key, life, report, visit } from "../shared/route";
+import { scroller } from "../shared/scroller";
 import { toneTags, trail } from "../shared/sections";
 import { feelPress } from "../shared/telegram";
 import { gallery, viewer } from "../shared/viewer";
@@ -232,7 +233,7 @@ export function section(title, focus = 0, at = null, analyzed = "", pasts = null
       const options = { duration: motion.matches ? 0 : GLIDE, easing: EASE };
       contents[k].flat().forEach((node) => node.animate([{ opacity: 0 }, { opacity: 1 }], options));
       const cancel = () => { stop(); removeEventListener("touchstart", cancel); removeEventListener("wheel", cancel); };
-      const stop = glide(scrollY, 0, (top) => scrollTo(0, top), cancel);
+      const stop = glide(scroller.scrollTop, 0, (top) => scroller.scrollTo(0, top), cancel);
       addEventListener("touchstart", cancel, { passive: true });
       addEventListener("wheel", cancel, { passive: true });
     };
@@ -360,7 +361,7 @@ export function section(title, focus = 0, at = null, analyzed = "", pasts = null
     out.animate([{ transform: "none" }, { transform: `translateX(calc(${-dir} * (100vw + 10px)))` }], options);
     shown.animate([{ transform: `translateX(calc(${dir} * (100vw + 10px)))` }, { transform: "none" }], options);
     const cancel = () => { stop(); removeEventListener("touchstart", cancel); removeEventListener("wheel", cancel); };
-    const stop = glide(scrollY, 0, (top) => scrollTo(0, top));
+    const stop = glide(scroller.scrollTop, 0, (top) => scroller.scrollTo(0, top));
     addEventListener("touchstart", cancel, { passive: true });
     addEventListener("wheel", cancel, { passive: true });
     setTimeout(() => {

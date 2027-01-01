@@ -1,7 +1,8 @@
 // @ts-nocheck
 import { key, query } from "./route";
+import { scroller } from "./scroller";
 import { feelPress, haptic } from "./telegram";
-// 문서 맨 위에서 아래로 끌면 웹뷰가 스스로 튕기며 본문을 내리고, 웹뷰가 문서 맨 위 밖으로 내린 거리는 음수의 `scrollY`로 알려진다.
+// 문서 맨 위에서 아래로 끌면 웹뷰가 스스로 튕기며 본문을 내리고, 웹뷰가 문서 맨 위 밖으로 내린 거리는 음수의 `scrollTop`으로 알려진다.
 // 새로고침 표시는 벌어진 틈에서 본문과 함께 내려오고, 내린 거리가 110px에 닿을 때까지 호를 그만큼 늘린다. 손가락이 닿은 채 110px에 닿으면 호가 돌기 시작하고,
 // 손을 떼기 전에 미니 앱 문서와 `r/index.json`, `r/market.json`, 리포트나 종목 값을 서버에서 새로 받는다.
 // 리포트는 `report.html`과 `r/index.json`의 `parts`에 적힌 `history.json`·`cards.json`을 새로 받는다.
@@ -62,7 +63,7 @@ export function initPull() {
     pull.style.transform = "scale(.7)";
     setTimeout(() => {
       pull.classList.remove("hold", "back", "slow", "done", "ready");
-      place(Math.max(0, -scrollY));
+      place(Math.max(0, -scroller.scrollTop));
     }, slow ? 450 : 650);
   };
   const release = () => {
@@ -79,8 +80,8 @@ export function initPull() {
       close();
     });
   };
-  addEventListener("scroll", () => {
-    const over = Math.max(0, -scrollY);
+  scroller.addEventListener("scroll", () => {
+    const over = Math.max(0, -scroller.scrollTop);
     place(over);
     if (touching && over >= FULL && !fetching) refresh();
   }, { passive: true });

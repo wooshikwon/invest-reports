@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { keep } from "./keep";
 import { depth, from, key, life } from "./route";
+import { scroller } from "./scroller";
 import { feelPress, feelSlide } from "./telegram";
 // 이슈 화면과 종목 상세, 뉴스 상세의 왼쪽 아래에 뒤로가기 단추를 띄운다.
 // 주소로 바로 연 화면의 단추는 주소에서 `names`를 지우고 리포트 화면의 `page` 페이지를 맨 위부터 연다. `tab`은 시장 페이지에서 열 탭의 이름이다.
@@ -40,9 +41,9 @@ export function backward(names, page, tab = null) {
   }, { passive: true, signal });
   // 화면이 내용의 아래쪽으로 8px 넘게 내려가면 단추를 감추고, 위쪽으로 8px 넘게 올라가면 다시 띄운다.
   // 올라간 거리는 마지막으로 올라간 뒤 가장 깊이 내려간 위치부터, 내려간 거리는 마지막으로 내려간 뒤 가장 얕게 올라간 위치부터 잰다. 문서 양 끝을 넘어 튕긴 위치는 문서 끝으로 센다.
-  let deepest = scrollY, shallowest = scrollY;
-  addEventListener("scroll", () => {
-    const y = Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight));
+  let deepest = scroller.scrollTop, shallowest = scroller.scrollTop;
+  scroller.addEventListener("scroll", () => {
+    const y = Math.max(0, Math.min(scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight));
     deepest = Math.max(deepest, y);
     shallowest = Math.min(shallowest, y);
     if (y < deepest - 8) {

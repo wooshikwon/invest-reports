@@ -3,6 +3,7 @@ import { backward } from "../shared/back";
 import { issueChart } from "../shared/gauge";
 import { EASE, GLIDE, atEdge, glide, motion, slider, tabLine } from "../shared/motion";
 import { TURNED, key, life, query, report, visit } from "../shared/route";
+import { scroller } from "../shared/scroller";
 import { feelPress, feelSlide } from "../shared/telegram";
 import { gallery, viewer } from "../shared/viewer";
 import { ISSUE_HELP, NEWS_HELP, explain } from "../shared/help";
@@ -181,7 +182,7 @@ export function marketTabs(index, outlook, glance) {
     const line = topGroup?.firstElementChild;
     if (line) line.classList.toggle("on", topGroup.getBoundingClientRect().top < parseFloat(getComputedStyle(line).top) - .5);
   };
-  addEventListener("scroll", pin, { passive: true, signal });
+  scroller.addEventListener("scroll", pin, { passive: true, signal });
   document.addEventListener(TURNED, pin, { signal });
   const load = (page, until) => newsPage(index, page).then(({ time, total, size, articles }) => {
     if (signal.aborted) return;
@@ -369,7 +370,7 @@ function newsDetail(data, ticker) {
       out.animate([{ transform: "none" }, { transform: `translateX(calc(${-dir} * (100vw + 10px)))` }], options);
       shown.animate([{ transform: `translateX(calc(${dir} * (100vw + 10px)))` }, { transform: "none" }], options);
       const cancel = () => { stop(); removeEventListener("touchstart", cancel); removeEventListener("wheel", cancel); };
-      const stop = glide(scrollY, 0, (top) => scrollTo(0, top));
+      const stop = glide(scroller.scrollTop, 0, (top) => scroller.scrollTo(0, top));
       addEventListener("touchstart", cancel, { passive: true });
       addEventListener("wheel", cancel, { passive: true });
       setTimeout(() => {

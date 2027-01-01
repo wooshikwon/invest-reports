@@ -7,6 +7,7 @@ import { sender } from "./home-view";
 import { partView } from "./parts";
 import { homeAsk } from "../shared/account";
 import { toast } from "../shared/motion";
+import { scroller } from "../shared/scroller";
 import { feelPress } from "../shared/telegram";
 // 문서 조각. 목표 하나의 문서를 이름 탭으로 옮겨 가며 본다. 글씨는 모두 이 조각과 부품(`parts.ts`)에 있고, 공개 화면(`doc.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 불러온다.
 // 문서의 내용은 홈 값의 목표(`goals`)에 있는 `pages`, `spots`, `slots`이고, 지도에 그릴 길만 따로 받는다. 글은 대화가 고치며, 이 화면은 고른 장소와 준비물의 체크, 컴포넌트에서 고른 값만 바꾼다.
@@ -97,7 +98,7 @@ export function docPage(page, feed, first, signal) {
     history.replaceState({ ...history.state, spot: null }, "", `?${query}`);
     draw();
     road();
-    scrollTo(0, 0);
+    scroller.scrollTo(0, 0);
   });
   signal.addEventListener("abort", () => { clearTimeout(timer); clear(); }, { once: true });
   return ({ data }) => {

@@ -2,6 +2,7 @@
 import { masthead } from "./chrome";
 import { motion } from "./motion";
 import { report } from "./route";
+import { scroller } from "./scroller";
 import { feelPress } from "./telegram";
 // 이슈 제목의 방향 표식을 가려내 칠하고, 나머지 표식인 이벤트 중요도는 지운다. 중요도는 `build.py`가 소제목에 단 `data-level`로 그린다.
 export const TONES = { "상승 요인": "tone-up", "하락 요인": "tone-down", "양방향": "tone-both" };
@@ -107,7 +108,7 @@ export function wrap(heads, depth) {
       down = null;
       if (moved || event.target.closest("img, a, button") || String(getSelection()).trim()) return;
       const cover = masthead.getBoundingClientRect().bottom + 9, above = summary.getBoundingClientRect().top - cover;
-      if (above < 0) scrollBy({ top: above, behavior: motion.matches ? "instant" : "smooth" });
+      if (above < 0) scroller.scrollBy({ top: above, behavior: motion.matches ? "instant" : "smooth" });
       setFold(box, false);
     });
   });

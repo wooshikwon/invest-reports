@@ -26,20 +26,26 @@
   --inset: calc(var(--gutter) - 16px);
 }
 /* 홈 화면에 추가한 앱은 상태 표시줄 아래까지 그리므로 그 높이만큼 비운다. */
-@media (display-mode: standalone) { :root { --top-inset: env(safe-area-inset-top, 0px); min-height: 100lvh; } }
+@media (display-mode: standalone) { :root { --top-inset: env(safe-area-inset-top, 0px); } }
 /* 단추를 빠르게 두 번 눌러도 화면을 확대하지 않는다. 두 손가락 확대와 스크롤은 그대로 되고, 따로 touch-action을 정한 요소는 그 값을 쓴다. */
 * { box-sizing: border-box; touch-action: manipulation; }
 /* 누를 수 있는 요소(`PRESSABLE`)는 누르고 있는 동안 3% 줄인다. 자리를 옮기는 transform을 쓰는 요소는 그 규칙에서 옮김과 줄임을 함께 적는다. */
 :where(button, summary, .issue-list .pick, .gauge .evbox .t.go) { transition: transform .1s ease-out; -webkit-tap-highlight-color: transparent; }
 .pressed { transform: scale(.97); }
-html, body { margin: 0; background: var(--bg); color: var(--text); }
+/* 문서는 화면 크기로 두고 스크롤하지 않는다. 본문은 `#scroller` 안에서만 지나가고, 화면에 붙는 것(`position: fixed`)은 움직이지 않는 문서 위에 선다.
+   iOS의 홈 화면 앱은 문서가 스크롤되면 화면에 붙는 것을 본문과 함께 옮기는 때가 있다.
+   홈 화면 앱에서 iOS는 문서가 화면 전체 높이(`100lvh`)일 때만 상태 표시줄의 높이까지 화면으로 잰다. */
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--text); }
+@media (display-mode: standalone) { html, body { height: 100lvh; } }
+/* 본문이 짧아도 위아래 끝에서 튕기도록 `main`을 상자보다 1px 높게 둔다. 튕김은 상자 안에서 끝나고 문서로 넘어가지 않는다. */
+#scroller { position: relative; height: 100%; overflow: hidden auto; overscroll-behavior: contain; }
 body {
   font: 15px/1.7 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   word-break: keep-all; overflow-wrap: anywhere; -webkit-text-size-adjust: 100%;
 }
 /* `--offscreen`은 낮은 시트에서 화면 아래로 나가 있는 웹뷰 높이다. 문서 끝에 그만큼 여백을 더해 마지막 줄까지 내려 볼 수 있게 한다.
    문서 끝에는 화면 아래 안전 영역만큼 여백을 더해, 문서 끝까지 내리면 마지막 줄이 바로가기 알약 위로 20px 넘게 떨어진다. */
-main { position: relative; max-width: 720px; margin: 0 auto; padding: calc(16px + var(--top-inset)) var(--gutter) calc(64px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); }
+main { position: relative; min-height: calc(100% + 1px); max-width: 720px; margin: 0 auto; padding: calc(16px + var(--top-inset)) var(--gutter) calc(64px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); }
 /* 문서 맨 위에는 머리 상자(`#masthead`)를 둔다. 본문이 화면 위로 지나가면 머리 상자는 화면 맨 위에 붙어 남는다.
    머리 상자는 36px 높이의 한 줄(`header`)이고, 오른쪽 끝의 세로 가운데에 지수 단추를 쓴다. 텔레그램 앱 안에서는 지수 단추 오른쪽에 알림 단추를 쓰고, 본인 화면은 두 단추 사이에 연결 단추를 쓴다. 왼쪽에는 문서 맨 위에서 바로가기 알약에서 연 페이지의 이름(`#page-name`)을 크고 굵게 쓴다.
    머리 상자가 화면 위에 붙으면(`stuck`) 같은 자리에 페이지 이름 대신 시세(`#ticker`)를 쓰고, 둘은 0.15초 동안 겹쳐 바뀐다. 모든 페이지가 같은 시세를 쓴다.
@@ -210,7 +216,6 @@ main.unveil { animation: unveil .2s ease-out; }
 h2 { font-size: 15.5px; font-weight: 700; color: var(--dim); margin: 46px 0 10px; }
 :is(#report, #report > .page, .pane) > h2:first-child { margin-top: 18px; }
 /* 절과 절 사이에는 화면 폭 전체에 바탕보다 짙은 띠를 두어 절을 나눈다. 띠 위아래는 같은 폭으로 띄운다. */
-html { overflow-x: clip; }
 :is(#report, #report > .page, .pane) > h2:not(:first-child) { margin-top: 0; }
 :is(#report, #report > .page, .pane) > h2:not(:first-child)::before { content: ""; display: block; height: 12px; margin: 40px calc(50% - 50vw) 36px; background: var(--band); }
 h3, h4 { font-size: 15.5px; line-height: 1.5; margin: 22px 0 6px; color: var(--accent); }
@@ -729,9 +734,8 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
    넘기기 묶음이 보고 있던 장과 높이를 지킨다. 보이는 페이지 끝에는 바로가기 알약만큼 여백을 더해 마지막 줄이 알약에 가리지 않게 한다. 페이지가 하나뿐이면 알약이 없으므로 여백을 더하지 않는다.
    페이지를 바꾸는 동안(`flow`)에는 떠나는 페이지부터 여는 페이지까지를 한 자리에 겹쳐 쌓고 화면 폭씩 옆으로 늘어놓아 함께 옆으로 민다. 페이지마다 바탕색을 칠해 아래 글자가 비치지 않게 하고,
    위아래로 맞춰 그린 페이지가 제목과 머리 상자를 덮지 않게 본문 위아래 밖은 자른다. 옆으로 늘어놓은 페이지가 문서 폭을 늘리면 휴대폰 웹뷰가 문서 폭에 맞춰 화면을 축소하므로,
-   문서 몸통(`body`)이 화면 폭 밖을 자른다.
+   본문을 스크롤하는 상자(`#scroller`)가 화면 폭 밖을 자른다.
    본문 상자는 첫 절 제목의 위 여백을 안에 담아, 어느 페이지를 보이든 페이지를 바꾸는 동안이든 첫 절 제목이 머리 상자 아래 같은 높이에 서게 한다. */
-body { overflow-x: clip; }
 #report { display: flow-root; }
 #report > .page { padding-bottom: 36px; }
 #report > .page:only-child { padding-bottom: 0; }
@@ -794,7 +798,7 @@ button.back::before { content: ""; position: absolute; inset: 0; border-radius: 
 .back-ring.rest { transition: transform .2s ease, opacity .2s ease, background .15s ease, color .15s ease; }
 .back-ring.ready { background: #fff; color: #171719; }
 /* 상자를 띄운 동안에는 상자 안만 스크롤하고, 뒤의 페이지는 움직이지 않는다. */
-:root:has(.help-card) { overflow: hidden; }
+:root:has(.help-card) #scroller { overflow: hidden; }
 .help-card { position: fixed; inset: 0; touch-action: none; overscroll-behavior: contain; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 24px;
              background: rgba(0, 0, 0, .55); }
 .help-card .card { box-sizing: border-box; width: 100%; max-width: 360px; max-height: 70vh; overflow: auto; overscroll-behavior: contain; padding: 20px 20px 22px;

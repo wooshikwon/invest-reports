@@ -57,7 +57,7 @@ PAGES = ["홈", "목표", "라이프", "투자", "시장"]
 WITHOUT_GOALS = [name for name in PAGES if name != "목표"]
 # 폭을 넘친 요소, 두 줄로 접힌 단추·금액·절 제목·배지, 상자보다 넓은 글씨. 옆으로 넘기는 달력은 보고 있는 달만 보고, 옆으로 미는 막대와 사진, 상자 안에서 잘라 쓰는 날씨 배경은 보지 않는다.
 LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySelector(".page:is(.home, .goals, .life):not(.off), .ledger, .workout, .doc-page, .links-page, .chat-page, .alerts-page .offers");
-  if (document.documentElement.scrollWidth > wide) bad.push("문서 폭 " + document.documentElement.scrollWidth);
+  if (scroller.scrollWidth > wide) bad.push("문서 폭 " + scroller.scrollWidth);
   for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("nav.jump *")]) {
     const box = node.getBoundingClientRect(); if (!box.width || node.closest("svg")) continue;
     const slide = node.closest(".slide"); if (slide && Math.abs(slide.getBoundingClientRect().left - slide.parentNode.getBoundingClientRect().left) > 2) continue;
@@ -175,7 +175,7 @@ class Bench:
             return
         size = page.viewport_size
         if whole:
-            page.set_viewport_size({"width": size["width"], "height": page.evaluate("document.documentElement.scrollHeight")})
+            page.set_viewport_size({"width": size["width"], "height": page.evaluate("scroller.scrollHeight")})
             capture.settle(page, 800)
         page.screenshot(path=str(self.shots / f"{name}.png"), animations="disabled", caret="hide")
         page.set_viewport_size(size)
@@ -856,7 +856,7 @@ def schedule(t: Bench) -> None:
     page.wait_for_selector(".home-day .task")
     layout = page.evaluate("[...document.querySelectorAll('.home-day .task')].map((n) => [n.querySelector('strong').textContent, [...n.children].map((c) => c.className || c.tagName).join()])")
     t.check("고칠 수 있는 일은 글씨와 체크 표시를 나누고, 투자 업무는 누를 수 없다", layout == [["아침 운동", "edit,tick"], ["물 마시기", "edit,tick"], ["[investment] 정기 회의", "DIV"], ["그림 수업", "edit,tick"], ["저녁 모임", "edit,tick"], ["서류 준비", "edit,tick"]], layout)
-    page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+    page.evaluate("scroller.scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scroller.scrollTop - 90)")
     t.shot(page, "schedule-day-390")
     sides = page.evaluate("['.home-day .list .write', '.home-notes .write', '.home-day .tick'].map((name) => { const at = document.querySelector(name + ' svg').getBoundingClientRect(), box = document.querySelector(name).getBoundingClientRect(); return [Math.round(at.right), at.width, box.width, box.height]; })")
     t.check("더하기 단추는 연필 단추와 같은 자리에 같은 크기로 있고, 체크 표시는 40px 넘게 눌린다", sides[0] == sides[1] and sides[2][0] == sides[0][0] and min(sides[2][2:]) >= 40, sides)
@@ -1064,7 +1064,7 @@ def schedule(t: Bench) -> None:
         page.wait_for_selector(".home-day .task")
         bad = page.evaluate(LAYOUT)
         t.check(f"{width}px 홈에 넘침·접힘·잘림이 없다", not bad, bad)
-        page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+        page.evaluate("scroller.scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scroller.scrollTop - 90)")
         t.shot(page, f"schedule-tight-{width}")
         page.locator(".home-day .edit", has_text="띄어쓰지않고").click()
         for pace in ("매주", "매월 마지막", "매년"):
@@ -1101,7 +1101,7 @@ def notes(t: Bench) -> None:
     asked = lambda what: [body for path, body in server.home_asked if path == "/act" and body.get("do") == what]
     shown = "(node) => [...node.querySelectorAll('img')].filter((img) => img.naturalWidth).length"
     t.check("메모가 화면에 보이기 전에는 사진을 받지 않는다", not asked("photo"), asked("photo"))
-    page.evaluate("scrollTo(0, document.querySelector('.home-notes').getBoundingClientRect().top + scrollY - 90)")
+    page.evaluate("scroller.scrollTo(0, document.querySelector('.home-notes').getBoundingClientRect().top + scroller.scrollTop - 90)")
     capture.settle(page)
     t.check("메모는 글과 사진을 보인다", "새로 생긴 가게" in box.inner_text() and box.evaluate(shown) == 3 and page.locator(".home-weeks [data-day]").first.locator(".marks").count() == 1, box.inner_text())
     t.check("아이폰에서 받은 사진은 아래에 찍은 시각과 장소를 쓴다", box.locator(".photos > div").evaluate_all("(list) => list.map((one) => one.innerText.trim())") == ["", "12:38 시험시 가나구 하나동", "12:52"], box.inner_text())
@@ -1191,7 +1191,7 @@ def notes(t: Bench) -> None:
     server, context, page = t.open(width=360, setup=tight)
     box, sheet, ask, state = page.locator(".home-notes"), page.locator(".home-note"), page.locator(".home-confirm"), page.locator(".home-note [role=status]")
     server.home_status = 503
-    page.evaluate("scrollTo(0, document.querySelector('.home-notes').getBoundingClientRect().top + scrollY - 90)")
+    page.evaluate("scroller.scrollTo(0, document.querySelector('.home-notes').getBoundingClientRect().top + scroller.scrollTop - 90)")
     capture.settle(page)
     t.check("받지 못한 사진은 다시 받기로 보인다", box.locator(".photo.lost").count() == 4, box.locator(".photo.lost").count())
     box.locator(".write").click()
@@ -1215,12 +1215,12 @@ def notes(t: Bench) -> None:
     # 사진은 한 줄에 세 장을 보이고, 네 장째부터는 옆으로 밀어 본다.
     server, context, page = t.open(setup=tight, has_touch=True)
     row, asked = page.locator(".home-notes .photos"), lambda: sorted(body["photo"] for path, body in server.home_asked if path == "/act" and body.get("do") == "photo")
-    page.evaluate("scrollTo(0, document.querySelector('.home-notes .photos').getBoundingClientRect().top + scrollY - 300)")
+    page.evaluate("scroller.scrollTo(0, document.querySelector('.home-notes .photos').getBoundingClientRect().top + scroller.scrollTop - 300)")
     capture.settle(page)
     seen = "(node) => { const line = document.querySelector('.home-notes mark').getBoundingClientRect().left; return [...node.children].map((one) => one.getBoundingClientRect()).map((at) => [at.left >= line - 1 && at.right <= innerWidth - line + 1, Math.round(at.top), Math.round(at.width)]); }"
     boxes = row.evaluate(seen)
     t.check("사진이 많아도 한 줄이고, 세 장이 다 보이고 네 장째는 화면 오른쪽 끝에 걸친다", [whole for whole, *_ in boxes] == [True] * 3 + [False] * 4 and len({(top, width) for _, top, width in boxes}) == 1 and row.evaluate("(node) => node.children[3].getBoundingClientRect().left < innerWidth")
-            and page.evaluate("document.documentElement.scrollWidth <= innerWidth"), boxes)
+            and page.evaluate("scroller.scrollWidth <= innerWidth"), boxes)
     t.check("보이지 않는 사진은 아직 받지 않는다", asked() == ["p0", "p1", "p2", "p3"], asked())
     t.shot(page, "notes-many-390")
     y = int(row.evaluate("(node) => node.getBoundingClientRect().top")) + 50
@@ -1299,12 +1299,12 @@ def monthly(t: Bench) -> None:
     week(page, "prev")
     capture.settle(page, 900)
     page.locator('.home [data-day="2026-11-09"]').click()
-    page.evaluate("scrollTo(0, 300)")
+    page.evaluate("scroller.scrollTo(0, 300)")
     ledger(page)
     page.locator("button.back").click()
     capture.settle(page, 1200)
     t.check("뒤로 가면 보던 주와 날짜, 화면 위치의 홈", "11월 9일" in page.locator(".home-day").inner_text()
-            and page.evaluate("scrollY") == 300 and names(page) == PAGES and page.evaluate("!document.documentElement.classList.contains('issue')"), page.evaluate("scrollY"))
+            and page.evaluate("scroller.scrollTop") == 300 and names(page) == PAGES and page.evaluate("!document.documentElement.classList.contains('issue')"), page.evaluate("scroller.scrollTop"))
     context.close()
 
     server, context, page = t.open(uid=2)
@@ -1342,13 +1342,13 @@ def header(t: Bench) -> None:
     server, context, page = t.open()
     held = lambda: page.evaluate("[document.querySelector('.index-pick').offsetWidth > 0, document.querySelector('#masthead').classList.contains('stuck'), Math.round(document.querySelector('#masthead').getBoundingClientRect().bottom) > 0]")
     top = page.evaluate("document.querySelector('#masthead').getBoundingClientRect().top")
-    page.evaluate("scrollTo(0, 400)")
+    page.evaluate("scroller.scrollTo(0, 400)")
     page.wait_for_timeout(300)
     t.check("홈은 지수 단추가 없고 머리 상자가 붙지 않는다", held() == [False, False, False], held())
     t.shot(page, "home-scrolled-390")
     capture.turn(page, "투자")
     t.check("투자 페이지의 머리 상자는 홈과 같은 자리에 있다", page.evaluate("document.querySelector('#masthead').getBoundingClientRect().top") == top, top)
-    page.evaluate("scrollTo(0, 400)")
+    page.evaluate("scroller.scrollTo(0, 400)")
     page.wait_for_timeout(300)
     t.check("투자 페이지는 지수 단추와 시세를 그대로 쓴다", held() == [True, True, True], held())
     context.close()
@@ -1525,11 +1525,11 @@ def links(t: Bench) -> None:
             bar = page.evaluate(BAR)
             want = ["#page-name", *([] if name in PAGES[:3] else [".index-pick"]), *ends]
             t.check(f"{width}px {name} 페이지의 머리 상자는 별, 연결, 알림 단추를 차례로 두고 겹치지 않는다", [one[0] for one in bar] == want and apart(bar), bar)
-        page.evaluate("scrollTo(0, 500)")
+        page.evaluate("scroller.scrollTo(0, 500)")
         page.wait_for_timeout(400)
         bar = page.evaluate(BAR)
         t.check(f"{width}px에서 붙은 머리 상자의 시세가 단추와 겹치지 않고 다 보인다", [one[0] for one in bar] == ["#ticker", ".index-pick", *ends] and apart(bar) and page.evaluate("(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector('#ticker'))"), bar)
-        page.evaluate("scrollTo(0, 0)")
+        page.evaluate("scroller.scrollTo(0, 0)")
         page.wait_for_timeout(400)
         t.shot(page, f"links-bar-{width}")
         look = "(node) => { const box = node.getBoundingClientRect(), at = getComputedStyle(node); return [box.width, box.height, at.color, node.querySelector('[stroke-width]').getAttribute('stroke-width')]; }"
@@ -2473,7 +2473,7 @@ def modal(t: Bench) -> None:
 
     page.locator(".home-trades .asset-item[role=button]").first.click()
     card = page.locator(".home-detail .card")
-    box, at = card.bounding_box(), page.evaluate("scrollY")
+    box, at = card.bounding_box(), page.evaluate("scroller.scrollTop")
     t.check("거래 상자의 높이는 화면의 60% 이하", box["height"] <= 480, box)
     t.shot(page, "modal-390")
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
@@ -2486,10 +2486,10 @@ def modal(t: Bench) -> None:
         swipe(x, y, -200)
     swipe(x, box["y"] - 60, -200)
     swipe(x, box["y"] - 60, 200)
-    t.check("상자 끝까지 밀거나 상자 밖을 밀어도 뒤의 페이지는 그대로", page.evaluate("scrollY") == at, (page.evaluate("scrollY"), at))
+    t.check("상자 끝까지 밀거나 상자 밖을 밀어도 뒤의 페이지는 그대로", page.evaluate("scroller.scrollTop") == at, (page.evaluate("scroller.scrollTop"), at))
     page.locator(".home-detail .close").click()
     swipe(195, 400, -200)
-    t.check("상자를 닫으면 페이지가 다시 움직인다", page.evaluate("scrollY") > at + 50, page.evaluate("scrollY"))
+    t.check("상자를 닫으면 페이지가 다시 움직인다", page.evaluate("scroller.scrollTop") > at + 50, page.evaluate("scroller.scrollTop"))
     context.close()
 
 
@@ -2588,7 +2588,7 @@ def charts(t: Bench) -> None:
     sheet(page, "2026-09")
     text = slide(2).inner_text()
     t.check("달을 넘겨도 보던 그림에 머물고, 은행 기록이 없는 달은 투자자산만", tabs.nth(2).get_attribute("class") == "on" and "25,500,000원" in text and "은행 기록이 없어 투자자산만" in text, text)
-    page.evaluate("scrollTo(0, 0)")
+    page.evaluate("scroller.scrollTo(0, 0)")
     t.shot(page, "wealth-390")
     context.close()
 
@@ -2870,7 +2870,7 @@ def busy(t: Bench) -> None:
     lines = page.locator("[data-review]")
     size = len(server.home["events"]), len(server.home["reviews"]), len([e for e in server.home["entries"] if e["category"] == "확인 필요"])
     t.check("자료 규모", size == (41, 29, 80), size)
-    t.check("홈 길이는 화면 다섯 개 안", page.evaluate("document.documentElement.scrollHeight") < 800 * 5, page.evaluate("document.documentElement.scrollHeight"))
+    t.check("홈 길이는 화면 다섯 개 안", page.evaluate("scroller.scrollHeight") < 800 * 5, page.evaluate("scroller.scrollHeight"))
     t.shot(page, "busy-390", True)
     offers(page)
     t.shot(page, "busy-offers-390", True)
@@ -2999,7 +2999,7 @@ def goals(t: Bench) -> None:
     capture.turn(page, "홈")
     capture.turn(page, "목표")
     t.check("다른 탭에 다녀와도 보던 목표다", shown() == "3", shown())
-    page.evaluate("scrollTo(0, 0)")
+    page.evaluate("scroller.scrollTo(0, 0)")
     side("전체")
     t.check("쪽은 전체와 진행 중인 목표, 모음마다 하나다", tabs() == ["전체", "섬 여행", "낱말 외우기", "강변 달리기 대회", "책 읽기", "레시피", "읽고 싶은 책"] and shown() == "전체", tabs())
     soon = [" ".join(text.split()) for text in board.locator(".goal-task").all_inner_texts()]
@@ -3300,7 +3300,7 @@ def docs(t: Bench) -> None:
     t.check("가는 곳을 누르면 까닭과 예약 방법, 값을 그 자리에서 펼친다", flat(".inner p") == ["숙소에서 가까워요", "예약은 전화로만 받아요", "예상 비용은 $24이에요"] and flat(".inner a") == ["길찾기", "메뉴"] and page.locator(".map .cards button.on").count() == 1, flat(".inner"))
     t.shot(page, "doc-days-390", True)
     moved = page.evaluate("""() => { const top = (name) => document.querySelector(name).getBoundingClientRect().top, was = [".map", ".stop", ".doc-page .name-tabs"].map(top);
-        scrollTo(0, 150); const now = [".map", ".stop", ".doc-page .name-tabs"].map(top); scrollTo(0, 0); return now.map((one, n) => Math.round(was[n] - one)); }""")
+        scroller.scrollTo(0, 150); const now = [".map", ".stop", ".doc-page .name-tabs"].map(top); scroller.scrollTo(0, 0); return now.map((one, n) => Math.round(was[n] - one)); }""")
     t.check("내려 보면 지도는 글과 함께 올라가고 문서 이름 탭만 남는다", moved == [150, 150, 0], moved)
     glass = page.evaluate("['#issue-bar', '.doc-page .name-tabs'].map((name) => (({ backgroundColor, backdropFilter }) => [backgroundColor, backdropFilter])(getComputedStyle(document.querySelector(name))))")
     t.check("제목 띠와 문서 이름 탭은 같은 투명도와 흐림을 쓴다", glass[0] == glass[1] and "blur" in glass[0][1], glass)
@@ -3540,6 +3540,29 @@ def without(part: str):
     return setup
 
 
+def frame(t: Bench) -> None:
+    """문서는 스크롤하지 않고, 본문을 끝까지 내려도 화면에 붙는 줄과 단추가 제자리에 있다."""
+    server, context, page = t.open()
+    fixed = """(name) => { const box = document.querySelector(name).getBoundingClientRect(); return [Math.round(box.top), Math.round(innerHeight - box.bottom)]; }"""
+    still = "[scrollY, document.documentElement.scrollHeight - innerHeight, document.body.scrollTop, document.body.scrollHeight - innerHeight]"
+    def check(where, *names):
+        before = [page.evaluate(fixed, name) for name in names]
+        page.mouse.move(195, 400)
+        page.mouse.wheel(0, 20000)
+        page.wait_for_timeout(500)
+        moved, after = page.evaluate("scroller.scrollTop"), [page.evaluate(fixed, name) for name in names]
+        page.evaluate("window.scrollTo(0, 200)")
+        t.check(f"{where}: 본문만 지나가고 붙은 것은 제자리", moved > 0 and after == before and page.evaluate(still) == [0, 0, 0, 0], (moved, before, after, page.evaluate(still)))
+        page.evaluate("scroller.scrollTo(0, 0)")
+    for name in PAGES:
+        capture.turn(page, name)
+        check(name, "nav.jump")
+    for view, names in (("doc=12", ["button.back", ".doc-fix", "#issue-bar"]), ("item=1", ["button.back", ".doc-fix", "#issue-bar"]), ("ledger=2026-11", ["button.back", "#issue-bar"])):
+        page.goto(f"{capture.APP}?{view}", wait_until="networkidle")
+        capture.settle(page)
+        check(view, *names)
+
+
 def living(t: Bench) -> None:
     """홈의 라이프 절과 라이프 페이지."""
     server, context, page = t.open()
@@ -3551,10 +3574,10 @@ def living(t: Bench) -> None:
     t.check("어젯밤 수면과 이번 주 운동, 이번 주 술", [text.split("\n")[:2] for text in tiles.all_inner_texts()] == [["어젯밤 수면", "7시간 12분"], ["이번 주 운동", "92분 / 150분"], ["이번 주 술", "2일"]], tiles.all_inner_texts())
     bars = page.evaluate("[...document.querySelectorAll('.home-life .nights i')].map((n) => [Math.round(n.getBoundingClientRect().height), n.className])")
     t.check("지난 7일 막대에서 기록이 없는 날은 빈 자리이고 오늘만 진하다", len(bars) == 7 and [i for i, (high, _) in enumerate(bars) if not high] == [1] and [name for _, name in bars] == [""] * 6 + ["on"], bars)
-    page.evaluate("scrollTo(0, 300)")
+    page.evaluate("scroller.scrollTo(0, 300)")
     tiles.first.click()
     capture.settle(page)
-    t.check("칸을 누르면 라이프 페이지를 맨 위부터 연다", page.locator("nav.jump button.on").inner_text().strip() == "라이프" and page.evaluate("scrollY") == 0 and page.locator("#page-name").inner_text() == "라이프", page.locator("nav.jump button.on").all_inner_texts())
+    t.check("칸을 누르면 라이프 페이지를 맨 위부터 연다", page.locator("nav.jump button.on").inner_text().strip() == "라이프" and page.evaluate("scroller.scrollTop") == 0 and page.locator("#page-name").inner_text() == "라이프", page.locator("nav.jump button.on").all_inner_texts())
     t.check("라이프에는 지수 단추가 없다", not page.locator(".index-pick").is_visible())
     t.shot(page, "life-top-390")
     text = page.locator(".page.life").inner_text()
@@ -3818,7 +3841,7 @@ def people(t: Bench) -> None:
     leave = page.locator(".home-day .leave")
     t.check("나갈 시각과 걸리는 시간을 쓰고, 나갈 날이 다르면 전날을 붙인다", leave.all_inner_texts() == ["전날 23:50에 출발해요 (대중교통 20분)", "13:25에 출발해요 (대중교통 1시간 25분)"], leave.all_inner_texts())
     t.check("나갈 시각은 그 일정 바로 아래에 있다", leave.evaluate_all("(list) => list.map((n) => n.previousElementSibling.querySelector('strong').textContent)") == ["밤 기차", "진료"])
-    page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+    page.evaluate("scroller.scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scroller.scrollTop - 90)")
     t.shot(page, "people-leave-390")
     page.evaluate("Telegram.WebApp.openLink = (url) => { window.opened = url; }")
     leave.last.click()
@@ -4037,7 +4060,7 @@ def people(t: Bench) -> None:
         page.locator('.home [data-day="2026-11-20"]').click()
         bad = page.evaluate(LAYOUT)
         t.check(f"{width}px 나갈 시각에 넘침·접힘·잘림이 없다", not bad, bad)
-        page.evaluate("scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scrollY - 90)")
+        page.evaluate("scroller.scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scroller.scrollTop - 90)")
         t.shot(page, f"people-tight-leave-{width}")
         capture.turn(page, "라이프")
         page.locator(".people .more").click()
@@ -4103,8 +4126,8 @@ def moving(t: Bench) -> None:
     capture.settle(page, 600)
     t.shot(page, "life-moves-390")
 
-    page.locator(".records .asset-item").first.evaluate("(row) => scrollBy(0, row.getBoundingClientRect().top - 300)")
-    y = page.evaluate("scrollY")
+    page.locator(".records .asset-item").first.evaluate("(row) => scroller.scrollBy(0, row.getBoundingClientRect().top - 300)")
+    y = page.evaluate("scroller.scrollTop")
     page.locator(".records .asset-item").first.click()
     capture.settle(page)
     facts = page.locator(".facts > div").all_inner_texts()
@@ -4118,7 +4141,7 @@ def moving(t: Bench) -> None:
     t.shot(page, "workout-390", True)
     page.locator(".back").click()
     capture.settle(page)
-    t.check("뒤로 가면 보던 자리의 라이프 페이지다", page.locator("nav.jump button.on").inner_text().strip() == "라이프" and abs(page.evaluate("scrollY") - y) < 4 and page.locator(".life-moves .tabs .on").inner_text() == "운동 시간", (page.evaluate("scrollY"), y))
+    t.check("뒤로 가면 보던 자리의 라이프 페이지다", page.locator("nav.jump button.on").inner_text().strip() == "라이프" and abs(page.evaluate("scroller.scrollTop") - y) < 4 and page.locator(".life-moves .tabs .on").inner_text() == "운동 시간", (page.evaluate("scroller.scrollTop"), y))
     page.locator(".records .asset-item").nth(1).press("Enter")
     capture.settle(page)
     path = page.locator(".beats path").get_attribute("d")
@@ -4330,12 +4353,12 @@ def device(t: Bench) -> None:
     go, field = door.locator(".go"), door.locator("input")
     # iOS가 자판을 내린 뒤 화면 높이를 상태 표시줄만큼 짧게 재는 것을 흉내 낸다.
     field.focus()
-    page.evaluate("(() => { const full = innerHeight + 62; Object.defineProperty(screen, 'height', { get: () => full, configurable: true }); window.__drawn = []; new MutationObserver((all) => all.forEach(({ oldValue }) => window.__drawn.push(oldValue))).observe(document.body, { attributes: true, attributeFilter: ['style'], attributeOldValue: true }); scrollTo(0, 30); window.__y = scrollY; })()")
+    page.evaluate("(() => { const full = innerHeight + 62; Object.defineProperty(screen, 'height', { get: () => full, configurable: true }); window.__drawn = []; new MutationObserver((all) => all.forEach(({ oldValue }) => window.__drawn.push(oldValue))).observe(document.body, { attributes: true, attributeFilter: ['style'], attributeOldValue: true }); scroller.scrollTo(0, 30); window.__y = scroller.scrollTop; })()")
     page.wait_for_timeout(600)
     still = page.evaluate("window.__drawn.length")
     field.blur()
     page.wait_for_timeout(600)
-    seen = page.evaluate("[window.__drawn, document.body.style.display, scrollY === window.__y]")
+    seen = page.evaluate("[window.__drawn, document.body.style.display, scroller.scrollTop === window.__y]")
     t.check("자판이 내려간 뒤 화면 높이가 짧으면 본문을 다시 그려 높이를 새로 잰다", still == 0 and any("none" in (old or "") for old in seen[0]) and seen[1:] == ["", True], (still, seen))
     t.shot(page, "door-join-390")
     field.fill("1234 567")
@@ -4451,7 +4474,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_now, chat_go, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_made, shelves, living, moving, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_now, chat_go, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_made, shelves, frame, living, moving, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:

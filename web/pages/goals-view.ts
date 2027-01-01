@@ -10,6 +10,7 @@ import { budgetSum, unbooked, won } from "./parts";
 import { MANY, newShelf, putIn, shelfPage, shelfRow, shelfRows, thumbs } from "./shelf-view";
 import { slider, toast } from "../shared/motion";
 import { descend, life } from "../shared/route";
+import { scroller } from "../shared/scroller";
 import { feelPress } from "../shared/telegram";
 // 목표 조각. 목표 페이지의 글씨와 그림은 모두 이 파일과 홈의 목표 절이 함께 쓰는 그림(`goal-figures.ts`)에 있고, 공개 화면(`goals.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
 // 목표와 지표의 값, 할 일의 상태는 claude-svr의 home-agent가 정하고, 이 파일은 받은 값을 그리고 체크와 적은 값, 마침과 그만둠, 지우기를 보낸다. 목표와 문서는 대화에서 만든다. 모음의 줄과 쪽은 `shelf-view.ts`가 그린다.
@@ -261,7 +262,7 @@ export function goalPage(page, feed) {
   const put = (node, html) => { if (node.held !== html) { node.held = html; node.innerHTML = html; } };
   // 쪽의 묶음은 진행 중인 목표가 바뀔 때만 새로 만들고, 나머지는 쪽 안의 글만 바꿔 보던 쪽과 펼친 자리를 지킨다.
   const draw = () => {
-    const { data } = last, today = seoulToday(), y = scrollY, open = opened(), past = data.goals.filter((goal) => !isOpen(goal)), digest = data.digests?.goals, list = sidesOf(), now = JSON.stringify(list.map(({ key, name }) => [key, name]));
+    const { data } = last, today = seoulToday(), y = scroller.scrollTop, open = opened(), past = data.goals.filter((goal) => !isOpen(goal)), digest = data.digests?.goals, list = sidesOf(), now = JSON.stringify(list.map(({ key, name }) => [key, name]));
     const card = brief(digest && { name: "goals", title: "목표 요약", at: digest.at, lead: digest.lead, more: briefText(digest.text) });
     if (!!card !== !!top.firstChild || top.held !== card) { top.held = card; top.innerHTML = card; }
     if (now !== order || !box) {
@@ -287,7 +288,7 @@ export function goalPage(page, feed) {
       fillIn(sides, list, past, today);
       look();
     }
-    if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
+    if (!page.classList.contains("off") && scroller.scrollTop !== y) scroller.scrollTo(0, y);
   };
   const fillIn = (sides, list, past, today) => sides.forEach((side, n) => { const { goal, shelf } = list[n]; put(side, goal ? single(goal, today) : shelf ? shelfPage(shelf, picked[shelf.id] ??= {}) : board(opened(), past, today)); });
   // 찾는 말을 적는 동안에는 목록만 바꿔 자판이 내려가지 않게 한다.
@@ -312,7 +313,7 @@ export function goalPage(page, feed) {
     view.open.past ||= state !== "open";
     draw();
     go(state === "open" ? opened().findIndex((goal) => goal.id === id) + 1 : 0, true);
-    if (state === "open") scrollTo(0, 0);
+    if (state === "open") scroller.scrollTo(0, 0);
     else page.querySelector(`[data-past="${id}"]`)?.scrollIntoView({ block: "center" });
   });
   page.addEventListener("click", (event) => {

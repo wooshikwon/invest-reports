@@ -3,6 +3,7 @@ import { reportText } from "./data";
 import { keep } from "./keep";
 import { motion } from "./motion";
 import { depth, descend, key, life, reshow } from "./route";
+import { scroller } from "./scroller";
 import { feelPress, tg } from "./telegram";
 import { chatMode, wake } from "./voice";
 // 머리 상자가 화면 위에 붙어 있으면 `stuck`을 달고, 위쪽 높이의 유리(`#top-glass`)에 `off`를 달아 감춘다. 문서 맨 위에서는 달지 않는다.
@@ -14,12 +15,12 @@ export const pageName = document.getElementById("page-name");
 export const berth = document.getElementById("berth");
 export const topGlass = document.getElementById("top-glass");
 // 홈과 목표, 라이프의 머리 상자(`plain`)는 본문과 함께 지나가므로 붙지 않는다.
-export const stick = () => topGlass.classList.toggle("off", masthead.classList.toggle("stuck", !masthead.classList.contains("plain") && scrollY > 0 && berth.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(masthead).top) + .5));
+export const stick = () => topGlass.classList.toggle("off", masthead.classList.toggle("stuck", !masthead.classList.contains("plain") && scroller.scrollTop > 0 && berth.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(masthead).top) + .5));
 // 붙어 있는 머리 상자에서 지수 단추와 지수 메뉴 밖을 누르면 문서 맨 위로 올라간다.
 const onMast = (event) => {
   if (!masthead.classList.contains("stuck") || event.target.closest(".index-pick, .index-menu")) return;
   feelPress();
-  scrollTo({ top: 0, behavior: motion.matches ? "instant" : "smooth" });
+  scroller.scrollTo({ top: 0, behavior: motion.matches ? "instant" : "smooth" });
 };
 // 본문의 단어표 용어(build.py가 `button.term`으로 감싼 자리)를 누르면 용어 아래에 대표 표기와 설명을 담은 말풍선을 띄운다. 아래 자리가 모자라면 위에 띄운다.
 // 히스토리로 바꿔 넣은 이슈 문단의 용어도 같은 말풍선을 쓰도록 문서 전체에서 누르기를 받는다. 요약 소제목 안의 용어를 눌러도 접기 상자는 그대로 둔다. 같은 용어를 다시 누르거나, 말풍선 밖을 누르거나, 화면을 밀면 닫는다.
@@ -47,13 +48,13 @@ const onTerm = (event) => {
   const left = Math.min(innerWidth - 12 - size.width, Math.max(12, at.left + at.width / 2 - size.width / 2));
   const below = at.bottom + 10 + size.height <= innerHeight - 12 || at.top - size.height - 10 < masthead.getBoundingClientRect().bottom;
   gloss.classList.toggle("below", below);
-  gloss.style.left = `${left + scrollX}px`;
-  gloss.style.top = `${(below ? at.bottom + 10 : at.top - size.height - 10) + scrollY}px`;
+  gloss.style.left = `${left}px`;
+  gloss.style.top = `${below ? at.bottom + 10 : at.top - size.height - 10}px`;
   gloss.style.setProperty("--tail", `${Math.min(size.width - 18, Math.max(18, at.left + at.width / 2 - left))}px`);
 };
 export let hush = false;
 export function initChrome() {
-  addEventListener("scroll", stick, { passive: true });
+  scroller.addEventListener("scroll", stick, { passive: true });
   masthead.addEventListener("click", onMast);
   document.addEventListener("click", onTerm, true);
   addEventListener("pointerdown", (event) => {
@@ -61,7 +62,7 @@ export function initChrome() {
     if (hush) unglos();
   }, { capture: true, passive: true });
   addEventListener("click", (event) => { if (!hush) return; hush = false; event.stopPropagation(); event.preventDefault(); }, true);
-  addEventListener("scroll", () => { if (gloss) unglos(); }, { passive: true });
+  scroller.addEventListener("scroll", () => { if (gloss) unglos(); }, { passive: true });
 }
 // 소제목 위 말머리와 이벤트 시각은 지수마다 리포트 그림의 판단 색 계열에서 채도를 낮춘 색으로 쓴다(conviction_chart.py JUDGMENT_COLORS).
 // 두 번째 색은 그라데이션이 끝나는 색으로, 지수색에서 색상환을 따라 보라 쪽으로 조금 옮긴 색이다.
@@ -118,7 +119,7 @@ export function indexPick(listing) {
       close();
       reportText(target).catch(() => {}).then(() => {
         if (signal.aborted) return;
-        history.replaceState({ ...history.state, y: scrollY }, "");
+        history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
         const params = new URLSearchParams(location.search);
         params.set("r", target);
         history.pushState({ depth: depth + 1, from: key, page: history.state?.page }, "", `?${params}`);
@@ -133,7 +134,7 @@ export function indexPick(listing) {
     pick.setAttribute("aria-expanded", String(!menu.hidden));
   });
   document.addEventListener("pointerdown", (event) => { if (!menu.hidden && !event.target.closest(".index-pick, .index-menu")) close(); }, { capture: true, signal });
-  addEventListener("scroll", () => menu.hidden || close(), { passive: true, signal });
+  scroller.addEventListener("scroll", () => menu.hidden || close(), { passive: true, signal });
   setTimeout(() => signal.aborted || reportText(target).catch(() => {}), 1500);
 }
 // 본인 화면은 머리 상자의 지수 단추 오른쪽에 대화 단추와 연결 단추, 알림 단추를 차례로 단다. 누르면 대화 화면(`?chat=1`, `pages/chat.ts`), 연결된 서버 화면(`?links=1`, `pages/links.ts`), 알림 화면(`?alerts=1`, `pages/alerts.ts`)을 연다.

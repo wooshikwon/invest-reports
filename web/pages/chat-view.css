@@ -1,5 +1,5 @@
 /* 대화 화면은 제목 띠 아래를 다 쓰고, 문서는 움직이지 않는다. 위에서부터 모드의 본문, 아래 줄(`.chat-row`)을 둔다. 자판이 올라온 동안(`typing`)에는 아래 줄을 자판에 붙인다. */
-:root:has(.chat-page) { overflow: hidden; overscroll-behavior: none; }
+:root:has(.chat-page) #scroller { overflow: hidden; }
 .chat-page { --foot: calc(12px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); position: fixed; left: 0; right: 0; z-index: 3; display: flex; flex-direction: column; box-sizing: border-box;
              padding: calc(var(--top-inset) + var(--issue-bar)) 0 var(--foot); background: var(--bg); }
 .chat-page.typing { --foot: 10px; }

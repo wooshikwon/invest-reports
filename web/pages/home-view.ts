@@ -13,6 +13,7 @@ import { slider, tabLine, toast } from "../shared/motion";
 import { shrink } from "../shared/photo";
 import { roll } from "../shared/roll";
 import { descend, follow, key, life, taken, visit } from "../shared/route";
+import { scroller } from "../shared/scroller";
 import { DIMS, legend, nearest, onTap, shape } from "../shared/svg";
 import { feelPress, feelSlide, tg } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
@@ -568,7 +569,7 @@ export function homePage(page, feed) {
 
   const fill = (given) => {
     last = given;
-    const { data } = given, y = scrollY, before = today;
+    const { data } = given, y = scroller.scrollTop, before = today;
     today = seoulToday();
     weeks = weeksOf(data, today);
     // 열어 둔 동안 날짜가 바뀌면 오늘을 보던 달력을 새 오늘로 옮긴다.
@@ -590,7 +591,7 @@ export function homePage(page, feed) {
     if (!same) box = slider(weeks.map((week) => [Object.assign(document.createElement("div"), { className: "grid", innerHTML: cells(week, data, today) })]), page.querySelector(".week"),
       { start: weeks.indexOf(weekOf(view.day)), change: turn, name: "home-weeks", feel: true, home: weeks.indexOf(weekOf(today)) });
     opened?.(data);
-    if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
+    if (!page.classList.contains("off") && scroller.scrollTop !== y) scroller.scrollTo(0, y);
   };
 
   page.addEventListener("click", (event) => {
@@ -953,7 +954,7 @@ export function ledgerPage(page, feed, month) {
   const upTo = (to) => (to > today ? today : to), full = (from, to) => (from.slice(8) === "01" && to === upTo(whole(from.slice(0, 7)).to) ? whole(from.slice(0, 7)).to : to);
   // 고른 기간의 합계, 그림, 거래.
   const body = () => {
-    const { data, stock } = last, y = scrollY, { from, to } = view, span = { kind: kindOf(from, to), from, to }, own = data.entries.filter((e) => e.date >= from && e.date <= to), spent = own.filter((e) => e.kind === "spend");
+    const { data, stock } = last, y = scroller.scrollTop, { from, to } = view, span = { kind: kindOf(from, to), from, to }, own = data.entries.filter((e) => e.date >= from && e.date <= to), spent = own.filter((e) => e.kind === "spend");
     const list = (view.category ? spent.filter((e) => e.category === view.category) : [...own]).sort(late);
     page.innerHTML = `<h3>${nameOf(from, to)}<button type="button" class="period" aria-label="기간 바꾸기">${CALENDAR}</button></h3><p class="home-total">${totals(daysFrom(data, from, to))}</p>`
       + `<h2 class="asset-tabs"></h2>`
@@ -965,7 +966,7 @@ export function ledgerPage(page, feed, month) {
     let shown = false;
     const charts = slider(cards.map(([, node]) => [node]), head, { start: view.card, change: (i) => { tab(i, shown); shown = true; view.card = i; }, name: "home-charts", feel: true });
     charts.querySelector(".bars").scrollLeft = left;
-    if (scrollY !== y) scrollTo(0, y);
+    if (scroller.scrollTop !== y) scroller.scrollTo(0, y);
   };
   // 달력 상자는 첫 거래가 있는 달부터 이번 달까지를 보인다. 고른 기간이 끝나는 달을 주소에 적어, 새로 고쳐도 그 달을 연다.
   const calendar = () => {

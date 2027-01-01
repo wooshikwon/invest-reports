@@ -20,6 +20,7 @@ import { kept } from "./keep";
 import { forget } from "./live";
 import { unpress } from "./press";
 import { cache, landed } from "./pull";
+import { scroller } from "./scroller";
 import { tg } from "./telegram";
 export let query = new URLSearchParams(location.search);
 // 지수 단추로 고른 리포트는 주소의 `r`로 다시 연다. 텔레그램은 다시 연 뒤에도 처음 받은 `start_param`을 그대로 주므로 `r`을 먼저 읽는다.
@@ -64,7 +65,7 @@ const address = (target, more) => {
 // 바로가기 단추로 페이지를 열고 화면 위치를 옮긴 뒤 문서에 내는 이벤트 이름.
 export const TURNED = "page-turned";
 export const visit = (target, more = {}) => {
-  history.replaceState({ ...history.state, y: scrollY }, "");
+  history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
   sessionStorage.setItem("depth", depth + 1);
   sessionStorage.setItem("from", (query.get("issue") || query.get("news") || trades) && !more.stock ? "" : key);
   location.search = address(target, more);
@@ -72,7 +73,7 @@ export const visit = (target, more = {}) => {
 // 알림 화면(`alerts`)과 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`), 모음 항목 화면(`item`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
 // 처음 보일 페이지(`page`), 문서에서 펼칠 장소(`spot`), 대화를 열자마자 보낼 말(`ask`)은 `state`로 기록에 적는다.
 export const descend = (more, state = {}) => {
-  history.replaceState({ ...history.state, y: scrollY }, "");
+  history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
   history.pushState({ depth: depth + 1, from: key, ...state }, "", `?${address(key, more)}`);
   reshow(false);
 };
@@ -95,7 +96,7 @@ export const follow = (view) => {
   const more = Object.fromEntries(new URLSearchParams(view));
   if (!view) return descend({}, { page: HOME });
   if (more.chat || more.ledger) return descend(more);
-  history.replaceState({ ...history.state, y: scrollY }, "");
+  history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
   sessionStorage.setItem("depth", depth + 1);
   sessionStorage.setItem("from", key);
   location.search = view;
@@ -122,7 +123,7 @@ export const leave = () => {
   report.classList.remove("flow");
   ticker.textContent = "";
   pageName.textContent = "";
-  scrollTo(0, 0);
+  scroller.scrollTo(0, 0);
 };
 export const reshow = (back) => {
   life.abort();

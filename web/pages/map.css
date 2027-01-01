@@ -15,7 +15,7 @@
 .map .cards small { display: block; color: var(--hint); font-size: 13px; }
 .map .cards small:empty { display: none; }
 .map .cards strong { font-size: 15px; }
-:root:has(.map.full) { overflow: hidden; }
+:root:has(.map.full) #scroller { overflow: hidden; }
 /* 지도 자료의 출처 표기. */
 .map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { padding: 0 6px; background: rgba(23, 23, 25, .6); color: var(--hint); font-size: 9px; line-height: 1.7; }
 .map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib a { color: inherit; }

@@ -154,7 +154,7 @@ def main():
                 check("b 필터 LLM 매수: 스티커가 모두 LLM 매수", {c["sticker"] for c in s["cards"]} == {"LLM 매수"})
                 page.locator(".trade-head").scroll_into_view_if_needed()
                 capture.settle(page, 400)
-                page.evaluate("scrollTo(0, document.querySelector('.trade-head').getBoundingClientRect().top + scrollY - 70)")
+                page.evaluate("scroller.scrollTo(0, document.querySelector('.trade-head').getBoundingClientRect().top + scroller.scrollTop - 70)")
                 capture.settle(page, 400)
                 page.screenshot(path=str(shots / "trades-llm.png"))
                 above, below, after, between = gaps(page)
