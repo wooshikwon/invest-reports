@@ -23,7 +23,7 @@
 - 자산 상세 내역 화면의 달력 단추는 거래 내역 화면과 같은 달력 상자를 연다. 하루나 기간, 한 달 전체를 고르면 합계, 그림, 거래를 그 기간으로 셈한다. 거래가 없는 달은 빈 안내를 쓴다.
 - 확인할 거래를 누르면 거래 상자가 거래, 제안과 이유, 분류, 메모를 보인다. 자료가 실제 규모여도 앞의 몇 건만 보인다.
 - 제안의 승인과 거절, 분류 고르기, 메모는 `/act`에 정한 본문을 보내고 바뀐 홈 값으로 다시 그린다. `/act`의 답을 받지 못하면 홈 값을 다시 받는다. 두 주소 모두 추가 헤더를 붙이지 않는다.
-- 홈의 라이프 절은 어젯밤 수면, 이번 주 운동, 이번 주 술을 쓰고, 칸을 누르면 라이프 페이지를 연다. 라이프 페이지는 맨 위에 라이프 요약과 제안을 두고, 몸 상태의 갈래, 수면과 운동의 값, 그림, 기록을 보이고, 기록이 없는 밤과 날은 비운다. 몸 상태의 갈래는 단추를 누르거나 옆으로 밀어 넘긴다. 두 페이지는 홈 값을 한 번만 받는다.
+- 홈의 라이프 절은 어젯밤 수면, 이번 주 운동, 이번 주 술을 쓰고, 칸을 누르면 라이프 페이지를 연다. 라이프 페이지는 맨 위에 라이프 요약과 제안을 두고, 몸 상태의 갈래, 수면의 단계와 2주의 밤, 운동의 값과 기록을 보이고, 기록이 없는 밤과 날은 비운다. 몸 상태의 갈래는 단추를 누르거나 옆으로 밀어 넘긴다. 두 페이지는 홈 값을 한 번만 받는다.
 - 라이프 페이지의 식사와 술 절은 이번 주 술 마신 날수와 요일, 최근 식사 다섯 개를 보인다. 식사 상자에서 적고 고치고 지운 값은 `meal`로 보낸다. 상자는 메모 상자처럼 일부만 보냈으면 남은 것만 다시 보내고, 저장하지 않고 닫을 때 묻는다. 식사와 사람, 사진은 기기에 남지 않는다.
 - 라이프 페이지의 사람 절은 챙기는 사람 다섯 명의 이름, 마지막으로 만난 날, 가장 가까운 약속이나 생일을 보인다. 정한 간격보다 오래 만나지 못한 사람에는 배지를 단다. 사람 상자는 카카오톡 친구와 만난 적 있는 사람을 이름으로 찾아 고르거나 적은 이름을 그대로 쓰고, 채운 칸이나 바꾼 칸만 보낸다. 홈의 라이프 절에는 가장 가까운 생일이나 약속 한 칸을 둔다. `people`이 없는 홈 값에는 두 곳 모두 없다. 사람과 친구는 기기에 남지 않는다.
 - 걸리는 시간을 아는 일정 아래에는 나갈 시각을 쓰고, 누르면 카카오맵을 연다. 일정이 시작하면 사라진다.
@@ -2920,7 +2920,7 @@ def without(part: str):
         life, empty = server.home["life"], fixtures.life_empty()
         if part == "night":
             life["sleep"]["nights"][-1] = empty["sleep"]["nights"][-1]
-            life["sleep"] |= {"usual": None, "before": None}
+            life["sleep"] |= {"usual": None, "before": None, "parts": empty["sleep"]["parts"]}
             life["body"] = empty["body"]
         elif part == "all":
             server.home["life"] = empty
@@ -2947,13 +2947,39 @@ def living(t: Bench) -> None:
     t.check("라이프에는 지수 단추가 없다", not page.locator(".index-pick").is_visible())
     t.shot(page, "life-top-390")
     text = page.locator(".page.life").inner_text()
-    t.check("어젯밤 잔 시간과 잠든 시각만 쓰고 설명 문장을 두지 않는다", all(word in text for word in ("7시간 12분", "00:06 ~ 07:26")) and not any(word in text for word in ("더 잤어요", "잠든 시각이 평균")), text[:400])
+    t.check("어젯밤 잔 시간과 잠든 시각만 쓰고 설명 문장을 두지 않는다", all(word in text for word in ("7시간 12분", "11/19 00:06 ~ 07:26")) and not any(word in text for word in ("더 잤어요", "잠든 시각이 평균")), text[:400])
+    t.check("수면 절은 단계, 잔 시간, 잠든 시각을 단추로 나눈다", page.locator(".life-sleep .tabs button").all_inner_texts() == ["수면 단계", "잔 시간", "잠든 시각"] and page.locator(".life-sleep .tabs .on").inner_text() == "수면 단계")
+    rows = [[line for line in text.split("\n") if line] for text in page.locator(".stages > div").all_inner_texts()]
+    t.check("단계마다 시간과 비율, 평소 시간을 쓴다", rows == [["자다 깬 시간", "2%", "8분"], ["렘수면", "평소 1시간 20분~1시간 37분", "21%", "1시간 31분"], ["코어 수면", "평소 4시간~4시간 52분", "64%", "4시간 43분"], ["깊은 잠", "평소 48분~1시간 4분", "13%", "58분"]], rows)
+    stage = page.evaluate(FIGURE, "stage")
+    t.check("단계가 바뀐 구간마다 막대 하나를 그린다", len(stage["bars"]) == 15 and stage["words"] == ["각성", "렘", "코어", "깊은", "2시", "4시", "6시"] and page.locator(".stage-bar").count() == 0, stage)
+    page.locator(".life-sleep").scroll_into_view_if_needed()
+    t.shot(page, "life-stage-390")
+    page.locator(".life-sleep .tabs button", has_text="잔 시간").click()
+    capture.settle(page, 600)
+    t.check("잔 시간은 단계를 쌓고 목표와 평균을 쓴다", len(page.evaluate(FIGURE, "asleep")["bars"]) == 36 and "7시간" in page.evaluate(FIGURE, "asleep")["words"] and "2주 평균 6시간 46분" in page.locator(".life-part:has(.asleep)").inner_text(), page.locator(".life-part:has(.asleep)").inner_text())
+    t.shot(page, "life-asleep-390")
+    box = page.locator(".asleep svg").bounding_box()
+    press = lambda i: page.mouse.click(box["x"] + (42 + i * 22.5) / 350 * box["width"], box["y"] + box["height"] / 2)
+    press(8)
+    t.check("기록이 없는 밤은 눌러도 고르지 않는다", page.locator(".life-part:has(.asleep) .life-sum span").first.inner_text() == "11/19")
+    press(10)
+    sums = page.locator(".life-sleep .life-sum").all_inner_texts()
+    t.check("2주 그림에서 누른 밤을 세 장이 함께 보인다", ["5시간 1분" in sums[0], "11/16 01:58 ~ 07:18" in sums[0], "5시간 1분" in sums[1], "01:58 ~ 07:18" in sums[2]] == [True] * 4 and [bar[3] for bar in page.evaluate(FIGURE, "beds")["bars"]].index("1") == 8, sums)
+    t.check("구간을 받지 못한 밤은 비율 막대를 그린다", page.locator(".stage-bar i").count() == 4 and page.locator(".stage svg").count() == 0)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    capture.settle(page, 600)
+    t.check("새 값을 받아도 고른 밤과 단추가 그대로다", page.locator(".life-sleep .tabs .on").inner_text() == "잔 시간" and "11/16" in page.locator(".life-sleep .life-sum").first.inner_text(), page.locator(".life-sleep .life-sum").first.inner_text())
+    press(13)
+    page.locator(".life-sleep .tabs button", has_text="잠든 시각").click()
+    capture.settle(page, 600)
+    t.shot(page, "life-beds-390")
     beds = page.evaluate(FIGURE, "beds")
     slots = [round((x + 6 - 42) / 22.5) for x, *_ in beds["bars"]]
-    t.check("기록이 없는 밤은 빈칸이고 오늘 밤은 진하다", slots == [0, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13] and [bar[3] for bar in beds["bars"]] == ["0.5"] * 11 + ["1"], beds)
+    t.check("기록이 없는 밤은 빈칸이고 고른 밤은 진하다", slots == [0, 1, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13] and [bar[3] for bar in beds["bars"]] == ["0.5"] * 11 + ["1"], beds)
     t.check("세로축은 자정을 넘긴 밤을 담는다", [word for word in beds["words"] if word.endswith("시")] == ["0시", "3시", "6시", "9시"], beds["words"])
     t.check("이번 주 운동과 근력", all(word in text for word in ("92분", "이번 주 목표 150분", "근력 0번 / 2번")), text)
-    t.check("범례는 기록에 나온 종류", page.locator(".life-legend span").all_inner_texts() == ["러닝", "배드민턴", "근력", "그 밖의 운동"], page.locator(".life-legend").inner_text())
+    t.check("범례는 기록에 나온 종류", page.locator(".moves + .life-legend span").all_inner_texts() == ["러닝", "배드민턴", "근력", "그 밖의 운동"], page.locator(".moves + .life-legend").inner_text())
     lines = page.locator(".records .asset-item").all_inner_texts()
     t.check("기록은 다섯 개이고 1km를 달린 시간이나 kcal을 쓴다", len(lines) == 5 and [line for line in lines[0].split("\n") if line] == ["러닝 5.2km", "11/18 07:12 평균 심박수 148", "32분", "1km에 6분 09초"] and "412kcal" in lines[1] and "심박수" not in lines[2], lines)
     page.locator(".records .more").click()
@@ -2974,7 +3000,7 @@ def living(t: Bench) -> None:
     t.shot(page, "life-none-home-390")
     capture.turn(page, "라이프")
     text = page.locator(".page.life").inner_text()
-    t.check("오늘 밤의 기록이 없으면 라이프에 기록 없음", page.locator(".life-sum").first.inner_text() == "기록 없음" and "평소" not in text and "앞선" not in text and len(page.evaluate(FIGURE, "beds")["bars"]) == 11, text[:300])
+    t.check("오늘 밤의 기록이 없으면 마지막 밤을 날짜와 함께 쓴다", "11/18 23:55 ~ 07:36" in page.locator(".life-sleep .life-sum").first.inner_text() and "평소" not in text and "앞선" not in text and len(page.evaluate(FIGURE, "beds")["bars"]) == 11, text[:300])
     t.shot(page, "life-none-390", True)
     context.close()
 
@@ -2992,7 +3018,7 @@ def living(t: Bench) -> None:
         t.shot(page, f"life-{'nap' if name == '낮잠' else 'one'}-390")
         context.close()
 
-    for part, name in (("move", "moves"), ("sleep", "beds")):
+    for part, name in (("move", "moves"), ("sleep", "life-nights")):
         server, context, page = t.open(setup=without(part))
         capture.turn(page, "라이프")
         t.check(f"{part} 기록만 없으면 그 그림 자리에 쓴다", page.locator(".life .empty").all_inner_texts() == ["아직 기록이 없어요"] and page.locator(f".life .{name} .empty").count() == 1, page.locator(".page.life").inner_text())
@@ -3457,7 +3483,7 @@ def body(t: Bench) -> None:
     text = page.locator(".page.life").inner_text().split("\n수면\n")[0]
     order = page.evaluate("[...document.querySelector('.page.life').children].slice(0, 6).map((n) => n.className || n.localName)")
     said = page.locator(".life > .brief").inner_text().split("\n")
-    t.check("요약과 제안을 몸 상태 위의 카드에 한 번만 쓰고, 병원 안내와 기록이 모자란 지표는 쓰지 않는다", [line for line in said if line][:4] == ["라이프 요약", "11/19 10:03", "잠은 충분했고, 활동은 4주 전보다 줄었어요.", "쉴 때 심박수가 평소보다 높아요. 호흡은 평소와 비슷해요."] and text.count("제안") == 1 and order == ["brief", "h2", "life-parts", "h2", "life-sum", "mark"] and page.locator(".life > .brief li").count() == 2 and "기록이 모자란" not in text and "유산소 체력" not in text, (order, text))
+    t.check("요약과 제안을 몸 상태 위의 카드에 한 번만 쓰고, 병원 안내와 기록이 모자란 지표는 쓰지 않는다", [line for line in said if line][:4] == ["라이프 요약", "11/19 10:03", "잠은 충분했고, 활동은 4주 전보다 줄었어요.", "쉴 때 심박수가 평소보다 높아요. 호흡은 평소와 비슷해요."] and text.count("제안") == 1 and order == ["brief", "h2", "life-parts", "h2", "life-nights", "h2"] and page.locator(".life > .brief li").count() == 2 and "기록이 모자란" not in text and "유산소 체력" not in text, (order, text))
     bands = page.evaluate("[...document.querySelectorAll('.page.life > h2')].map((n) => getComputedStyle(n, '::before').display)")
     t.check("요약 카드와 몸 상태 사이에는 띠를 두지 않고, 나머지 절은 띠로 나눈다", bands == ["none", "block", "block", "block"], bands)
     t.check("판정한 지표가 있는 갈래를 단추로 나누고, 살펴볼 갈래에만 점을 찍는다", page.locator(".life-parts .tabs button").all_inner_texts() == ["심장", "호흡", "활동", "수면"]
@@ -3494,7 +3520,7 @@ def body(t: Bench) -> None:
 
     server, context, page = t.open(setup=untold)
     capture.turn(page, "라이프")
-    t.check("글이 없으면 판정한 지표만 보인다", page.locator(".life > .brief").count() == 0 and page.locator(".life-part").count() == 4, page.locator(".life-parts").inner_text())
+    t.check("글이 없으면 판정한 지표만 보인다", page.locator(".life > .brief").count() == 0 and page.locator(".life-parts .life-part").count() == 4, page.locator(".life-parts").inner_text())
     context.close()
 
     server, context, page = t.open(setup=advised)
@@ -3505,7 +3531,7 @@ def body(t: Bench) -> None:
 
     server, context, page = t.open(setup=without("body"))
     capture.turn(page, "라이프")
-    t.check("몸 상태 기록이 모두 모자라면 갈래를 두지 않는다", page.locator(".life-part, .life-parts .tabs").count() == 0 and "기록이 모자란" not in page.locator(".page.life").inner_text(), page.locator(".life-parts").inner_text())
+    t.check("몸 상태 기록이 모두 모자라면 갈래를 두지 않는다", page.locator(".life-parts .life-part, .life-parts .tabs").count() == 0 and "기록이 모자란" not in page.locator(".page.life").inner_text(), page.locator(".life-parts").inner_text())
     context.close()
 
 

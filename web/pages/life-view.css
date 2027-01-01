@@ -1,4 +1,4 @@
-/* 라이프 페이지는 라이프 요약 카드와 몸 상태, 수면, 운동, 식사와 술(`meal-view.css`), 사람(`people-view.css`) 절을 둔다. 수면과 운동 절은 큰 값을 맨 위에 두고, 말머리와 그림을 잇는다. 상태를 설명하는 글과 제안은 맨 위의 요약 카드에만 둔다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
+/* 라이프 페이지는 라이프 요약 카드와 몸 상태, 수면, 운동, 식사와 술(`meal-view.css`), 사람(`people-view.css`) 절을 둔다. 운동 절은 큰 값을 맨 위에 두고, 말머리와 그림을 잇는다. 상태를 설명하는 글과 제안은 맨 위의 요약 카드에만 둔다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
    그림의 색(`--sleep`, `--move`, `--drink`)은 홈의 라이프 절과 함께 쓴다(`home-view.css`). */
 .life-sum { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .life-sum b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--accent); }
@@ -24,12 +24,13 @@
 /* 몸 상태 절은 갈래마다 한 장인 묶음(`motion.ts` `buttonSlider`)이다. 장에는 고른 지표의 큰 값과 그림, 지표 목록을 둔다. 목록에서 고른 지표는 연한 둥근 상자에 담고, 상자가 문단보다 좌우로 10px 넓으므로 장도 그만큼 넓힌다.
    강조색(`--care`)은 살펴볼 쪽으로 벗어난 지표에만 쓴다. */
 .life { --care: #ff9f0a; }
-.life-parts { margin-top: 18px; }
-.life-body { margin: 0; }
-.life-body .track { gap: 0; margin: 0 -10px; }
-.life-body .slide { box-sizing: border-box; padding: 0 10px; }
+/* 수면 절도 같은 묶음이다. 단계의 색은 깊은 잠일수록 어둡고, 2주 그림은 눌러서 밤을 고른다. */
+:is(.life-parts, .life-nights) { margin-top: 18px; }
+:is(.life-body, .life-sleep) { margin: 0; }
+:is(.life-body, .life-sleep) .track { gap: 0; margin: 0 -10px; }
+:is(.life-body, .life-sleep) .slide { box-sizing: border-box; padding: 0 10px; }
 .life-parts .tabs i { display: inline-block; width: 5px; height: 5px; margin-left: 5px; border-radius: 50%; background: var(--care); vertical-align: middle; }
-.life-parts .tabs { margin-bottom: 0; }
+:is(.life-parts, .life-nights) .tabs { margin-bottom: 0; }
 .life-parts mark { margin-top: 20px; }
 .metric .life-figure { color: var(--hint); }
 .metric.care :is(.life-sum span, .life-figure), .measures .care { color: var(--care); }
@@ -38,5 +39,17 @@
 .measures button.on { background: rgba(255, 255, 255, .06); }
 .measures small { margin-left: auto; color: var(--hint); font-size: 12px; }
 .measures b { color: var(--accent); font-weight: 700; }
+/* 수면 절의 단계 목록은 색, 이름과 평소 시간, 비율, 시간을 한 줄에 쓴다. */
+.life-nights { --awake: #e0793f; --rem: #74cdf2; --core: #5b8ff0; --deep: #4257cc; }
+.life-nights .life-sum { margin-top: 20px; }
+.life-nights :is(.asleep, .beds) svg { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.stage-bar { display: flex; gap: 2px; height: 26px; }
+.stage-bar i { min-width: 2px; border-radius: 4px; }
+.stages { margin-top: 18px; }
+.stages div { display: flex; align-items: center; min-height: 46px; font-size: 14px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.stages i { flex: none; width: 10px; height: 10px; margin-right: 10px; border-radius: 3px; }
+.stages small { display: block; color: var(--hint); font-size: 12px; }
+.stages em { margin-left: auto; color: var(--hint); font-style: normal; }
+.stages b { min-width: 92px; color: var(--accent); font-weight: 700; text-align: right; }
 .life .records { margin-top: 6px; }
 .life .asset-item > :first-child { min-width: 0; }

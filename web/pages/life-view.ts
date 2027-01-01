@@ -1,7 +1,7 @@
 // @ts-nocheck
 import "./life-view.css";
 import { assetRow, assetText } from "./asset-view";
-import { STEP, WAITING, card, hours, more, moved, rows, seoulToday, slashDay } from "./home-view";
+import { STEP, WAITING, card, hours, more, moved, rows, slashDay } from "./home-view";
 import { MEAL_HEAD, mealPart } from "./meal-view";
 import { PEOPLE_HEAD, peoplePart } from "./people-view";
 import { buttonSlider } from "../shared/motion";
@@ -16,22 +16,90 @@ const canvas = (height) => shape("svg", { viewBox: `0 0 ${W} ${height}` });
 const word = (svg, x, y, text, attrs = {}) => svg.append(shape("text", { x, y, "font-size": 11, fill: DIMS, ...attrs }, text));
 const level = (svg, y, attrs = {}) => svg.append(shape("line", { x1: L, x2: W, y1: y, y2: y, stroke: "rgba(255, 255, 255, .07)", ...attrs }));
 
-// 잠든 시각부터 깬 시각까지를 밤마다 세로 막대로 긋는다. 오늘 깬 밤은 진하게 칠하고, 기록이 없는 밤은 비운다. 가로축은 깬 날이다.
+// 잠의 단계. 얕은 쪽부터 깊은 쪽까지의 차례이고, `short`는 단계 그림의 왼쪽에 쓴다. 색(`--awake` 등)은 깊을수록 어둡다.
+const STAGES = [{ id: "awake", name: "자다 깬 시간", short: "각성" }, { id: "rem", name: "렘수면", short: "렘" }, { id: "core", name: "코어 수면", short: "코어" }, { id: "deep", name: "깊은 잠", short: "깊은" }];
+const clock = (at) => +at.slice(0, 2) * 60 + +at.slice(3);
+// 2주 그림은 밤마다 한 칸이고, 가로축은 깬 날이다. 고른 밤(`pick`)은 진하게 칠한다.
+const nightAxis = (svg, nights) => nights.forEach(({ date }, i) => { if ((nights.length - 1 - i) % 3 === 0) word(svg, X(i), 166, slashDay(date), { "text-anchor": "middle" }); });
+const shade = ({ date }, pick) => (date === pick ? 1 : .5);
+// 잠든 시각부터 깬 시각까지를 밤마다 세로 막대로 긋는다. 기록이 없는 밤은 비운다.
 // 시각은 깬 날 0시부터 센 분이다. 잠든 시각이 깬 시각보다 늦으면 전날 잠든 것이다. 세로축은 모든 막대를 담는 정시 사이이고, 눈금 간격은 그 길이에 맞춘다.
-const bedChart = (nights, today) => {
-  const minute = (at) => +at.slice(0, 2) * 60 + +at.slice(3), beds = nights.map(({ start, end }) => end && [minute(start) - (start > end ? 1440 : 0), minute(end)]), known = beds.filter(Boolean);
-  if (!known.length) return null;
+const bedChart = (nights, pick) => {
+  const beds = nights.map(({ start, end }) => end && [clock(start) - (start > end ? 1440 : 0), clock(end)]), known = beds.filter(Boolean);
   const from = Math.floor(Math.min(...known.map(([start]) => start)) / 60), to = Math.max(from + 1, Math.ceil(Math.max(...known.map(([, end]) => end)) / 60));
   const T = 8, B = 146, svg = canvas(170), step = [1, 2, 3].find((n) => (to - from) / n <= 4) || 6, Y = (at) => T + (at - from) / (to - from) * (B - T);
   for (let at = Math.ceil(from / step) * step; at <= to; at += step) {
     level(svg, Y(at));
     word(svg, 0, Y(at) + 4, `${(at + 24) % 24}시`);
   }
-  beds.forEach((bed, i) => {
-    if (bed) svg.append(shape("rect", { x: X(i) - 6, y: Y(bed[0] / 60), width: 12, height: Math.max(2, Y(bed[1] / 60) - Y(bed[0] / 60)), rx: 6, fill: "var(--sleep)", opacity: nights[i].date === today ? 1 : .5 }));
-    if ((nights.length - 1 - i) % 3 === 0) word(svg, X(i), 166, slashDay(nights[i].date), { "text-anchor": "middle" });
-  });
+  beds.forEach((bed, i) => bed && svg.append(shape("rect", { x: X(i) - 6, y: Y(bed[0] / 60), width: 12, height: Math.max(2, Y(bed[1] / 60) - Y(bed[0] / 60)), rx: 6, fill: "var(--sleep)", opacity: shade(nights[i], pick) })));
+  nightAxis(svg, nights);
   return svg;
+};
+// 밤마다 깊은 잠, 코어 수면, 렘수면을 아래부터 쌓은 막대와 목표(`goal`, 분) 점선. 단계를 모르는 밤은 잔 시간을 한 색으로 칠한다.
+const sleepChart = (nights, pick, goal) => {
+  const T = 12, B = 146, svg = canvas(170), high = Math.max(goal, ...nights.map(({ minutes }) => minutes)), Y = (v) => B - v / high * (B - T);
+  level(svg, Y(goal), { x1: L + 4, stroke: "var(--hint)", "stroke-dasharray": "3 4" });
+  word(svg, 0, Y(goal) + 4, `${goal / 60}시간`);
+  word(svg, 0, B + 4, 0);
+  nights.forEach((night, i) => {
+    const parts = [...STAGES].reverse().filter(({ id }) => id !== "awake" && night[id]).map(({ id }) => [night[id], `var(--${id})`]);
+    (parts.length ? parts : night.minutes ? [[night.minutes, "var(--sleep)"]] : []).reduce((total, [value, fill]) => {
+      svg.append(shape("rect", { x: X(i) - 6, y: Y(total + value), width: 12, height: Math.max(1, Y(total) - Y(total + value) - 2), rx: 2, fill, opacity: shade(night, pick) }));
+      return total + value;
+    }, 0);
+  });
+  nightAxis(svg, nights);
+  return svg;
+};
+// 하룻밤에 단계가 바뀐 그림. 단계마다 한 줄을 쓰고, 이어진 구간은 가는 세로선으로 잇는다. 가로축에는 정시를 쓴다.
+const stageChart = ({ start, end, stages }) => {
+  const from = clock(start) - (start > end ? 1440 : 0), span = clock(end) - from, svg = canvas(150), at = (minute) => L + 8 + minute / span * (W - L - 8), row = (id) => 2 + STAGES.findIndex((one) => one.id === id) * 32;
+  STAGES.forEach(({ id, short }) => {
+    level(svg, row(id) + 26);
+    word(svg, 0, row(id) + 15, short);
+  });
+  stages.forEach(([first, , id], i) => {
+    const before = stages[i - 1], [high, low] = before ? [row(before[2]), row(id)].sort((a, b) => a - b) : [];
+    if (before && first - before[1] < 1 && high !== low) svg.append(shape("line", { x1: at(first), x2: at(first), y1: high + 20, y2: low + 2, stroke: "var(--hint)", opacity: .45 }));
+  });
+  stages.forEach(([first, last, id]) => svg.append(shape("rect", { x: at(first), y: row(id) + 2, width: Math.max(1.5, at(last) - at(first)), height: 18, rx: 2.5, fill: `var(--${id})` })));
+  const step = [1, 2, 3].find((n) => span / 60 / n <= 5) || 6;
+  for (let hour = Math.ceil(from / 60 / step) * step; hour * 60 <= from + span; hour += step) word(svg, Math.min(W - 12, Math.max(L + 18, at(hour * 60 - from))), 147, `${(hour + 24) % 24}시`, { "text-anchor": "middle" });
+  return svg;
+};
+// 하룻밤의 단계마다 시간과 비율, 평소 시간의 범위(`usual`). 단계가 바뀐 구간(`stages`)을 받은 밤은 그 그림을, 받지 못한 밤은 비율 막대를 위에 둔다.
+const stagePart = (night, usual) => {
+  const known = STAGES.filter(({ id }) => night[id] != null), total = known.reduce((sum, { id }) => sum + night[id], 0);
+  if (!total) return "";
+  return `<div class="life-figure stage">${night.stages.length ? stageChart(night).outerHTML : `<div class="stage-bar">${known.map(({ id }) => `<i style="flex-grow: ${night[id]}; background: var(--${id})"></i>`).join("")}</div>`}</div><div class="stages">`
+    + known.map(({ id, name }) => `<div><i style="background: var(--${id})"></i><span>${name}${usual[id] ? `<small>평소 ${ranged(usual[id], "분")}</small>` : ""}</span><em>${Math.round(night[id] / total * 100)}%</em><b>${hours(night[id])}</b></div>`).join("") + "</div>";
+};
+// 수면 절. 단추 줄 아래에 하룻밤의 단계, 2주 동안 잔 시간, 2주 동안 잠든 시각과 깬 시각을 한 장씩 둔다. 2주 그림에서 누른 밤(`picks.night`)을 세 장이 함께 보인다.
+// 누른 밤이 없으면 기록이 있는 마지막 밤을 보인다. 어젯밤의 기록이 없을 수 있으므로 날짜를 늘 함께 쓴다.
+const sleepParts = (seat, { nights, parts }, goal, start, picks) => {
+  const known = nights.filter(({ minutes }) => minutes), top = seat.appendChild(document.createElement("i"));
+  if (!known.length) return void (seat.innerHTML = NONE);
+  const mean = Math.round(known.reduce((sum, { minutes }) => sum + minutes, 0) / known.length), cards = [0, 1, 2].map(() => Object.assign(document.createElement("div"), { className: "life-part" }));
+  const sum = (value, ...notes) => `<div class="life-sum"><b>${value}</b>${notes.map((note) => `<span>${note}</span>`).join("")}</div>`;
+  const paint = () => {
+    const night = known.find(({ date }) => date === picks.night) || known.at(-1), day = slashDay(night.date), figure = (name, svg) => `<div class="life-figure ${name}">${svg.outerHTML}</div>`;
+    cards[0].innerHTML = sum(hours(night.minutes), `${day} ${night.start} ~ ${night.end}`) + stagePart(night, parts);
+    cards[1].innerHTML = sum(hours(night.minutes), day, `2주 평균 ${hours(mean)}`) + figure("asleep", sleepChart(nights, night.date, goal)) + `<p class="life-legend">${STAGES.slice(1).map(({ id, name }) => `<span><i style="background: var(--${id})"></i>${name}</span>`).join("")}</p>`;
+    cards[2].innerHTML = sum(`${night.start} ~ ${night.end}`, day) + figure("beds", bedChart(nights, night.date));
+  };
+  seat.addEventListener("click", ({ target, clientX }) => {
+    const svg = target.closest(".asleep svg, .beds svg");
+    if (!svg) return;
+    const { left, width } = svg.getBoundingClientRect(), night = nights[Math.round(((clientX - left) / width * W - X(0)) / (X(1) - X(0)))];
+    if (!night?.minutes) return;
+    feelPress();
+    picks.night = night.date;
+    paint();
+  });
+  paint();
+  buttonSlider(cards.map((card) => [card]), ["수면 단계", "잔 시간", "잠든 시각"], top, { name: "life-sleep", start });
+  top.remove();
 };
 // 운동 종류의 색. 여기에 없는 종류는 회색으로 칠한다.
 const KIND_COLOR = { "러닝": "var(--move)", "배드민턴": "#7fd3a8", "근력": "#1c6b47" }, kindColor = (kind) => KIND_COLOR[kind] || "var(--hint)";
@@ -119,7 +187,7 @@ const bodyParts = (seat, { parts, dates }, start, picks) => {
 export function lifePage(page, feed) {
   // 보이는 운동 기록 수(`count`)는 기기에 남기지 않는다.
   const FEW = 5;
-  // 몸 상태의 갈래마다 고른 지표(`picks`)도 기기에 남기지 않는다.
+  // 몸 상태의 갈래마다 고른 지표와 수면 절에서 고른 밤(`picks`)도 기기에 남기지 않는다.
   const picks = {};
   let list = [], count = FEW;
   const meals = mealPart(page, feed.act), people = peoplePart(page, feed.act);
@@ -131,24 +199,22 @@ export function lifePage(page, feed) {
     records();
   });
   return ({ data }) => {
-    const { heard, goal, sleep, move, body } = data.life, tail = `${MEAL_HEAD}<div class="meals"></div>${data.life.people ? `${PEOPLE_HEAD}<div class="people"></div>` : ""}`, today = seoulToday(), y = scrollY, part = page.querySelector(".life-body > .tabs .on")?.dataset.part;
+    const { heard, goal, sleep, move, body } = data.life, tail = `${MEAL_HEAD}<div class="meals"></div>${data.life.people ? `${PEOPLE_HEAD}<div class="people"></div>` : ""}`, y = scrollY, part = page.querySelector(".life-body > .tabs .on")?.dataset.part, face = Math.max(0, [...page.querySelectorAll(".life-sleep > .tabs button")].findIndex((button) => button.classList.contains("on")));
     list = move.list;
     if (!heard) page.innerHTML = `<p class="status">${WAITING}</p>${tail}`;
     else {
-      const night = sleep.nights.find((n) => n.date === today && n.minutes != null), week = move.weeks.at(-1), kinds = move.kinds.filter((kind) => move.weeks.some((one) => one.minutes[kind]));
+      const week = move.weeks.at(-1), kinds = move.kinds.filter((kind) => move.weeks.some((one) => one.minutes[kind]));
       page.innerHTML = (body.lead ? `<div class="brief"><h3>라이프 요약<time>${slashDay(body.at.slice(0, 10))} ${body.at.slice(11, 16)}</time></h3><p>${assetText(body.lead)}</p><p class="more">${assetText(body.text)}</p>`
         + `${body.todo.length ? `<h4>제안</h4><ul>${body.todo.map((todo) => `<li>${assetText(todo)}</li>`).join("")}</ul>` : ""}</div>` : "")
         + `${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}<h2>몸 상태</h2><div class="life-parts"></div>`
-        + `<h2>수면</h2><div class="life-sum">${night ? `<b>${hours(night.minutes)}</b><span>${night.start} ~ ${night.end}</span>` : '<b class="none">기록 없음</b>'}</div>`
-        + `<mark>2주 동안 잠든 시각과 깬 시각</mark><div class="life-figure beds"></div>`
+        + `<h2>수면</h2><div class="life-nights"></div>`
         + `<h2>운동</h2><div class="life-sum"><b>${moved(week)}분</b><span>이번 주 목표 ${goal.move}분</span><span>근력 ${week.strength}번 / ${goal.strength}번</span></div>`
         + `<mark>주마다 한 운동</mark><div class="life-figure moves"></div>`
         + (list.length ? `<p class="life-legend">${kinds.map((kind) => `<span><i style="background: ${kindColor(kind)}"></i>${assetText(kind)}</span>`).join("")}</p><mark>기록</mark><div class="records"></div>` : "") + tail;
-      Object.entries({ beds: bedChart(sleep.nights, today), moves: list.length ? moveChart(move, goal.move) : null }).forEach(([name, svg]) => {
-        const node = page.querySelector(`.${name}`);
-        if (svg) node.append(svg); else node.innerHTML = NONE;
-      });
+      const moves = page.querySelector(".moves");
+      if (list.length) moves.append(moveChart(move, goal.move)); else moves.innerHTML = NONE;
       bodyParts(page.querySelector(".life-parts"), body, part, picks);
+      sleepParts(page.querySelector(".life-nights"), sleep, goal.sleep, face, picks);
       if (list.length) records();
     }
     meals(data.life.meals);

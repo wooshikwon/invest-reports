@@ -223,6 +223,21 @@ def weather() -> dict:
                      for n, (kind, low, high, humidity, chance) in enumerate(days)]}
 
 
+def night_parts(minutes: int | None) -> dict:
+    """잔 시간이 `minutes`분인 밤의 단계마다의 시간. 기록이 없는 밤은 모두 비어 있다."""
+    return {"deep": 58, "core": minutes - 149, "rem": 91, "awake": 8} if minutes else dict.fromkeys(("deep", "core", "rem", "awake"))
+
+
+def stage_spans() -> list:
+    """오늘 깬 밤(00:06~07:26)에 단계가 바뀐 구간. 단계마다의 합은 `night_parts(432)`와 같다."""
+    kinds = [("core", 22), ("deep", 34), ("core", 41), ("rem", 12), ("awake", 3), ("core", 48), ("deep", 24), ("core", 38), ("rem", 25), ("core", 52), ("awake", 5), ("core", 46), ("rem", 30), ("core", 36), ("rem", 24)]
+    spans, at = [], 0
+    for kind, length in kinds:
+        spans.append([at, at + length, kind])
+        at += length
+    return spans
+
+
 def life() -> dict:
     """홈 값의 `life`. 잠든 시각과 깬 시각, 운동, 몸 상태는 모두 지어낸 값이다. 값이 `None`인 밤은 기록이 없는 날이고, 마지막 값은 오늘이다."""
     today = dt.date.fromisoformat(TODAY)
@@ -238,7 +253,8 @@ def life() -> dict:
               ("2026-11-10", "19:00", "배드민턴", "", 60, None, None, 139, 1204), ("2026-11-09", "07:05", "러닝", "", 40, 6, 400, 151, 402),
               ("2026-11-07", "15:30", "그 밖의 운동", "Outdoor Cycling", 25, 9.7, None, 121, 180)]
     return {"heard": f"{TODAY}T22:10:00+09:00", "goal": {"move": 150, "strength": 2, "sleep": 420},
-            "sleep": {"nights": [{"date": date, "start": bed[0] if bed else "", "end": bed[1] if bed else "", "minutes": minutes, "deep": bed and 58, "rem": bed and 91} for date, bed, minutes in zip(back(14), beds, asleep)],
+            "sleep": {"nights": [{"date": date, "start": bed[0] if bed else "", "end": bed[1] if bed else "", "minutes": minutes, **night_parts(bed and minutes), "stages": stage_spans() if date == TODAY else []} for date, bed, minutes in zip(back(14), beds, asleep)],
+                      "parts": {"deep": [48, 64], "core": [240, 292], "rem": [80, 97], "awake": None},
                       "usual": 397, "steady": 41, "before": 53},
             "move": {"kinds": kinds, "weeks": [{"date": (monday - dt.timedelta(weeks=7 - n)).isoformat(), "minutes": {kind: v for kind, v in zip(kinds, week) if v}, "strength": int(week[2] > 0)} for n, week in enumerate(weeks)],
                      "list": [{"id": f"w{n}", "date": date, "time": time, "kind": kind, "name": name or kind, "minutes": minutes, "km": km, "pace": pace, "pulse": pulse, "kcal": kcal}
@@ -344,10 +360,10 @@ def life_empty() -> dict:
     value = life()
     value["heard"] = ""
     for night in value["sleep"]["nights"]:
-        night |= {"start": "", "end": "", "minutes": None, "deep": None, "rem": None}
+        night |= {"start": "", "end": "", "minutes": None, **night_parts(None), "stages": []}
     for week in value["move"]["weeks"]:
         week |= {"minutes": {}, "strength": 0}
-    value["sleep"] |= {"usual": None, "steady": None, "before": None}
+    value["sleep"] |= {"usual": None, "steady": None, "before": None, "parts": dict.fromkeys(("deep", "core", "rem", "awake"))}
     value["body"] |= {"at": "", "lead": "", "text": "", "todo": []}
     for part in value["body"]["parts"]:
         part["text"] = ""
