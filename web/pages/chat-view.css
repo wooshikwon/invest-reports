@@ -217,6 +217,17 @@
 .a2ui input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; appearance: none; -webkit-appearance: none; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 /* 화면 안의 글을 밀어도 화면이 넘어가게, 그림의 손길은 화면이 받는다. */
 .a2ui .sheet { display: block; width: 100%; border: 0; pointer-events: none; }
+/* 지도와 번호마다의 이름. */
+.a2ui .place-map .map { border-radius: 16px; }
+.a2ui .place-map ol { margin: 6px 0 0; padding: 0; list-style: none; }
+.a2ui .place-map li { margin: 0; }
+.a2ui .place-map li button { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+.a2ui .place-map i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #3a3a3f; font-size: 12.5px; font-style: normal; font-weight: 700; }
+.a2ui .place-map .on i { background: #9a86f5; }
+.a2ui .place-map small { color: var(--hint); font-size: 13px; }
+/* 문서의 부품은 문서에서와 같은 모양이고, 맨 위의 여백만 뺀다. */
+.a2ui .part > div:first-child > :first-child { margin-top: 0; }
+.a2ui .part .links { gap: 8px; }
 @media (prefers-reduced-motion: reduce) {
   .chat-page .chat-orb, .chat-orb :is(circle, g, path), .chat-screens.move .chat-slide { transition: none; }
   .chat-orb[data-phase="think"] .turn { animation: none; }

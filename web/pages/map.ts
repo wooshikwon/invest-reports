@@ -13,6 +13,10 @@ const PAINT = {
   "aeroway-area": ["fill-color", "#2a2a2f"], "aeroway-runway": ["line-color", "#3a3a41"], "aeroway-runway-casing": ["line-color", "#3a3a41"], "aeroway-taxiway": ["line-color", "#303036"],
 };
 const GROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>', SHUT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+// 길의 종류마다의 선. 걷는 길은 점선, 길의 모양을 모르는 직선은 옅은 파선이고, 그 밖의 길은 실선이다.
+const LINES = { way: {}, walk: { "line-dasharray": [.2, 1.8] }, line: { "line-dasharray": [1.6, 2], "line-opacity": .5 } };
+// WebGL 지도는 브라우저가 몇 개까지만 허락한다. 화면에 들어온 지도만 만들고, `KEEP`개를 넘으면 오래전에 본 것부터 걷는다.
+const KEEP = 3, alive = [];
 const COLOR = "#9a86f5", CLOSE = 14.3, HANDS = ["dragPan", "scrollZoom", "touchZoomRotate", "doubleClickZoom"];
 let library = null;
 const loaded = () => (library ||= Promise.all([
@@ -36,13 +40,13 @@ const gathered = (pins) => {
   return near.length > 2 ? near : pins;
 };
 
-// 상자(`box`)에 지도를 그린다. `given`은 `{ pins: [{ name, at: [위도, 경도], no, note }], lines: [{ line: [[경도, 위도]…], kind }] }`이고, 핀에 쓰는 번호 `no`가 없으면 순서를 쓴다. `kind`가 `walk`인 길은 점선이다.
+// 상자(`box`)에 지도를 그린다. `given`은 `{ pins: [{ name, at: [위도, 경도], no, note }], lines: [{ line: [[경도, 위도]…], kind }] }`이고, 핀에 쓰는 번호 `no`가 없으면 순서를 쓴다. 길의 모양은 `LINES`에 있다.
 // 핀이나 크게 본 지도 아래의 카드를 누르면 `pick(n)`을 부른다. 돌려주는 `fill(given)`은 값을 바꿔 그리고, `focus(n)`은 그 핀으로 옮기며(-1이면 모두 보인다), `stop()`은 지도를 걷는다.
 export function mapView(box, given, { pick = () => {} } = {}) {
   const node = Object.assign(document.createElement("div"), { className: "map" });
-  node.innerHTML = `<div class="view"></div><p class="wait">지도를 불러오고 있어요</p><button type="button" class="grow" aria-label="지도 크게 보기">${GROW}</button><div class="cards"></div>`;
+  node.innerHTML = `<div class="view"></div><p class="wait"></p><button type="button" class="grow" aria-label="지도 크게 보기">${GROW}</button><div class="cards"></div>`;
   const at = (name) => node.querySelector(name), cards = at(".cards"), grow = at(".grow"), hole = Object.assign(document.createElement("div"), { className: "map-hole" }), numbered = ({ no }, n) => no ?? n + 1;
-  let held = given, map = null, gl = null, marks = [], on = -1, full = false, gone = false;
+  let held = given, map = null, gl = null, marks = [], on = -1, full = false, gone = false, making = false, seen = false;
   const spot = ({ at: [lat, lon] }) => [lon, lat];
   const light = () => [marks.map((mark) => mark.getElement()), [...cards.children]].forEach((list) => list.forEach((one, n) => one.classList.toggle("on", n === on)));
   const aim = (move) => {
@@ -64,7 +68,7 @@ export function mapView(box, given, { pick = () => {} } = {}) {
     if (map) {
       const seen = {};
       marks.forEach((mark) => mark.remove());
-      map.getSource("way").setData({ type: "FeatureCollection", features: held.lines.map(({ line, kind = "" }) => ({ type: "Feature", properties: { kind }, geometry: { type: "LineString", coordinates: line } })) });
+      map.getSource("way").setData({ type: "FeatureCollection", features: held.lines.map(({ line, kind = "" }) => ({ type: "Feature", properties: { kind: kind in LINES ? kind : "way" }, geometry: { type: "LineString", coordinates: line } })) });
       // 같은 곳에 다시 가면 핀을 옆으로 조금 비켜 놓는다.
       marks = held.pins.map((pin, n) => {
         const key = pin.at.join(), turn = (seen[key] = (seen[key] ?? -1) + 1), mark = Object.assign(document.createElement("button"), { type: "button", className: "pin", textContent: numbered(pin, n) });
@@ -92,6 +96,7 @@ export function mapView(box, given, { pick = () => {} } = {}) {
       document.body.append(node);
     } else hole.replaceWith(node);
     node.classList.toggle("full", big);
+    document[big ? "addEventListener" : "removeEventListener"]("keydown", escape);
     grow.innerHTML = big ? SHUT : GROW;
     grow.setAttribute("aria-label", big ? "지도 줄이기" : "지도 크게 보기");
     if (!map) return;
@@ -102,29 +107,47 @@ export function mapView(box, given, { pick = () => {} } = {}) {
   };
   grow.addEventListener("click", () => { feelPress(); spread(!full); });
   const escape = ({ key }) => { if (key === "Escape") spread(false); };
-  document.addEventListener("keydown", escape);
   box.append(node);
   draw();
-  loaded().then(async ({ gl: found, style }) => {
+  const wait = at(".wait"), view = at(".view");
+  const make = () => loaded().then(async ({ gl: found, style }) => {
     if (gone) return;
     gl = found;
-    const made = new gl.Map({ container: at(".view"), style: structuredClone(style), center: held.pins.length ? spot(held.pins[0]) : [127, 37.5], zoom: 12, attributionControl: { compact: false }, dragRotate: false, pitchWithRotate: false, touchPitch: false });
+    const made = new gl.Map({ container: view, style: structuredClone(style), center: held.pins.length ? spot(held.pins[0]) : [127, 37.5], zoom: 12, attributionControl: { compact: false }, dragRotate: false, pitchWithRotate: false, touchPitch: false });
     made.touchZoomRotate.disableRotation();
     HANDS.forEach((name) => made[name][full ? "enable" : "disable"]());
     await new Promise((done, failed) => { made.once("load", done); made.once("error", ({ error }) => { if (!made.isStyleLoaded()) failed(error); }); });
     if (gone) return made.remove();
     map = made;
+    alive.push(self);
+    alive.filter((one) => !one.seen()).slice(0, Math.max(0, alive.length - KEEP)).forEach((one) => one.drop());
     map.addSource("way", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     const line = { type: "line", source: "way", layout: { "line-cap": "round", "line-join": "round" } }, paint = { "line-color": COLOR, "line-width": 3.5, "line-opacity": .85 };
-    map.addLayer({ ...line, id: "way", filter: ["!=", ["get", "kind"], "walk"], paint });
-    map.addLayer({ ...line, id: "walk", filter: ["==", ["get", "kind"], "walk"], paint: { ...paint, "line-dasharray": [.2, 1.8] } });
-    at(".wait").remove();
+    for (const [id, more] of Object.entries(LINES)) map.addLayer({ ...line, id, filter: ["==", ["get", "kind"], id], paint: { ...paint, ...more } });
+    wait.remove();
     draw();
     aim(false);
-  }).catch(() => { const wait = at(".wait"); if (wait) wait.textContent = "지도를 불러오지 못했어요"; });
+  }).catch(() => { wait.textContent = "지도를 불러오지 못했어요"; }).finally(() => { making = false; });
+  const self = {
+    seen: () => seen,
+    drop: () => {
+      if (!map) return;
+      alive.splice(alive.indexOf(self), 1);
+      map.remove();
+      [map, marks] = [null, []];
+      view.after(wait);
+    },
+  };
+  const watch = new IntersectionObserver((rows) => {
+    seen = rows.at(-1).isIntersecting;
+    if (!seen) return;
+    if (map) alive.push(...alive.splice(alive.indexOf(self), 1));
+    else if (!making) { making = true; wait.textContent = "지도를 불러오고 있어요"; make(); }
+  });
+  watch.observe(node);
   return {
     fill: (next) => { const same = JSON.stringify(next.pins) === JSON.stringify(held.pins); held = next; if (!same) on = -1; draw(); if (!same) aim(true); },
     focus,
-    stop: () => { gone = true; document.removeEventListener("keydown", escape); map?.remove(); map = null; hole.remove(); node.remove(); },
+    stop: () => { gone = true; watch.disconnect(); document.removeEventListener("keydown", escape); self.drop(); hole.remove(); node.remove(); },
   };
 }

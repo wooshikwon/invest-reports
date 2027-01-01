@@ -25,15 +25,18 @@ export function conversation({ signal, feed, view, deny }) {
   const build = ({ id, title, messages }) => {
     const { surfaceId, components, dataModel } = messages[0].createSurface;
     const screen = { id, title, data: structuredClone(dataModel) };
-    screen.node = surface(components, screen.data, {
+    screens.get(id)?.stop();
+    Object.assign(screen, surface(components, screen.data, {
       edit: () => { edited = id; },
       press: (action, text) => {
         if (!core.busy()) core.send({ kind: "press", action: { surfaceId, timestamp: new Date().toISOString().replace(/\.\d+/, ""), ...action }, screen: core.shown(id) }, { text });
       },
-    });
+    }));
     if (edited === id) edited = null;
     screens.set(id, screen);
   };
+  const leave = () => screens.forEach((screen) => screen.stop());
+  signal.addEventListener("abort", leave);
   // 받은 말과 화면을 더한다. `whole`이 아니면 가진 말보다 앞의 말은 버린다. 어느 말에도 없고 넘길 화면(`deck`)에도 없는 화면은 지운다. 이번에 되돌려진 말을 돌려준다.
   const take = (value, whole) => {
     const first = whole ? 0 : Math.min(...turns.keys()), undone = [];
@@ -49,7 +52,7 @@ export function conversation({ signal, feed, view, deny }) {
     if (whole) more = value.more;
     if (value.stage) [core.talk, core.unread] = [value.talk ?? core.talk, value.unread];
     const used = new Set([...core.deck, ...core.turns().map(({ screen }) => screen)]);
-    [...screens.keys()].forEach((id) => used.has(id) || screens.delete(id));
+    [...screens.entries()].filter(([id]) => !used.has(id)).forEach(([id, screen]) => { screen.stop(); screens.delete(id); });
     return undone;
   };
   const once = (body) => homeAsk("/chat", body);
@@ -124,6 +127,7 @@ export function conversation({ signal, feed, view, deny }) {
   // 다른 대화(`talk`)를 연다. 0이면 새 대화다. 앞 대화의 부탁은 서버가 이어 처리하고, 그 대화를 다시 열면 이어서 받는다.
   core.open = (talk) => {
     age += 1;
+    leave();
     [turns, screens, core.notes].forEach((held) => held.clear());
     [core.talk, core.deck, rev, more, asking, edited] = [talk, [], 0, false, null, null];
     return core.send({ kind: "open" });

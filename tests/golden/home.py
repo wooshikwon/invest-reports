@@ -2273,27 +2273,89 @@ def chat_jobs(t: Bench) -> None:
         page.locator(".chat-jobs button.back").click()
 
 
+# 그릴 것이 바탕뿐인 지도. 바깥 서버 대신 답한다.
+BLANK = {"version": 8, "sources": {}, "layers": [{"id": "background", "type": "background", "paint": {"background-color": "#222226"}}]}
+
+
+@talking
+def chat_maps(t: Bench) -> None:
+    """대화에 뜨는 지도와 목표 문서의 부품."""
+    def setup(server):
+        for n in range(4):
+            server.chat.say("user", f"지난 길 {n + 1}", f"way-{n}")
+            server.chat.say("agent", "가는 길이에요.", f"way-{n}", "answer", screen=server.chat.show("way"))
+    server, context, page = chat_page(t, "text", script=["trip"], setup=setup)
+    context.route("https://tiles.openfreemap.org/**", lambda route: route.fulfill(status=200, body=json.dumps(BLANK), headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
+    page.wait_for_selector(".place-map >> nth=3")
+    page.evaluate("history.back()")
+    page.locator(".chat-page").wait_for(state="detached")
+    page.wait_for_timeout(500)
+    page.locator(".chat-button").click()
+    page.wait_for_selector(".place-map >> nth=3")
+    drawn = lambda: page.locator(".chat-page canvas").count()
+    last = page.locator(".place-map").nth(3)
+    t.check("화면에 들어온 지도를 그리고 핀에 번호를 쓴다", soon(page, lambda: last.locator(".pin").all_inner_texts() == ["1", "2"]), last.inner_text())
+    t.check("보이지 않는 지도는 만들지 않는다", drawn() < 4, drawn())
+    t.check("지도 아래에 번호와 이름, 짧은 글을 쓴다", [" ".join(text.split()) for text in last.locator("li").all_inner_texts()] == ["1 시험역", "2 이름이 길어서 한 줄에 다 들어가지 않는 시험미술관 별관 걸어서 18분"], last.locator("ol").inner_text())
+    t.check("앱이 모르는 요소는 건너뛰고 나머지를 그린다", page.locator(".turn.agent").last.locator(".a2ui .act").inner_text() == "걷는 길 열기" and "모르는 요소" not in page.locator(".chat-list").inner_text())
+    last.locator("li button").nth(1).click()
+    t.check("이름을 누르면 지도의 그 핀을 고른다", last.locator(".pin.on").all_inner_texts() == ["2"] and last.locator("li.on").count() == 1, last.inner_html()[-400:])
+    page.wait_for_timeout(600)
+    last.locator(".pin").first.dispatch_event("click")
+    t.check("핀을 누르면 그 이름을 고른다", last.locator("li.on").inner_text().split() == ["1", "시험역"], last.locator("ol").inner_text())
+    page.wait_for_timeout(600)
+    t.shot(page, "chat-map")
+    last.locator(".grow").click()
+    full = page.locator("body > .map.full")
+    t.check("크게 본 지도는 대화 위에 뜬다", full.locator(".cards button").count() == 2 and page.evaluate("document.elementFromPoint(195, 300).closest('.map.full') !== null"))
+    page.wait_for_timeout(600)
+    t.shot(page, "chat-map-full")
+    page.keyboard.press("Escape")
+    t.check("줄이면 대화의 제자리로 돌아온다", page.locator(".map.full").count() == 0 and last.locator(".map").count() == 1)
+    for n in (0, 1, 2, 3, 0):
+        page.locator(".place-map").nth(n).scroll_into_view_if_needed()
+        t.check(f"{n + 1}번째 지도로 옮기면 그 지도가 보인다", soon(page, lambda: page.locator(".place-map").nth(n).locator(".pin").count() == 2) and drawn() <= 3, drawn())
+    page.locator(".chat-input").fill("첫날 일정 보여 줘")
+    page.locator(".chat-tool").click()
+    page.wait_for_selector(".a2ui .part.budget")
+    flat = lambda name: [" ".join(text.split()) for text in page.locator(f".a2ui {name}").all_inner_texts()]
+    t.check("문서의 동선과 비용을 대화에 그린다", flat(".part.days .lead") == ["들어가서 쉬어요"] and flat(".part.days .meta") == ["섬 시각"] and len(flat(".stop")) == 3 and flat(".total") == ["5.2만 원 / 20만 원"], (flat(".lead"), flat(".total")))
+    t.check("대화에서는 읽기만 한다", page.locator(".a2ui .part :is(.swap, button.cost, [data-pick])").count() == 0)
+    page.locator(".a2ui .stop .face").nth(2).click()
+    t.check("가는 곳을 누르면 자세한 내용을 펼친다", flat(".inner a") == ["길찾기", "메뉴"], flat(".inner"))
+    page.locator(".a2ui .part").first.scroll_into_view_if_needed()
+    page.wait_for_timeout(600)
+    t.shot(page, "chat-trip")
+    page.locator(".a2ui .days-line button").nth(1).click()
+    t.check("날짜를 바꿔 본다", flat(".part.days .lead") == ["전망대에 올라요"], flat(".lead"))
+    page.locator(".a2ui .part .grow").click()
+    page.locator(".map.full").wait_for()
+    page.evaluate("history.back()")
+    t.check("크게 본 채 대화를 나가면 지도를 걷는다", soon(page, lambda: page.locator(".map, .chat-page").count() == 0), page.locator(".map, .chat-page").count())
+    context.close()
+
+
 def chat_fit(t: Bench) -> None:
     """두 모드가 360px과 390px에서 넘치지 않는다."""
     for width in (360, 390):
         def setup(server):
             server.chat.past(days=1, each=1)
-            for name in ("goods", "search", "booking", "chart", "every"):
+            for name in ("goods", "search", "booking", "chart", "every", "way", "trip"):
                 say = fixtures.SAYS[name]
                 server.chat.say("user", say["heard"], f"old-{name}")
                 server.chat.say("agent", say["reply"], f"old-{name}", "answer", screen=server.chat.show(name), links=say.get("links", []), changes=[{**fixtures.MOVED, "text": "일정 변경: 이름이 아주 길어서 한 줄에 다 들어가지 않는 일정"}])
         server, context, page = chat_page(t, "text", setup=setup, before="window.__deaf = true", width=width)
-        page.wait_for_selector(".a2ui >> nth=4")
+        page.wait_for_selector(".a2ui >> nth=6")
         page.wait_for_timeout(500)
         bad = page.evaluate(LAYOUT)
         t.check(f"{width}px 글 모드에 넘침·접힘·잘림이 없다", not bad, bad)
-        for n in range(5):
+        for n in range(7):
             page.locator(".a2ui").nth(n).scroll_into_view_if_needed()
             t.shot(page, f"fit-text-{n}-{width}")
         page.locator(".chat-tool").click()
         phase(page, "hear")
         t.shot(page, f"fit-voice-{width}")
-        for n in range(5):
+        for n in range(7):
             page.locator(".chat-dots button").nth(n + 1).click()
             page.wait_for_timeout(450)
             bad = page.evaluate(LAYOUT)
@@ -4059,7 +4121,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, living, moving, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, living, moving, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:

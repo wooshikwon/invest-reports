@@ -495,6 +495,11 @@ SCREENS = {
         {"id": "date", "component": "DateTimeInput", "label": "떠나는 때", "enableDate": True, "enableTime": True, "value": {"@path": "/at"}}, _text("echo", {"@path": "/trip/name"}, variant="caption")],
         {"car": False, "places": ["market"], "budget": 20, "trip": {"name": "시험 여행", "memo": ""}, "at": "2026-12-24T09:30"}),
 }
+SCREENS["way"] = ("시험미술관 가는 길", [{"id": "root", "component": "Column", "children": ["map", "later", "how", "go"]},
+    {"id": "map", "component": "Map", "pins": [{"name": "시험역", "at": [33.5, 126.5]}, {"name": "이름이 길어서 한 줄에 다 들어가지 않는 시험미술관 별관", "at": [33.508, 126.512], "note": "걸어서 18분"}],
+     "lines": [{"line": [[126.5, 33.5], [126.506, 33.502], [126.512, 33.508]], "kind": "walk"}, {"line": [[126.5, 33.5], [126.512, 33.508]], "kind": "line"}]},
+    {"id": "later", "component": "NotYet", "text": "앱이 모르는 요소"}, _text("how", "걸으면 18분, 버스로 11분이에요."),
+    {"id": "go", "component": "Button", "child": "go_text", "action": {"functionCall": {"@call": "openUrl", "args": {"url": "https://map.example.com/route"}}}}, _text("go_text", "걷는 길 열기")], {})
 MOVED = {"id": 7, "text": "일정 변경: 시험치과", "was": "11월 20일 금요일 오후 3시", "now": "11월 21일 토요일 오후 3시", "undone": False}
 WINE = [{"name": "성수 와인바 안내", "url": "https://guide.example.com/wine"}]
 # 지어낸 부탁마다의 답. `heard`는 음성으로 한 말, `tones`는 문장마다의 소리 길이, `screen`은 `SCREENS`의 이름이다.
@@ -506,6 +511,8 @@ SAYS = {
     "booking": {"heard": "시험식당 토요일 저녁 일곱 시로 잡아 줘", "doing": "빈자리를 확인하고 있어요", "reply": "화면의 내용을 확인하고 단추를 눌러 주세요.", "screen": "booking", "tones": [.3]},
     "chart": {"heard": "외식비 석 달 비교해 줘", "doing": "거래를 더하고 있어요", "reply": "지난달 외식비는 이십삼만 원이고, 석 달 가운데 가장 적어요.", "screen": "chart", "tones": [.3]},
     "every": {"heard": "여행 준비 정리해 줘", "doing": "화면을 만들고 있어요", "reply": "챙길 것을 정리했어요.", "screen": "every", "tones": [.3]},
+    "way": {"heard": "시험미술관 어떻게 가?", "doing": "가는 길을 보고 있어요", "reply": "걸어가는 편이 나아요. 십팔 분 걸려요.", "screen": "way", "tones": [.3]},
+    "trip": {"heard": "첫날 일정 보여 줘", "doing": "문서를 쓰고 있어요", "reply": "첫날은 들어가서 쉬는 날이에요.", "screen": "trip", "tones": [.3]},
     "plain": {"heard": "내일 비 와?", "doing": "날씨를 보고 있어요", "reply": "내일은 비가 오지 않아요.", "tones": [.3]},
     "secret": {"heard": "", "doing": "", "reply": "카드 번호로 보이는 말이라 적지 않았어요. 번호를 빼고 다시 말해 주세요.", "failed": True, "hidden": True, "tones": [.3]},
 }
@@ -752,6 +759,17 @@ def goal_docs() -> dict:
         {"id": 14, "name": "식비", "icon": "coin", "parts": [{"kind": "budget", "limit": 200000, "unit": "USD", "rate": 1000, "days": [{"date": "2027-01-10", "rows": [{"when": "저녁", "slot": 31}]}, {"date": "2027-01-11", "rows": [{"when": "점심", "spot": 26}, {"when": "간식", "name": "귤과 차", "cost": 10}]}]}]},
         {"id": 15, "name": "준비물", "icon": "bag", "lead": "전날 밤에 챙겨요", "state": "절반 챙김", "parts": [{"kind": "checks", "items": [{"name": "여권", "done": True}, {"name": "우산"}]}, {"kind": "choice", "slot": 31, "title": "저녁 견주기"},
             {"kind": "text", "title": "섬 이야기", "text": "섬은 **바람**이 세요.\n- 겉옷을 챙겨요\n- 모자는 끈이 있어야 해요"}, {"kind": "sheet", "title": "기온", "html": "<p>낮 12도</p>", "height": 120, "description": "낮 기온"}]}]}
+
+
+def _trip() -> tuple:
+    """대화에서 띄우는 목표 문서의 부품 두 가지."""
+    docs = goal_docs()
+    parts = [{"id": id, "component": "Part", "part": docs["pages"][n]["parts"][0], "spots": docs["spots"], "slots": docs["slots"], "tasks": [{"id": 103, "date": "2026-11-16", "state": "missed"}], "meta": about,
+              "ways": {"21-22": [[126.5, 33.5], [126.515, 33.502], [126.52, 33.51]]}} for id, n, about in (("days", 0, "섬 시각"), ("cost", 3, ""))]
+    return "섬 일정", [{"id": "root", "component": "Column", "children": ["days", "cost"]}, *parts], {}
+
+
+SCREENS["trip"] = _trip()
 
 
 def home_page(kept: dict, asked: dict) -> None:

@@ -1,7 +1,9 @@
 // @ts-nocheck
 import { CHECK } from "./asset-view";
+import { mapView } from "./map";
+import { partView } from "./parts";
 import { feelPress, feelSlide, tg } from "../shared/telegram";
-// A2UI v1.0 화면 하나를 그린다. 서버가 검사한 기본 카탈로그의 요소와 `Sheet`만 온다. 글은 모두 `textContent`로 넣는다.
+// A2UI v1.0 화면 하나를 그린다. 서버가 검사한 기본 카탈로그의 요소와 `Sheet`, 지도(`Map`), 문서의 부품(`Part`)만 온다. 이 파일이 모르는 요소는 그리지 않는다. 글은 모두 `textContent`로 넣는다.
 // 값은 글자나 숫자, 참거짓이거나 데이터 모델의 자리(`{"@path": "/pick"}`)다. 입력 요소가 데이터를 바꾸면 같은 자리를 쓰는 요소를 다시 그린다.
 export const el = (tag, className = "", more = {}) => Object.assign(document.createElement(tag), { className, ...more });
 const button = (className, more = {}) => el("button", className, { type: "button", ...more });
@@ -80,9 +82,9 @@ export const sandbox = ({ html, height, description }) => {
   return node;
 };
 
-// 화면의 뿌리 마디를 돌려준다. 입력 요소는 `data`를 바로 바꾸고 `edit()`를 부른다. 서버에 알릴 단추를 누르면 `press(action, 단추의 글자)`를 부른다.
+// 화면의 뿌리 마디(`node`)와, 화면을 버릴 때 부르는 `stop()`을 돌려준다. 입력 요소는 `data`를 바로 바꾸고 `edit()`를 부른다. 서버에 알릴 단추를 누르면 `press(action, 단추의 글자)`를 부른다.
 export function surface(components, data, { edit, press }) {
-  const parts = new Map(components.map((part) => [part.id, part])), watchers = [];
+  const parts = new Map(components.map((part) => [part.id, part])), watchers = [], views = [];
   const now = (value) => (value?.["@path"] === undefined ? value : read(data, value["@path"]));
   // 값이 데이터의 자리면 그 자리가 바뀔 때마다 `apply`를 다시 부른다.
   const bind = (value, apply) => {
@@ -222,15 +224,33 @@ export function surface(components, data, { edit, press }) {
       return field(label, typing(value, input, show));
     },
     Sheet: sandbox,
+    // 지도 아래에는 번호마다의 이름을 쓴다. 이름을 누르면 지도가 그 핀으로 옮긴다.
+    Map: ({ pins, lines }) => {
+      const node = el("div", "place-map"), names = el("ol"), light = (n) => [...names.children].forEach((row, i) => row.classList.toggle("on", i === n));
+      const map = mapView(node, { pins, lines }, { pick: light });
+      pins.forEach(({ name, note }, n) => {
+        const row = names.appendChild(el("li")).appendChild(button());
+        row.append(el("i", "", { textContent: n + 1 }), el("span", "", { textContent: name }), ...(note ? [el("small", "", { textContent: note })] : []));
+        row.addEventListener("click", () => { feelPress(); light(n); map.focus(n); });
+      });
+      node.append(names);
+      views.push(map);
+      return node;
+    },
+    Part: ({ part, ...given }) => {
+      const node = el("div");
+      views.push(partView(node, part, given));
+      return node;
+    },
   };
   function make(id) {
-    const part = parts.get(id), node = draw[part.component](part);
+    const part = parts.get(id), node = draw[part.component]?.(part) ?? el("div", "", { hidden: true });
     if (part.weight !== undefined) Object.assign(node.style, { flex: `${part.weight} 1 0`, minWidth: 0 });
     return node;
   }
   const root = el("div", "a2ui");
   root.append(make("root"));
-  return root;
+  return { node: root, stop: () => views.forEach((view) => view.stop()) };
 }
 
 const UNDO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5 4 9.5l4.5 4.5M4.5 9.5H14a5.2 5.2 0 0 1 0 10.5H9"/></svg>';
