@@ -61,7 +61,7 @@ LAYOUT = """() => { const wide = innerWidth, bad = [], page = document.querySele
   for (const node of [...page.querySelectorAll("*"), ...document.querySelectorAll("nav.jump *")]) {
     const box = node.getBoundingClientRect(); if (!box.width || node.closest("svg")) continue;
     const slide = node.closest(".slide"); if (slide && Math.abs(slide.getBoundingClientRect().left - slide.parentNode.getBoundingClientRect().left) > 2) continue;
-    if (node.matches(".track, .slide") || node.closest(".bars > *, .photos > *, .sky, .name-tabs, .days-line, .map")) continue;
+    if (node.matches(".track, .slide") || node.closest(".bars > *, .photos > *, .shelf-tags > *, .sky, .name-tabs, .days-line, .map")) continue;
     if (box.left < -0.5 || box.right > wide + 0.5) bad.push(node.className + " 밖으로 " + Math.round(box.right));
     if (node.matches("button:not(.kind), .asset-item > :last-child *, h2, h4, .cycle, .badge, .day, .home-sum b") && !node.children.length && node.textContent.trim()) {
       const range = document.createRange(); range.selectNodeContents(node);
@@ -90,6 +90,10 @@ def tight(server):
     value["plans"][0] |= {"title": "제목이 아주 길어서 한 줄에 다 들어가지 않는 일정 제안의 이름", "place": "이름이 아주 길어서 한 줄에 다 들어가지 않는 모임 장소"}
     value["notes"][1]["text"] = "띄어 쓰지 않은 긴 주소 https://example.com/" + "a" * 90 + " 뒤에도 글이 이어지고, " + "여러 줄에 걸쳐 쓴 하루의 기록. " * 8
     value["notes"][1]["photos"] = [{"id": f"p{n}", "width": 1200, "height": 900} for n in range(7)]
+    value["shelves"][0]["name"] = "이름이 스무 글자를 채우는 긴 모음의 이름"
+    value["shelves"][0]["items"][0] |= {"name": "서른 글자를 꽉 채워서 한 줄에 다 들어가지 않는 음식 이름", "says": "마흔 글자까지 적을 수 있어서 한 줄에 다 들어가지 않는 긴 한 줄 설명이에요", "tags": [f"열 글자짜리 꼬리{n}" for n in range(5)], "about": "이백 글자까지 적는 소개예요. " * 10,
+                                        "parts": [{"name": "열 글자의 절 이름", "kind": "amounts", "serves": 2, "groups": [{"name": "스무 글자를 채우는 묶음의 이름이에요", "rows": [{"name": "서른 글자를 꽉 채워서 한 줄에 다 들어가지 않는 재료 이름", "amount": 1.75, "to": 2.5, "unit": "큰스푼씩"}, {"name": "이름이 긴 양념", "text": "열네 글자까지 적는 말"}]}]},
+                                                  {"name": "순서", "kind": "steps", "groups": [{"items": ["백예순 글자까지 적는 단계예요. " * 8]}]}]}
     value["briefing"]["lead"] = "오전에 회의가 있고 저녁에는 모임이 있어 바쁜 날이에요. 서류를 미리 챙기고 겉옷도 가져가는 편이 좋아요."
     for one in value["digests"].values():
         one |= {"lead": "최근에는 조금 내렸지만 처음부터 보면 지수보다 앞서고 있는 편이에요.", "text": "연말에 시장 전체가 주식을 팔면서 투자금이 지수보다 더 내렸어요. " * 5 + "지켜봐요."}
@@ -2997,7 +3001,7 @@ def goals(t: Bench) -> None:
     t.check("다른 탭에 다녀와도 보던 목표다", shown() == "3", shown())
     page.evaluate("scrollTo(0, 0)")
     side("전체")
-    t.check("쪽은 전체와 진행 중인 목표마다 하나다", tabs() == ["전체", "섬 여행", "낱말 외우기", "강변 달리기 대회", "책 읽기"] and shown() == "전체", tabs())
+    t.check("쪽은 전체와 진행 중인 목표, 모음마다 하나다", tabs() == ["전체", "섬 여행", "낱말 외우기", "강변 달리기 대회", "책 읽기", "레시피", "읽고 싶은 책"] and shown() == "전체", tabs())
     soon = [" ".join(text.split()) for text in board.locator(".goal-task").all_inner_texts()]
     t.check("이번 주에 할 일은 모든 목표에서 모아 날짜순으로 쓴다", soon == ["배편 확인 11/16 (월) 지남 · 섬 여행 식당", "낱말 스무 개 매일 21:00 · 낱말 외우기", "숙소 예약 확인 11/22 (일) 15:00 · 섬 여행 일정", "받아쓰기 시험 매주 일요일 · 낱말 외우기"], soon)
     listed = [" ".join(text.split()) for text in board.locator(".goal-row").all_inner_texts()]
@@ -3126,11 +3130,11 @@ def goals(t: Bench) -> None:
     context.route(f"{capture.HOME_URL}/act", lambda route: route.fulfill(status=503, body="", headers=capture.JSON_HEAD))
     card(4).locator('[data-state="quit"]').click()
     capture.settle(page)
-    t.check("마치지 못했으면 그대로 둔다", card(4).locator('[data-state="quit"]').is_enabled() and len(tabs()) == 5 and page.locator(".toast").count() == 1)
+    t.check("마치지 못했으면 그대로 둔다", card(4).locator('[data-state="quit"]').is_enabled() and len(tabs()) == 7 and page.locator(".toast").count() == 1)
     context.unroute(f"{capture.HOME_URL}/act")
     card(4).locator('[data-state="quit"]').click()
     capture.settle(page)
-    t.check("그만둔 목표는 전체 쪽의 끝난 목표에서 펼쳐 보인다", acts()[-1] == {"action": "goal", "do": "edit", "id": 4, "state": "quit"} and look(4)["side"] == "11/19 (목) 그만둠" and shown() == "전체" and len(tabs()) == 4 and board.locator(".fold").first.inner_text() == "끝난 목표 3", (acts()[-1], look(4), shown()))
+    t.check("그만둔 목표는 전체 쪽의 끝난 목표에서 펼쳐 보인다", acts()[-1] == {"action": "goal", "do": "edit", "id": 4, "state": "quit"} and look(4)["side"] == "11/19 (목) 그만둠" and shown() == "전체" and len(tabs()) == 6 and board.locator(".fold").first.inner_text() == "끝난 목표 3", (acts()[-1], look(4), shown()))
     t.shot(page, "goals-past-390", True)
     closed = lambda id: page.locator(f'[data-past="{id}"]')
     closed(6).click()
@@ -3160,7 +3164,7 @@ def goals(t: Bench) -> None:
     t.check("확인하면 지우고 전체 쪽으로 돌아간다", acts()[-1] == {"action": "goal", "do": "remove", "id": 4} and card(4).count() == 0 and shown() == "전체", (acts()[-1], shown()))
     page.reload(wait_until="networkidle")
     capture.settle(page)
-    t.check("새로 고쳐도 목표 페이지다", page.locator("nav.jump button.on").inner_text().strip() == "목표" and len(tabs()) == 3)
+    t.check("새로 고쳐도 목표 페이지다", page.locator("nav.jump button.on").inner_text().strip() == "목표" and len(tabs()) == 5)
     memory = stored(page)
     t.check("기기에 목표가 남지 않는다", not any(word in memory for word in ("섬 여행", "낱말", "강변", "숙소 예약", "국숫집")), memory[:200])
     server.home_status = 503
@@ -3169,8 +3173,8 @@ def goals(t: Bench) -> None:
     t.check("목표가 있던 기기는 503이어도 목표 단추가 있다", names(page) == PAGES and page.locator(".goals [data-retry]").count() == 1, names(page))
     context.close()
 
-    # 진행 중인 목표가 하나면 그 목표의 쪽부터 연다.
-    server, context, page = t.open(setup=lambda server: server.home.update(goals=fixtures.goals()[:1]))
+    # 진행 중인 목표가 하나이고 모음이 없으면 그 목표의 쪽부터 연다.
+    server, context, page = t.open(setup=lambda server: server.home.update(goals=fixtures.goals()[:1], shelves=[]))
     capture.turn(page, "목표")
     t.check("진행 중인 목표가 하나면 그 쪽부터 연다", shown() == "1" and tabs() == ["전체", "섬 여행"], shown())
     context.close()
@@ -3186,7 +3190,7 @@ def goals(t: Bench) -> None:
     t.check("보던 화면에서 goals를 받으면 단추를 더하고 홈에 머문다", names(page) == PAGES and page.locator("nav.jump button.on").inner_text().strip() == "홈" and page.locator(".home-goals button").count() == 3, names(page))
     context.close()
     for name, given in (("빈 배열", []), ("끝난 목표만", fixtures.goals()[4:])):
-        server, context, page = t.open(setup=lambda server: server.home.update(goals=given))
+        server, context, page = t.open(setup=lambda server: server.home.update(goals=given, shelves=[]))
         t.check(f"{name}이면 목표 단추만 있다", names(page) == PAGES and page.locator(".home-goals").count() == 0 and page.locator(".page.home h2").first.inner_text() == "라이프", names(page))
         capture.turn(page, "목표")
         text = page.locator(".goal-board > .empty").inner_text()
@@ -3198,7 +3202,7 @@ def goals(t: Bench) -> None:
 def docs_made(t: Bench) -> None:
     """에이전트가 만든 컴포넌트와 날짜 없는 지도. 컴포넌트는 앱과 격리되고, 사용자가 누른 뒤에만 값을 적거나 말을 건네거나 주소를 연다."""
     server, context, page = t.open(setup=lambda server: (server.home["goals"][0]["pages"].append(fixtures.homes_doc()), server.chat.script.append("plain")), has_touch=True)
-    acts = lambda: [body for path, body in server.home_asked if path == "/act" and body.get("do") != "ways"]
+    acts = lambda: [body for path, body in server.home_asked if path == "/act" and body.get("do") not in ("ways", "thumbs")]
     capture.turn(page, "목표")
     page.locator(".goals .name-tabs button", has_text="섬 여행").click()
     capture.settle(page)
@@ -3379,6 +3383,145 @@ def docs(t: Bench) -> None:
     page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&doc=11", wait_until="networkidle")
     capture.settle(page)
     t.check("본인이 아니면 문서가 없고 문서 조각도 받지 않는다", "본인 계정에서만" in page.locator(".doc-page").inner_text() and not any("doc-view" in request.url or "parts-" in request.url for request in page.requests), page.locator(".doc-page").inner_text())
+    context.close()
+
+
+def shelves(t: Bench) -> None:
+    """목표 페이지의 모음과 항목 화면."""
+    server, context, page = t.open(setup=lambda server: server.chat.script.extend(["plain"] * 3))
+    acts = lambda: [body for path, body in server.home_asked if path == "/act" and body["action"] == "shelf"]
+    said = lambda: [body["text"] for path, body in server.home_asked if path == "/chat" and body["kind"] == "say"]
+    flat = lambda name: [" ".join(text.split()) for text in page.locator(name).all_inner_texts()]
+    sheet, add = page.locator(".ask-sheet"), page.locator(".shelf-add")
+    def side(name):
+        page.locator(".goals .name-tabs button", has_text=name).click()
+        capture.settle(page)
+    def back():
+        page.locator("button.back").click()
+        capture.settle(page)
+    capture.turn(page, "목표")
+    t.check("모음은 목표 뒤의 탭이고 첫 모음 앞에 선을 둔다", page.locator(".goals .name-tabs button").all_inner_texts()[-2:] == ["레시피", "읽고 싶은 책"] and page.locator(".goals .name-tabs .apart").all_inner_texts() == ["레시피"] and page.locator(".goals .name-tabs .on").inner_text() == "전체")
+    t.check("전체 쪽은 모음의 개수와 최근에 넣은 것을 쓴다", flat(".goal-board .shelf-row") == ["레시피2개 최근에 넣은 것: 시험 국수", "읽고 싶은 책1개 최근에 넣은 것: 지어낸 이야기"] and page.locator(".goal-board .stack img[src]").count() == 1 and not add.is_visible(), flat(".goal-board .shelf-row"))
+    t.shot(page, "shelf-board-390", True)
+    page.locator(".goal-board .shelf-row").first.click()
+    capture.settle(page)
+    t.check("모음의 줄을 누르면 그 쪽을 연다", page.locator(".goals .name-tabs .on").inner_text() == "레시피" and add.is_visible() and flat('[data-shelf="1"] .shelf-row') == ["시험 국수 십 분이면 끝나요 한식, 면", "시험 덮밥 한식"], flat('[data-shelf="1"] .shelf-row'))
+    t.check("작은 사진은 한 번만 받는다", [one["ids"] for one in acts()] == [["p1"]] and page.locator('[data-shelf="1"] img[src]').count() == 1, acts())
+    t.check("넣기 단추는 바로가기 알약을 가리지 않는다", add.bounding_box()["y"] + add.bounding_box()["height"] < page.locator("nav.jump").bounding_box()["y"])
+    t.shot(page, "shelf-page-390")
+    page.locator('[data-shelf="1"] [data-tag="면"]').click()
+    t.check("꼬리표로 거른다", flat('[data-shelf="1"] .shelf-row strong') == ["시험 국수"] and page.locator(".shelf-find").count() == 0)
+    page.locator('[data-shelf="1"] [data-item="1"]').click()
+    capture.settle(page)
+    t.check("항목 화면", "item=1" in page.url and page.locator("#issue-bar").inner_text() == "레시피" and flat(".item-page h1") == ["시험 국수"] and flat(".item-page .from") == ["한식 면 11/18 (수)에 넣음 원본 보기"] and flat(".item-page h2") == ["재료", "순서", "팁"] and page.locator(".item-body > .photo img[src]").count() == 1, flat(".item-page .from"))
+    amounts = lambda: flat(".amounts b")
+    t.check("적힌 양을 그대로 쓴다", amounts() == ["210g", "1 1/2스푼", "약간", "1~2공기", "1.5L", "1/3컵"] and flat(".step") == ["국수 210g을 70℃ 물에 넣어요", "3분 삶아요", "간장 1 1/2스푼을 뿌려요"] and "원본은 1~2인분이에요" in flat(".foot"), (amounts(), flat(".step")))
+    t.check("글에 든 태그는 글로 쓴다", flat(".plain li") == ["<b>찬물</b>에 헹궈요", "그릇을 데워요"])
+    t.shot(page, "item-390", True)
+    page.locator('[data-serve="1"]').click()
+    t.check("인분을 바꾸면 재료와 순서의 양만 다시 셈한다", flat(".servings span") == ["3인분"] and amounts() == ["315g", "2 1/4스푼", "약간", "1 1/2~3공기", "2.25L", "1/2컵"] and flat(".step") == ["국수 315g을 70℃ 물에 넣어요", "3분 삶아요", "간장 2 1/4스푼을 뿌려요"] and "원본 2인분을 3인분으로" in flat(".foot")[0], (amounts(), flat(".step")))
+    page.locator(".step").nth(1).click()
+    t.check("마친 단계를 체크한다", flat(".item-page .headed small") == ["1 / 3"] and page.locator(".step.on").count() == 1)
+    asked = len(acts())
+    page.locator(".doc-fix").click()
+    page.locator(".step").first.click()
+    t.check("고칠 부분을 고르는 동안에는 체크하지 않는다", page.locator(".step.on").count() == 1 and sheet.locator(".quote").inner_text() == "시험 국수 › 순서" and len(acts()) == asked, sheet.inner_text())
+    sheet.locator("textarea").fill("더 담백하게")
+    sheet.locator(".send").click()
+    capture.settle(page)
+    t.check("고치는 말은 대화로 보낸다", "chat=1" in page.url and said() == ["레시피 모음의 시험 국수 가운데 순서: 더 담백하게"], said())
+    server.home["shelves"][0]["items"][0] |= {"name": "바꾼 국수", "sign": "s1b"}
+    page.go_back(wait_until="networkidle")
+    capture.settle(page)
+    t.check("돌아오면 바뀐 내용을 받고, 인분과 체크는 그대로다", soon(page, lambda: flat(".item-page h1") == ["바꾼 국수"]) and flat(".servings span") == ["3인분"] and page.locator(".step.on").count() == 1)
+    memory = stored(page)
+    t.check("기기에 모음의 글이 남지 않는다", not any(word in memory for word in ("국수", "레시피", "간장", "한식")), memory[:200])
+    page.locator(".again").click()
+    page.locator('[data-serve="-1"]').click()
+    t.check("처음부터를 누르면 체크를 지운다", page.locator(".step.on").count() == 0 and flat(".servings span") == ["2인분"] and "원본은 1~2인분이에요" in flat(".foot"))
+    back()
+    t.check("뒤로 가면 보던 모음과 고른 꼬리표다", page.locator(".goals .name-tabs .on").inner_text() == "레시피" and page.locator('[data-tag="면"]').get_attribute("aria-pressed") == "true" and add.is_visible())
+
+    # 형식이 다른 모음, 인분이 없는 항목.
+    page.locator('[data-shelf="1"] [data-tag=""]').click()
+    page.locator('[data-shelf="1"] [data-item="2"]').click()
+    capture.settle(page)
+    t.check("인분과 사진, 주소가 없는 항목", page.locator(".servings").count() == 0 and amounts() == ["1모"] and page.locator(".item-page .photo").count() == 0 and page.locator(".from a").count() == 0)
+    back()
+    side("읽고 싶은 책")
+    page.locator('[data-item="3"]').click()
+    capture.settle(page)
+    t.check("이름과 글, 설명의 절", flat(".pairs p") == ["작가 홍길동", "쪽수 240쪽"] and flat(".prose p") == ["첫 줄이에요.", "둘째 줄이에요."], flat(".pairs p"))
+    t.shot(page, "item-rows-390", True)
+    server.home["shelves"][1]["items"] = []
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    t.check("보는 동안 지운 항목", soon(page, lambda: "지운 항목이에요" in page.locator(".item-page").inner_text()) and not page.locator(".doc-fix").is_visible())
+    back()
+    t.check("빈 모음", "아직 넣은 것이 없어요" in page.locator('[data-shelf="2"]').inner_text() and page.locator(".goals .name-tabs .on").inner_text() == "읽고 싶은 책")
+
+    # 넣기와 새 모음.
+    add.click()
+    t.check("적은 것이 없으면 보내지 못한다", sheet.locator(".send").is_disabled() and sheet.locator("h3").inner_text().startswith("읽고 싶은 책에 넣기"))
+    image = base64.b64decode(fixtures.photo("p2"))
+    sheet.locator("[type=file]").set_input_files([{"name": "a.jpg", "mimeType": "image/jpeg", "buffer": image}, {"name": "b.jpg", "mimeType": "image/jpeg", "buffer": image}, {"name": "c.jpg", "mimeType": "image/jpeg", "buffer": b"x"}])
+    t.check("고른 사진을 보이고, 열 수 없는 사진은 알린다", soon(page, lambda: "사진 1장은 열 수 없는 형식이에요" in sheet.inner_text()) and sheet.locator(".shots img").count() == 2, sheet.inner_text())
+    t.shot(page, "shelf-add-390")
+    sheet.locator(".drop").first.click()
+    server.home_status = 500
+    sheet.locator(".send").click()
+    t.check("사진을 보내지 못하면 상자를 그대로 둔다", soon(page, lambda: "사진을 보내지 못했어요" in sheet.inner_text()) and len(said()) == 1, sheet.inner_text())
+    server.home_status = None
+    sheet.locator("textarea").fill("https://book.example.com/1")
+    sheet.locator(".send").click()
+    capture.settle(page)
+    sent = [one for one in acts() if one["do"] == "send"]
+    t.check("사진을 먼저 보내고 장수를 말에 적는다", soon(page, lambda: len(said()) == 2) and said()[-1] == "읽고 싶은 책 모음에 넣어 줘: https://book.example.com/1 (사진 1장)" and len({one["photo"] for one in sent}) == 1 and "," not in sent[-1]["data"], said())
+    page.go_back(wait_until="networkidle")
+    capture.settle(page)
+    side("전체")
+    page.locator(".shelf-new").click()
+    sheet.locator("[data-hint]", has_text="선물 아이디어").click()
+    sheet.locator(".send").click()
+    capture.settle(page)
+    t.check("새 모음은 대화가 만든다", said()[-1] == "새 모음을 만들어 줘: 선물 아이디어", said())
+    page.go_back(wait_until="networkidle")
+    capture.settle(page)
+    side("읽고 싶은 책")
+    add.click()
+    sheet.locator("[type=file]").set_input_files({"name": "a.jpg", "mimeType": "image/jpeg", "buffer": image})
+    sheet.locator(".shots img").wait_for()
+    server.home_status, before = 403, len(said())
+    sheet.locator(".send").click()
+    t.check("사진을 거절당하면 말도 보내지 않는다", soon(page, lambda: "사진을 보내지 못했어요" in sheet.inner_text()) and len(said()) == before, sheet.inner_text())
+    context.close()
+
+    # 많을 때의 검색, 목표 없이 모음만 있을 때, 없는 항목, 본인이 아닐 때.
+    many = [{"id": 100 + n, "at": "2026-11-01", "name": f"음식 {n}", "tags": ["한식" if n % 2 else "양식"], "words": "두부 대파" if n == 7 else "감자", "sign": "x"} for n in range(40)]
+    def crowd(server):
+        server.home["goals"], server.home["shelves"][0]["items"] = [], many
+    server, context, page = t.open(setup=crowd)
+    capture.turn(page, "목표")
+    t.check("목표가 없어도 모음의 탭이 있다", page.locator(".goals .name-tabs button").all_inner_texts() == ["전체", "레시피", "읽고 싶은 책"] and "아직 목표가 없어요" in page.locator(".goal-board").inner_text())
+    side("레시피")
+    rows_ = page.locator('[data-shelf="1"] .shelf-row')
+    t.check("서른 개까지 보이고 더 보기를 둔다", rows_.count() == 30 and "10개 더 보기" in page.locator('[data-shelf="1"] [data-more]').inner_text())
+    page.locator('[data-shelf="1"] [data-more]').click()
+    t.check("더 보기", rows_.count() == 40 and page.locator('[data-shelf="1"] [data-more]').count() == 0)
+    page.locator('[data-shelf="1"] .shelf-find').press_sequentially("대 파")
+    t.check("재료로 찾고, 적는 동안 글 칸을 지킨다", flat('[data-shelf="1"] .shelf-row strong') == ["음식 7"] and page.evaluate("document.activeElement.className") == "shelf-find" and page.evaluate("document.activeElement.value") == "대 파")
+    t.shot(page, "shelf-find-390")
+    page.locator('[data-shelf="1"] [data-tag="양식"]').click()
+    t.check("찾는 말과 꼬리표를 함께 쓴다", "찾는 것이 없어요" in page.locator('[data-shelf="1"] .shelf-list').inner_text() and page.locator(".shelf-find").input_value() == "대 파")
+    page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&item=99", wait_until="networkidle")
+    capture.settle(page)
+    t.check("없는 항목", "지운 항목이에요" in page.locator(".item-page").inner_text())
+    back()
+    t.check("주소로 연 항목의 뒤로가기는 목표 페이지를 연다", page.locator("nav.jump button.on").inner_text().strip() == "목표")
+    context.close()
+    server, context, page = t.open(uid=2)
+    page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&item=1", wait_until="networkidle")
+    capture.settle(page)
+    t.check("본인이 아니면 항목이 없고 항목 조각도 받지 않는다", "본인 계정에서만" in page.locator(".item-page").inner_text() and not any("item-view" in request.url for request in page.requests))
     context.close()
 
 
@@ -4099,8 +4242,8 @@ def fit(t: Bench, width: int) -> None:
                 if part:
                     card.locator("[data-measure]").nth(part).click()
                 bad = page.evaluate(LAYOUT)
-                t.check(f"{name} {width}px 목표 {card.get_attribute('data-goal')}의 지표 {part + 1}에 넘침·접힘·잘림이 없다", not bad, bad)
-            t.shot(page, f"{name}-goal-{card.get_attribute('data-goal')}-{width}", True)
+                t.check(f"{name} {width}px {names_.nth(n).inner_text()} 쪽의 지표 {part + 1}에 넘침·접힘·잘림이 없다", not bad, bad)
+            t.shot(page, f"{name}-goal-{n}-{width}", True)
         if name != "busy":
             names_.nth(1).click()
             capture.settle(page)
@@ -4118,6 +4261,18 @@ def fit(t: Bench, width: int) -> None:
         if name != "busy":
             page.locator("button.back").click()
             capture.settle(page)
+            for id in (1, 3):
+                names_.nth(names_.count() - (2 if id == 1 else 1)).click()
+                capture.settle(page)
+                page.locator(f'.shelf [data-item="{id}"]').click()
+                capture.settle(page)
+                for button in page.locator('.item-page [data-serve="1"], .item-page .step').all():
+                    button.click()
+                bad = page.evaluate(LAYOUT)
+                t.check(f"{name} {width}px 모음의 항목 {id}에 넘침·접힘·잘림이 없다", not bad, bad)
+                t.shot(page, f"{name}-item-{id}-{width}", True)
+                page.locator("button.back").click()
+                capture.settle(page)
         capture.turn(page, "라이프")
         bad = page.evaluate(LAYOUT)
         t.check(f"{name} {width}px 라이프 페이지에 넘침·접힘·잘림이 없다", not bad, bad)
@@ -4296,7 +4451,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_now, chat_go, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_made, living, moving, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_now, chat_go, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_made, shelves, living, moving, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:

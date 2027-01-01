@@ -7,12 +7,13 @@ import { briefText, briefs } from "./brief";
 import { amount, bar, cells, dayText, dday, isTime, lineChart, pace, planned, shortDay } from "./goal-figures";
 import { STEP, confirming, more, rows, sender, seoulToday } from "./home-view";
 import { budgetSum, unbooked, won } from "./parts";
+import { MANY, newShelf, putIn, shelfPage, shelfRow, shelfRows, thumbs } from "./shelf-view";
 import { slider, toast } from "../shared/motion";
 import { descend, life } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 목표 조각. 목표 페이지의 글씨와 그림은 모두 이 파일과 홈의 목표 절이 함께 쓰는 그림(`goal-figures.ts`)에 있고, 공개 화면(`goals.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
-// 목표와 지표의 값, 할 일의 상태는 claude-svr의 home-agent가 정하고, 이 파일은 받은 값을 그리고 체크와 적은 값, 마침과 그만둠, 지우기를 보낸다. 목표와 문서는 대화에서 만든다.
-// 요약 카드 아래의 이름 탭으로 쪽을 넘긴다. 첫 쪽(`전체`)은 모든 목표에서 이번 주에 할 일과 목표마다의 한 줄을, 다음 쪽부터는 목표 하나의 지표, 할 일, 문서를 보인다. 더 볼 것은 그 자리에서 펼친다.
+// 목표와 지표의 값, 할 일의 상태는 claude-svr의 home-agent가 정하고, 이 파일은 받은 값을 그리고 체크와 적은 값, 마침과 그만둠, 지우기를 보낸다. 목표와 문서는 대화에서 만든다. 모음의 줄과 쪽은 `shelf-view.ts`가 그린다.
+// 요약 카드 아래의 이름 탭으로 쪽을 넘긴다. 첫 쪽(`전체`)은 모든 목표에서 이번 주에 할 일과 목표마다의 한 줄을, 다음 쪽부터는 목표 하나의 지표, 할 일, 문서를, 그 뒤의 쪽은 모음 하나의 항목을 보인다. 더 볼 것은 그 자리에서 펼친다.
 const DOC = {
   map: "M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5 9 4ZM9 4v13M15 6.5v13", food: "M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 3c-2 1.5-2.5 4-2.5 7H17m0-7v18", plane: "M21 4 3 11.5l6 2.5m12-10-5 16-7-6m12-10L9 14v5l3-2.7",
   coin: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM8 9.5l1.7 5 2.3-5 2.3 5 1.7-5M7.5 12h9", swap: "M4 8h14l-3.5-3.5M20 16H6l3.5 3.5", list: "M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1", book: "M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3v-12ZM5 16.5a3 3 0 0 1 3-3h11",
@@ -182,8 +183,9 @@ const COUNT = {
 const told = ({ ask, state, parts, checked }, goal) => (ask ? `<b>${assetText(ask)}</b>` : state ? assetText(state) : parts[0] && COUNT[parts[0].kind]?.(parts[0], goal) || (checked ? `${shortDay(checked)} 확인` : ""));
 const tiles = (goal) => `<div class="goal-docs">${(goal.pages || []).map((doc) => `<button type="button" data-doc="${doc.id}">${docIcon(doc.icon)}<strong>${assetText(doc.name)}</strong><small>${told(doc, goal)}</small></button>`).join("")}${isOpen(goal) ? `<button type="button" class="new">${docIcon("plus")}<strong>더하기</strong></button>` : ""}</div>`;
 
-// 보던 목표의 번호. 문서를 보고 돌아오면 그 목표의 쪽을 다시 연다. 처음에는 `null`이고, 0은 `전체` 쪽이다.
+// 보던 쪽의 이름. 문서나 항목을 보고 돌아오면 그 쪽을 다시 연다. 처음에는 `null`이고, 빈 글자는 `전체` 쪽이다. 모음에서 고른 꼬리표와 찾는 말(`picked`)도 함께 지킨다.
 let seen = null;
+const picked = {};
 // 목표 페이지(`page`)를 그리는 함수(`fill`)와 목표 하나의 쪽을 여는 함수(`pick`)를 돌려준다. `goals.ts`가 홈 값(`data`)으로 `fill`을 부른다. `feed.act(body)`는 요청을 서버에 보낸다.
 export function goalPage(page, feed) {
   // 목록은 `FEW`개까지 보이고, 숨길 것이 `SPARE`개보다 적으면 모두 보인다. 고른 지표(`measure`)와 펼친 자리(`open`), 지난 기록의 줄 수(`count`), 펼친 끝난 목표(`past`), 마침과 지우기 단추를 꺼낸 목표(`ends`)는 기기에 남기지 않는다.
@@ -191,7 +193,11 @@ export function goalPage(page, feed) {
   let last = null, box = null, order = "", at = 0;
   page.innerHTML = '<div class="goal-brief"></div><div class="name-tabs" role="tablist"></div><div class="goal-none"></div>';
   const [top, tabs, none] = page.children;
-  const goalOf = (id) => last.data.goals.find((goal) => goal.id === id), opened = () => last.data.goals.filter(isOpen);
+  const goalOf = (id) => last.data.goals.find((goal) => goal.id === id), opened = () => last.data.goals.filter(isOpen), shelfOf = (id) => last.data.shelves.find((shelf) => shelf.id === id);
+  // 이름 탭의 차례대로 쓴 쪽. `전체`, 진행 중인 목표, 모음이다.
+  const sidesOf = () => [{ key: "", name: "전체" }, ...opened().map((goal) => ({ key: `goal${goal.id}`, name: goal.name, goal })), ...last.data.shelves.map((shelf) => ({ key: `shelf${shelf.id}`, name: shelf.name, shelf }))], sideAt = (key) => Math.max(0, sidesOf().findIndex((side) => side.key === key));
+  const add = Object.assign(document.createElement("button"), { type: "button", className: "shelf-add", hidden: true, innerHTML: `${PLUS}넣기` });
+  page.append(add);
   const shownOf = (goal) => goal.measures.find((one) => one.id === view.measure[goal.id]) || goal.measures[0];
   const sub = (text, tail = "") => `<div class="goal-sub"><span>${text}</span>${tail}</div>`;
   const fold = (key, text, tail = "") => `<div class="goal-sub"><button type="button" class="fold" data-open="${key}" aria-expanded="${!!view.open[key]}">${text}${CARET}</button>${tail}</div>`;
@@ -230,44 +236,68 @@ export function goalPage(page, feed) {
   const board = (open, past, today) => {
     const until = later(today, (7 - new Date(today).getUTCDay()) % 7), soon = open.flatMap((goal) => goal.tasks.filter(({ state, date }) => state !== "done" && date && date <= until).map((item) => [goal, item])).sort(([, a], [, b]) => (a.date + (a.time || "99")).localeCompare(b.date + (b.time || "99")));
     return (open.length ? sub("이번 주에 할 일") + box5("soon", soon.map(([goal, item]) => task(goal, item, goal.name)), "이번 주에 할 일이 없어요") + sub("진행 중인 목표") + `<div class="goal-box">${open.map(row).join("")}</div>` : `<div class="empty">${past.length ? "" : "아직 목표가 없어요<br>"}이루고 싶은 일을 대화에서 말하면 여기에 만들어요</div>`)
+      + sub("모음") + (last.data.shelves.length ? `<div class="goal-box">${last.data.shelves.map(shelfRow).join("")}</div>` : "") + '<button type="button" class="shelf-new">새 모음 만들기</button>'
       + (past.length ? fold("past", `끝난 목표 ${past.length}`) + (view.open.past ? `<div class="goal-box">${past.map((goal) => `<button type="button" class="goal-closed" data-past="${goal.id}" aria-expanded="${view.past === goal.id}"><strong>${assetText(goal.name)}</strong><span>${dayText(goal.closed)} ${CLOSED[goal.state]}</span>${CARET}</button>${view.past === goal.id ? `<section class="goal past" data-goal="${goal.id}">${single(goal, today)}</section>` : ""}`).join("")}</div>` : "") : "");
+  };
+  // 보고 있는 쪽의 사진을 채운다. 목표 탭을 보고 있지 않으면 받지 않는다.
+  const look = () => {
+    const side = box?.querySelectorAll(".slide > section")[at];
+    if (side && !page.classList.contains("off")) thumbs(side);
   };
   const mark = (i) => {
     const left = box && i !== at && view.ends;
     at = i;
+    add.hidden = !sidesOf()[i].shelf;
     if (!tabs.children[i]) return;
-    seen = i ? opened()[i - 1]?.id ?? 0 : 0;
+    seen = sidesOf()[i].key;
     [...tabs.children].forEach((tab, n) => { tab.classList.toggle("on", n === i); tab.setAttribute("aria-selected", n === i); });
     [...box?.querySelectorAll(".slide") ?? []].forEach((slide, n) => { slide.inert = n !== i; });
     const on = tabs.children[i];
     tabs.scrollTo({ left: on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+    look();
     if (left) { view.ends = 0; draw(); }
   };
   const brief = briefs(page, GOAL, () => draw());
   const put = (node, html) => { if (node.held !== html) { node.held = html; node.innerHTML = html; } };
   // 쪽의 묶음은 진행 중인 목표가 바뀔 때만 새로 만들고, 나머지는 쪽 안의 글만 바꿔 보던 쪽과 펼친 자리를 지킨다.
   const draw = () => {
-    const { data } = last, today = seoulToday(), y = scrollY, open = opened(), past = data.goals.filter((goal) => !isOpen(goal)), digest = data.digests?.goals, now = JSON.stringify(open.map(({ id, name }) => [id, name]));
+    const { data } = last, today = seoulToday(), y = scrollY, open = opened(), past = data.goals.filter((goal) => !isOpen(goal)), digest = data.digests?.goals, list = sidesOf(), now = JSON.stringify(list.map(({ key, name }) => [key, name]));
     const card = brief(digest && { name: "goals", title: "목표 요약", at: digest.at, lead: digest.lead, more: briefText(digest.text) });
     if (!!card !== !!top.firstChild || top.held !== card) { top.held = card; top.innerHTML = card; }
     if (now !== order || !box) {
       order = now;
       view.ends = 0;
-      // 진행 중인 목표가 하나면 그 목표의 쪽부터 연다.
-      const start = seen == null ? +(open.length === 1) : Math.max(0, open.findIndex(({ id }) => id === seen) + 1);
+      // 진행 중인 목표가 하나이고 모음이 없으면 그 목표의 쪽부터 연다.
+      const start = seen == null ? +(open.length === 1 && list.length === 2) : sideAt(seen);
       box?.remove();
       box = null;
-      tabs.hidden = !open.length;
-      tabs.innerHTML = open.length ? ["전체", ...open.map(({ name }) => assetText(name))].map((name) => `<button type="button" role="tab">${name}</button>`).join("") : "";
-      const sides = [null, ...open].map((goal) => Object.assign(document.createElement("section"), { className: goal ? "goal" : "goal-board" }));
-      open.forEach((goal, n) => (sides[n + 1].dataset.goal = goal.id));
-      fillIn(sides, open, past, today);
+      tabs.hidden = list.length === 1;
+      tabs.innerHTML = tabs.hidden ? "" : list.map(({ name, shelf }, n) => `<button type="button" role="tab"${shelf && !list[n - 1].shelf ? ' class="apart"' : ""}>${assetText(name)}</button>`).join("");
+      const sides = list.map(({ goal, shelf }) => {
+        const side = Object.assign(document.createElement("section"), { className: goal ? "goal" : shelf ? "shelf" : "goal-board" });
+        if (goal) side.dataset.goal = goal.id;
+        if (shelf) side.dataset.shelf = shelf.id;
+        return side;
+      });
+      fillIn(sides, list, past, today);
       box = slider(sides.map((side) => [side]), none, { fit: true, start, change: mark, feel: true, name: "goal-pages" });
       mark(start);
-    } else fillIn([...box.querySelectorAll(".slide > section")], open, past, today);
+    } else {
+      const sides = [...box.querySelectorAll(".slide > section")];
+      fillIn(sides, list, past, today);
+      look();
+    }
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
   };
-  const fillIn = (sides, open, past, today) => sides.forEach((side, n) => put(side, n ? single(open[n - 1], today) : board(open, past, today)));
+  const fillIn = (sides, list, past, today) => sides.forEach((side, n) => { const { goal, shelf } = list[n]; put(side, goal ? single(goal, today) : shelf ? shelfPage(shelf, picked[shelf.id] ??= {}) : board(opened(), past, today)); });
+  // 찾는 말을 적는 동안에는 목록만 바꿔 자판이 내려가지 않게 한다.
+  page.addEventListener("input", ({ target }) => {
+    if (!target.matches(".shelf-find")) return;
+    const side = target.closest("section"), shelf = shelfOf(+side.dataset.shelf), now = (picked[shelf.id] = { ...picked[shelf.id], find: target.value, count: MANY });
+    side.querySelector(".shelf-list").innerHTML = shelfRows(shelf, now);
+    side.held = shelfPage(shelf, now);
+    thumbs(side);
+  });
   const go = (i, still) => { mark(i); box.go(i, still); };
   // 요청을 보내는 동안 그 목표의 단추를 막고, 답을 받으면 서버에 적힌 값으로 다시 그린다. 처리했으면 `true`를 돌려준다.
   const ask = (id, request) => {
@@ -286,16 +316,27 @@ export function goalPage(page, feed) {
     else page.querySelector(`[data-past="${id}"]`)?.scrollIntoView({ block: "center" });
   });
   page.addEventListener("click", (event) => {
-    const hit = (selector) => event.target.closest(selector), goal = last && goalOf(+hit("[data-goal]")?.dataset.goal), tab = hit(".name-tabs button"), key = hit("[data-open]"), turned = hit("[data-turn]"), past = hit("[data-past]"), measure = hit("[data-measure]"), state = hit("[data-state]"), ticked = hit("[data-task]"), day = hit("[data-day]"), doc = hit("[data-doc]");
+    const hit = (selector) => event.target.closest(selector), goal = last && goalOf(+hit("[data-goal]")?.dataset.goal), tab = hit(".name-tabs button"), key = hit("[data-open]"), turned = hit("[data-turn]"), past = hit("[data-past]"), measure = hit("[data-measure]"), state = hit("[data-state]"), ticked = hit("[data-task]"), day = hit("[data-day]"), doc = hit("[data-doc]"), turnedShelf = hit("[data-shelf-turn]"), item = hit("[data-item]"), tag = hit("[data-tag]"), shelf = last && shelfOf(+hit("[data-shelf]")?.dataset.shelf);
     if (tab) {
       const i = [...tabs.children].indexOf(tab);
       if (i === at) return;
       feelPress();
       return go(i);
     }
-    if (turned) {
+    if (hit(".shelf-add")) { feelPress(); return putIn(sidesOf()[at].shelf); }
+    if (hit(".shelf-new")) { feelPress(); return newShelf(); }
+    if (item) { feelPress(); return descend({ item: item.dataset.item }); }
+    if (shelf && (tag || hit("[data-more]"))) {
       feelPress();
-      go(opened().findIndex((one) => one.id === +turned.dataset.turn) + 1);
+      const now = picked[shelf.id], line = tag?.parentNode.scrollLeft;
+      picked[shelf.id] = tag ? { ...now, tag: tag.dataset.tag, count: MANY } : { ...now, count: (now.count ?? MANY) + MANY };
+      draw();
+      if (tag) page.querySelector(`section[data-shelf="${shelf.id}"] .shelf-tags`).scrollLeft = line;
+      return;
+    }
+    if (turned || turnedShelf) {
+      feelPress();
+      go(sideAt(turned ? `goal${turned.dataset.turn}` : `shelf${turnedShelf.dataset.shelfTurn}`));
       return tabs.getBoundingClientRect().top < 0 ? tabs.scrollIntoView({ block: "center" }) : undefined;
     }
     if (key) {
@@ -359,15 +400,15 @@ export function goalPage(page, feed) {
   });
   // 다른 화면으로 옮기거나 앱을 내려 두면 꺼낸 단추를 접는다.
   const shut = () => { if (view.ends && (page.classList.contains("off") || document.hidden)) { view.ends = 0; draw(); } };
-  const watch = new MutationObserver(shut);
+  const watch = new MutationObserver(() => { shut(); look(); });
   watch.observe(page, { attributes: true, attributeFilter: ["class"] });
   document.addEventListener("visibilitychange", shut, { signal: life.signal });
   life.signal.addEventListener("abort", () => watch.disconnect(), { once: true });
   return {
     fill: (given) => { last = given; draw(); },
-    // 목표 하나의 쪽을 열고, 요약 카드가 위에 있으면 화면을 옮길 자리인 이름 탭을 돌려준다.
-    pick: (id) => {
-      const i = opened().findIndex((goal) => goal.id === id) + 1;
+    // 목표나 모음(`kind`) 하나의 쪽을 열고, 요약 카드가 위에 있으면 화면을 옮길 자리인 이름 탭을 돌려준다.
+    pick: (id, kind = "goal") => {
+      const i = sideAt(`${kind}${id}`);
       go(i, true);
       return i && top.firstChild ? tabs : null;
     },

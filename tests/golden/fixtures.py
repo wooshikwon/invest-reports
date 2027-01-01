@@ -190,7 +190,7 @@ def home() -> dict:
                    {"month": "2026-10", "invest": 36200000, "stocks": 28700000, "bank": 13900000}, {"month": "2026-11", "invest": 35800000, "stocks": 26100000, "bank": 14845600}],
         "worth": HOME_WORTH,
         "life": life(),
-        "goals": goals(),
+        "goals": goals(), "shelves": shelves(),
         "weather": weather(),
         "notes": [{"id": "n1", "day": "2026-11-17", "time": "", "text": "우산을 두고 나왔다.\n돌아오는 길에 비가 그쳤다.", "photos": []},
                   {"id": "n2", "day": TODAY, "time": "12:40", "text": "새로 생긴 가게에서 점심. 국물이 진하고 자리가 넓어서 다음에 또 와야지.", "photos": [{"id": "p1", "width": 1200, "height": 900}, {"id": "p2", "width": 900, "height": 1200, "time": "12:38", "place": "시험시 가나구 하나동"}, {"id": "p3", "width": 1600, "height": 1000, "time": "12:52", "place": ""}]}],
@@ -735,6 +735,32 @@ def goals() -> list:
         goal(4, "책 읽기", "2026-07-01", "2027-06-30", [measure(5, "pile", unit="권", target=24, values=values(("2026-08-10", 3), ("2026-09-02", 1), ("2026-10-02", 1.5), ("2026-11-12", 1)))], []),
         goal(5, "사진 정리", "2026-09-01", "2026-10-31", [measure(6, "finish")], [task(121, "앨범 만들기", "2026-10-20", "done"), task(120, "사진 고르기", "2026-10-03", "done")], "done", "2026-10-20"),
         goal(6, "새벽 수영", "2026-08-03", "", [measure(7, "steady", times=3, tasks=[], days=["2026-08-03", "2026-08-05", "2026-08-10", "2026-08-12", "2026-08-14", "2026-08-19"])], [task(130, "수영모 사기", "2026-08-30", "missed")], "quit", "2026-08-25")])
+
+
+KEPT = {
+    1: {"name": "시험 국수", "says": "십 분이면 끝나요", "about": "지어낸 국수예요. 국물까지 먹어요.", "tags": ["한식", "면"], "url": "https://cook.example.com/noodle", "photo": "p1", "at": "2026-11-18", "parts": [
+        {"name": "재료", "kind": "amounts", "serves": 2, "note": "원본은 1~2인분이에요", "groups": [{"rows": [{"name": "국수", "amount": 210, "unit": "g"}, {"name": "간장", "amount": 1.5, "unit": "스푼"}, {"name": "소금", "text": "약간"}]}, {"name": "볶음밥", "rows": [{"name": "밥", "amount": 1, "to": 2, "unit": "공기"}, {"name": "물", "amount": 1.5, "unit": "L"}, {"name": "설탕", "amount": 0.33, "unit": "컵"}]}]},
+        {"name": "순서", "kind": "steps", "groups": [{"name": "삶기", "items": ["국수 {210|g}을 70℃ 물에 넣어요", "3분 삶아요"]}, {"name": "담기", "items": ["간장 {1.5|스푼}을 뿌려요"]}]},
+        {"name": "팁", "kind": "list", "items": ["<b>찬물</b>에 헹궈요", "그릇을 데워요"]}]},
+    2: {"name": "시험 덮밥", "at": "2026-10-02", "tags": ["한식"], "parts": [{"name": "재료", "kind": "amounts", "groups": [{"rows": [{"name": "두부", "amount": 1, "unit": "모"}]}]}]},
+    3: {"name": "지어낸 이야기", "says": "섬을 떠난 사람의 이야기", "at": "2026-11-01", "parts": [{"name": "정보", "kind": "rows", "items": [{"name": "작가", "text": "홍길동"}, {"name": "쪽수", "text": "240쪽"}]}, {"name": "메모", "kind": "text", "text": "첫 줄이에요.\n둘째 줄이에요."}]}}
+
+
+def shelves() -> list:
+    """홈 값의 `shelves`. 이름과 내용은 모두 지어낸 값이다."""
+    def listed(id):
+        item = KEPT[id]
+        return {"id": id, **{name: item[name] for name in ("at", "name", "says", "tags", "photo") if name in item}, "words": " ".join(row["name"] for part in item["parts"] for group in part.get("groups", []) for row in group.get("rows", [])), "sign": f"s{id}"}
+    return [{"id": 1, "name": "레시피", "form": [{"name": "재료", "kind": "amounts"}, {"name": "순서", "kind": "steps"}, {"name": "팁", "kind": "list"}], "items": [listed(1), listed(2)]},
+            {"id": 2, "name": "읽고 싶은 책", "form": [{"name": "정보", "kind": "rows"}, {"name": "메모", "kind": "text"}], "items": [listed(3)]}]
+
+
+def shelf_act(kept: dict, asked: dict) -> dict:
+    """모음 요청 하나의 답. 항목의 이름은 지금 홈 값에서 읽는다."""
+    if asked["do"] == "read":
+        held = next(item for shelf in kept["shelves"] for item in shelf["items"] if item["id"] == asked["id"])
+        return {"item": {**KEPT[asked["id"]], **held}}
+    return {"photos": {id: photo(id) for id in asked["ids"]}} if asked["do"] == "thumbs" else {"photo": asked["photo"]}
 
 
 def goal_docs() -> dict:

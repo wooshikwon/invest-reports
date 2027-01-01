@@ -1,0 +1,33 @@
+/* 모음에 넣은 항목의 화면. 제목 띠와 고치기 단추는 목표의 문서와(`doc-view.css`), 상자와 작은 제목은 문서의 부품과 같다(`parts.css`). 보라색은 마친 단계에만 쓴다. */
+.item-page .item-body > .photo { display: block; width: calc(100% + 2 * var(--gutter)); height: 210px; margin: 0 calc(-1 * var(--gutter)) 18px; border-radius: 0; aspect-ratio: auto; cursor: pointer; }
+.item-page h1 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.35; }
+.item-page .item-head:first-child { margin-top: 22px; }
+.item-page .about { margin: 6px 0 0; font-size: 15px; line-height: 1.55; }
+.item-page .from { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; color: var(--hint); font-size: 13px; }
+.item-page .from a { padding: 6px 0; color: var(--text); text-decoration: underline; text-decoration-color: var(--dim); text-underline-offset: 3px; }
+.item-page .headed { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 26px 0 8px; }
+.item-page .part > .headed > h2:first-child { margin: 0; }
+.item-page .headed small { color: var(--hint); font-size: 13px; }
+.item-page .headed + .group { margin-top: 10px; }
+.item-page .servings { display: flex; align-items: center; border-radius: 12px; background: rgba(255, 255, 255, .07); font-size: 15px; font-weight: 700; }
+.item-page .servings button { display: grid; place-items: center; width: 44px; height: 40px; font-size: 20px; font-weight: 400; }
+.item-page .servings button:disabled { opacity: .3; }
+.item-page .servings span { min-width: 46px; text-align: center; }
+.item-page :is(.amounts, .pairs) p { display: flex; justify-content: space-between; gap: 14px; padding: 11px 0; font-size: 15px; }
+.item-page .amounts b { flex: none; font-weight: 700; }
+.item-page .amounts .loose { color: var(--hint); font-weight: 400; }
+.item-page .pairs span { flex: none; color: var(--hint); }
+.item-page .pairs b { font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.item-page .meta.foot { line-height: 1.5; }
+.item-page button.step { display: flex; gap: 12px; width: 100%; min-height: 48px; padding: 13px 0; font-size: 15px; line-height: 1.55; }
+.item-page .step svg { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--dim); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.item-page .step path { opacity: 0; }
+.item-page .step.on circle { fill: var(--goal); stroke: none; }
+.item-page .step.on path { opacity: 1; stroke: var(--bg); stroke-width: 1.6; }
+.item-page .step.on span { color: var(--dim); }
+.item-page .step b { font-weight: 700; }
+.item-page .again { min-height: 44px; padding: 0 0 0 12px; color: var(--hint); font-size: 13px; font-weight: 600; }
+.item-page .plain { margin: 0; padding: 14px 16px 14px 32px; font-size: 15px; line-height: 1.55; }
+.item-page .plain li + li { margin-top: 8px; border-top: 0; }
+.item-page .prose { font-size: 15px; line-height: 1.65; }
+.item-page .prose p + p { margin-top: 10px; }
