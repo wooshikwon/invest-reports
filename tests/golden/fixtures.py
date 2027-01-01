@@ -195,10 +195,9 @@ def home() -> dict:
         "notes": [{"id": "n1", "day": "2026-11-17", "time": "", "text": "우산을 두고 나왔다.\n돌아오는 길에 비가 그쳤다.", "photos": []},
                   {"id": "n2", "day": TODAY, "time": "12:40", "text": "새로 생긴 가게에서 점심. 국물이 진하고 자리가 넓어서 다음에 또 와야지.", "photos": [{"id": "p1", "width": 1200, "height": 900}, {"id": "p2", "width": 900, "height": 1200, "time": "12:38", "place": "시험시 가나구 하나동"}, {"id": "p3", "width": 1600, "height": 1000, "time": "12:52", "place": ""}]}],
         "briefing": {"day": TODAY, "lead": "저녁에 모임이 있고, 서류를 챙겨야 하는 날이에요.", "parts": [
-            {"id": "plans", "name": "일정과 할 일", "lines": ["10:30에 회의실에서 정기 회의가 있어요.", "19:00에 저녁 모임이 있어요."]},
+            {"id": "plans", "name": "일정과 할 일", "lines": ["10:30 정기 회의, 19:00 저녁 모임이 있어요."]},
             {"id": "money", "name": "나갈 돈", "lines": ["오늘 나갈 돈은 정기 상대 둘 35,000원이에요."]},
-            {"id": "weather", "name": "날씨", "lines": ["맑고 낮 최고 8도예요."]},
-            {"id": "advice", "name": "제안", "lines": ["저녁에는 추우니 겉옷을 챙기면 좋아요."]}]},
+            {"id": "weather", "name": "날씨", "lines": ["저녁에는 추우니 겉옷을 챙겨요."]}]},
     })
 
 
@@ -301,7 +300,7 @@ def life_body(dates: list) -> dict:
         days = [None if usual is None or n in (4, 13, 14, 22) or n == 27 and part != "sleep" else round((value if n > 20 else (low + high) / 2) + (high - low) * (n * 7 % 5 - 2) / 5, 1) for n in range(28)]
         return {"id": id, "name": name, "unit": unit, "value": value, "usual": usual, "state": state, "care": id in BODY_CARE, "out": 5 if state in ("high", "low") else 0,
                 "change": change, "before": before, "after": after, "last": max((date for date, day in zip(dates, days) if day is not None), default=""), "days": days}
-    return {"at": f"{TODAY}T10:03:00+09:00", "lead": "체력은 또래 중간쯤인데 전보다 덜 움직여요.", "text": "쉴 때 심박수는 무난해요. 그런데 가을에 자주 하던 달리기를 쉬었고 하루 걸음도 줄었어요. 배드민턴을 이어 가면서 걷기와 가벼운 달리기를 더하면 체력에 도움이 돼요.", "todo": ["오늘은 조금 일찍 누워 보세요.", "점심을 먹고 가볍게 걸어 보세요."], "doctor": "", "dates": dates,
+    return {"at": f"{TODAY}T10:03:00+09:00", "lead": "요즘 몸 상태는 평소와 비슷해요.", "text": "어제는 배드민턴을 치며 숨이 차게 움직였고, 어젯밤에는 7시간 넘게 잤어요. 오늘과 내일은 저녁 약속이 이어지니 너무 늦게 잠들지 않도록 신경 써 주세요.", "todo": ["오늘은 조금 일찍 누워 보세요.", "점심을 먹고 가볍게 걸어 보세요."], "doctor": "", "dates": dates,
             "parts": [{"id": id, "name": name, "text": text, "items": [item(id, *row) for row in items]} for id, (name, text, items) in BODY.items()]}
 
 

@@ -90,7 +90,7 @@ def tight(server):
     value["notes"][1]["text"] = "띄어 쓰지 않은 긴 주소 https://example.com/" + "a" * 90 + " 뒤에도 글이 이어지고, " + "여러 줄에 걸쳐 쓴 하루의 기록. " * 8
     value["notes"][1]["photos"] = [{"id": f"p{n}", "width": 1200, "height": 900} for n in range(7)]
     value["briefing"]["lead"] = "오전에 회의가 있고 저녁에는 모임이 있어 바쁜 날이에요. 서류를 미리 챙기고 겉옷도 가져가는 편이 좋아요."
-    value["briefing"]["parts"] = [{"id": id, "name": name, "lines": ["이름이 길어서 한 줄에 다 들어가지 않는 일정이 19:00에 모임 장소에서 있어요."] * 3} for id, name in (("plans", "일정과 할 일"), ("money", "나갈 돈"), ("know", "알아둘 것"), ("weather", "날씨"), ("advice", "제안"))]
+    value["briefing"]["parts"] = [{"id": id, "name": name, "lines": ["이름이 길어서 한 줄에 다 들어가지 않는 일정이 19:00에 모임 장소에서 있어요."]} for id, name in (("plans", "일정과 할 일"), ("money", "나갈 돈"), ("weather", "날씨"))]
     long = {"place": "이름이 아주 길어서 한 줄에 다 들어가지 않는 가게", "food": "이름이 긴 음식, 그 밖의 여러 음식, 후식까지 이어 적은 음식", "people": ["이름이 긴 사람 하나", "이름이 긴 사람 둘", "이름이 긴 사람 셋", "이름이 긴 사람 넷"]}
     meals = value["life"]["meals"]
     meals["list"][0] |= long
@@ -732,8 +732,8 @@ def briefing(t: Bench) -> None:
     server, context, page = t.open()
     box, close = page.locator(".home-brief"), page.locator(".home-brief .close")
     text = box.inner_text()
-    t.check("오늘 브리핑은 요약과 갈래를 보인다", all(word in text for word in ("오늘 브리핑", "서류를 챙겨야", "일정과 할 일", "19:00에 저녁 모임", "겉옷")), text)
-    t.check("달력 위에 있고 화면의 반을 넘지 않는다", box.bounding_box()["y"] < page.locator(".home .home-key").bounding_box()["y"] and box.bounding_box()["height"] < 400, box.bounding_box())
+    t.check("오늘 브리핑은 요약과 갈래를 보인다", all(word in text for word in ("오늘 브리핑", "서류를 챙겨야", "일정과 할 일", "19:00 저녁 모임", "겉옷")), text)
+    t.check("달력 위에 있고 화면의 3분의 1을 넘지 않는다", box.bounding_box()["y"] < page.locator(".home .home-key").bounding_box()["y"] and box.bounding_box()["height"] < 280, box.bounding_box())
     t.shot(page, "briefing-390")
     held = []
     context.route(f"{capture.HOME_URL}/act", lambda route: held.append(route))
