@@ -2,7 +2,7 @@
 import { el } from "./chat-screen";
 import { EASE, GLIDE, motion } from "../shared/motion";
 import { feelPress, feelSlide } from "../shared/telegram";
-// 대화의 사이드바. 화면을 왼쪽으로 밀거나 제목 띠 오른쪽의 목록 단추를 누르면 오른쪽에서 들어온다. 맨 위의 "예약 작업"은 예약 작업 화면(`chat-jobs.ts`)을 연다. 그 아래에 대화의 제목을 마지막 말이 새것부터 쓰고, 오른쪽 아래에 새 대화 단추를 둔다.
+// 대화의 사이드바. 화면을 왼쪽으로 밀거나 제목 띠 오른쪽의 목록 단추를 누르면 오른쪽에서 들어온다. 맨 위의 "맡긴 일"은 맡긴 일 화면(`chat-jobs.ts`)을 연다. 그 아래에 대화의 제목을 마지막 말이 새것부터 쓰고, 오른쪽 아래에 새 대화 단추를 둔다.
 // 제목 앞의 점은 대화의 상태다. 답변 대기(읽지 않은 말이나 답하지 않은 물음, 제안, 승인이 있다)는 주황, 작업 중은 깜빡이는 초록, 나머지는 회색이다. 사이드바가 열려 있는 동안 `EVERY`(ms)마다 목록을 새로 받는다. 읽지 않은 말이 있으면 목록 단추에도 주황 점을 둔다. 제목이 없는 곳을 누르거나 오른쪽으로 밀면 닫는다. 닫힌 채 오른쪽으로 밀면 다른 화면처럼 뒤로 간다.
 // 대화를 `HOLD`(ms) 동안 누르고 있으면 그 줄의 오른쪽에 지우기 단추(×)가 나온다. ×를 누르면 대화를 지우고, 다른 곳을 누르면 ×를 거둔다. 보고 있던 대화를 지웠으면 사이드바를 닫을 때 새 대화를 연다.
 const CROSS = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg>';
@@ -18,7 +18,7 @@ export function sidebar(page, bar, core, signal, view, back, jobs) {
   const side = el("aside", "chat-side", { hidden: true, inert: true }), list = el("nav", "talks"), fresh = el("button", "fresh", { type: "button", innerHTML: `${PEN}<span>새 대화</span>` });
   const menu = el("button", "chat-menu", { type: "button", innerHTML: LIST });
   side.setAttribute("aria-label", "대화 목록");
-  const work = el("button", "work", { type: "button", innerHTML: `${CLOCK}<span>예약 작업</span>` });
+  const work = el("button", "work", { type: "button", innerHTML: `${CLOCK}<span>맡긴 일</span>` });
   side.append(work, el("h2", "", { textContent: "대화" }), list, fresh);
   bar.append(menu);
   document.body.append(side);

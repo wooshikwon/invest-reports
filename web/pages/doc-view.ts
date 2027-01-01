@@ -8,7 +8,7 @@ import { homeAsk } from "../shared/account";
 import { toast } from "../shared/motion";
 import { feelPress } from "../shared/telegram";
 // 문서 조각. 목표 하나의 문서를 이름 탭으로 옮겨 가며 본다. 글씨는 모두 이 조각과 부품(`parts.ts`)에 있고, 공개 화면(`doc.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 불러온다.
-// 문서의 내용은 홈 값의 목표(`goals`)에 있는 `pages`, `spots`, `slots`이고, 지도에 그릴 길만 따로 받는다. 글은 대화가 고치며, 이 화면은 고른 장소와 준비물의 체크만 바꾼다.
+// 문서의 내용은 홈 값의 목표(`goals`)에 있는 `pages`, `spots`, `slots`이고, 지도에 그릴 길만 따로 받는다. 글은 대화가 고치며, 이 화면은 고른 장소와 준비물의 체크, 컴포넌트에서 고른 값만 바꾼다.
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5l3 3L8 19l-4 1ZM14 7l3 3"/></svg>';
 const COUNTED = ["days", "spots", "budget"], AGAIN = 6000, TIMES = 10;
 const noted = ({ about, checked }) => [about, checked && `${+checked.slice(5, 7)}월 ${+checked.slice(8)}일 확인`].filter(Boolean).join(" · ");
@@ -23,6 +23,8 @@ export function docPage(page, feed, first, signal) {
   const acts = (n) => ({
     pick: (slot, one) => send({ action: "page", do: "pick", slot, spot: one }).then((heard) => { if (heard === true) toast(`바꿨어요: ${goal.spots[one]?.name ?? ""}`); }),
     tick: (item, name, done) => send({ action: "page", do: "tick", page: id, part: n, item, name, done }),
+    keep: (name, kept) => send({ action: "page", do: "keep", page: id, part: n, name, kept }),
+    say: (text) => askSheet({ title: "이렇게 부탁할까요?", value: text, quote: here().name, placeholder: "부탁할 말을 적어 주세요", hints: [], told: (said) => `${goal.name} ${here().name} 문서에서: ${said}` }),
   });
   const choosing = (on) => {
     page.classList.toggle("choosing", on);

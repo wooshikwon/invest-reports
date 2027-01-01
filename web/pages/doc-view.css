@@ -14,4 +14,5 @@
 .doc-fix svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 /* 고칠 곳을 고르는 동안에는 고를 수 있는 부분에 점선을 두른다. */
 .choosing .doc-fix { background: #9a86f5; color: #fff; }
+.choosing iframe { pointer-events: none; }
 .choosing [data-block] { outline: 1.5px dashed rgba(154, 134, 245, .75); outline-offset: 4px; border-radius: 12px; }

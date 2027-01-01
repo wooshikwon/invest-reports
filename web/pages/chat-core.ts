@@ -4,7 +4,7 @@ import { homeHeld, why } from "../shared/homefeed";
 import { surface } from "./chat-screen";
 // 대화의 말과 화면, 요청 하나의 진행을 맡는다. 음성 모드(`chat-voice.ts`)와 글 모드(`chat-text.ts`)가 함께 쓴다.
 // 요청(open, hear, say, press)은 `id`를 붙여 보내고 `stage`가 `done`이 될 때까지 `EVERY`마다 상태를 받는다. 답을 받지 못하면 같은 `id`로 다시 보내므로 서버는 한 번만 실행한다.
-const EVERY = 700, LATE = 30000, TRIES = 4;
+const EVERY = 700, WATCH = 4000, LATE = 30000, TRIES = 4;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const late = () => pause(LATE).then(() => { throw new Error(504); });
 
@@ -13,9 +13,9 @@ const late = () => pause(LATE).then(() => { throw new Error(504); });
 // 말과 화면은 보고 있는 대화(`talk`) 하나의 것만 갖는다. `talk`이 `null`이면 서버가 열 대화를 고르고, 0이면 첫 말을 보낼 때 새 대화가 생긴다. 대화를 바꾸면 `age`가 늘어, 앞 대화에서 늦게 온 답을 버린다.
 export function conversation({ signal, feed, view, deny }) {
   const turns = new Map(), screens = new Map();
-  let rev = 0, more = false, asking = null, edited = null, undoing = "", age = 0;
+  let rev = 0, more = false, asking = null, edited = null, undoing = "", age = 0, watching = 0;
   const core = {
-    run: null, talk: null, unread: false, deck: [], screens, notes: new Map(),
+    run: null, talk: null, unread: false, jobs: [], deck: [], screens, notes: new Map(),
     turns: () => [...turns.values()].sort((a, b) => a.id - b.id),
     busy: () => !!core.run && !core.run.done,
     // 사용자가 값을 고친 화면 가운데 마지막 것. 서버가 새로 보낸 화면은 고치지 않은 것이 된다.
@@ -31,11 +31,12 @@ export function conversation({ signal, feed, view, deny }) {
       press: (action, text) => {
         if (!core.busy()) core.send({ kind: "press", action: { surfaceId, timestamp: new Date().toISOString().replace(/\.\d+/, ""), ...action }, screen: core.shown(id) }, { text });
       },
+      say: (text) => view().fill?.(text),
     }));
     if (edited === id) edited = null;
     screens.set(id, screen);
   };
-  const leave = () => screens.forEach((screen) => screen.stop());
+  const leave = () => { clearTimeout(watching); screens.forEach((screen) => screen.stop()); };
   signal.addEventListener("abort", leave);
   // 받은 말과 화면을 더한다. `whole`이 아니면 가진 말보다 앞의 말은 버린다. 어느 말에도 없고 넘길 화면(`deck`)에도 없는 화면은 지운다. 이번에 되돌려진 말을 돌려준다.
   const take = (value, whole) => {
@@ -50,10 +51,16 @@ export function conversation({ signal, feed, view, deny }) {
     if (value.deck) core.deck = value.deck.filter((id) => screens.has(id));
     if (value.rev > rev) rev = value.rev;
     if (whole) more = value.more;
-    if (value.stage) [core.talk, core.unread] = [value.talk ?? core.talk, value.unread];
+    if (value.stage) [core.talk, core.unread, core.jobs] = [value.talk ?? core.talk, value.unread, value.jobs ?? []];
+    follow();
     const used = new Set([...core.deck, ...core.turns().map(({ screen }) => screen)]);
     [...screens.entries()].filter(([id]) => !used.has(id)).forEach(([id, screen]) => { screen.stop(); screens.delete(id); });
     return undone;
+  };
+  // 맡긴 일을 하고 있는 동안에는 `WATCH`마다 진행 글과 결과를 받는다.
+  const follow = () => {
+    clearTimeout(watching);
+    if (core.jobs.length) watching = setTimeout(() => (signal.aborted || document.hidden ? 0 : core.renew().then(follow)), WATCH);
   };
   const once = (body) => homeAsk("/chat", body);
   core.ask = once;
@@ -129,7 +136,7 @@ export function conversation({ signal, feed, view, deny }) {
     age += 1;
     leave();
     [turns, screens, core.notes].forEach((held) => held.clear());
-    [core.talk, core.deck, rev, more, asking, edited] = [talk, [], 0, false, null, null];
+    [core.talk, core.deck, core.jobs, rev, more, asking, edited] = [talk, [], [], 0, false, null, null];
     return core.send({ kind: "open" });
   };
   // 대화의 목록. 마지막 말이 새것부터다.

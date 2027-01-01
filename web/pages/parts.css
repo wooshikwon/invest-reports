@@ -33,7 +33,7 @@
 .part .days-line b { display: block; font-size: 17px; }
 .part .days-line .on { background: rgba(255, 255, 255, .16); color: #fff; }
 .part .stop { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 12px; padding: 12px 0; }
-.part .stop:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: 40px; bottom: -12px; width: 2px; background: var(--hair); }
+.part:not(.map-part) .stop:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: 40px; bottom: -12px; width: 2px; background: var(--hair); }
 .part .stop > i { z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #3a3a3f; font-size: 13px; font-style: normal; font-weight: 700; }
 .part .stop.on > i { background: var(--goal); }
 .part .stop .face { display: block; width: 100%; }

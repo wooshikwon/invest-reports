@@ -523,7 +523,7 @@ class Talk:
     말은 대화(`talk`)마다 따로 있고, `say`에 대화를 적지 않으면 그 요청의 대화나 첫 대화에 더한다."""
 
     def __init__(self):
-        self.titles, self.jobs = {}, []
+        self.titles, self.jobs, self.doing = {}, [], []
         self.rev, self.turns, self.screens, self.deck, self.runs, self.asked, self.script, self.down, self.hold, self.stay = 0, [], {}, [], {}, [], [], 0, False, False
 
     def say(self, who: str, text: str, request: str, kind: str = "", at: str = "", **more) -> dict:
@@ -661,7 +661,7 @@ class Talk:
         own, deck = [turn for turn in self.turns if turn["talk"] == run["talk"]], [one for one in self.deck if self.screens[one]["talk"] == run["talk"]]
         turns = own[-30:] if not rev else [turn for turn in own if turn["rev"] > rev]
         ready = min(len(say["tones"]), run["left"] + 1) if told and run["voice"] else 0
-        return {"version": 1, "id": id, "talk": run["talk"], "unread": any(turn["unread"] and turn["talk"] != run["talk"] for turn in self.turns), "rev": self.rev, "stage": run["stage"], "heard": "" if run["stage"] == "hear" else run["text"], "doing": say["doing"] if run["stage"] == "think" else "", "reply": say["reply"] if told else "",
+        return {"version": 1, "id": id, "talk": run["talk"], "jobs": [one for one in self.doing if one["talk"] == run["talk"]], "unread": any(turn["unread"] and turn["talk"] != run["talk"] for turn in self.turns), "rev": self.rev, "stage": run["stage"], "heard": "" if run["stage"] == "hear" else run["text"], "doing": say["doing"] if run["stage"] == "think" else "", "reply": say["reply"] if told else "",
                 "failed": told and say.get("failed", False), "asks": told and say.get("asks", False), "changes": mine["changes"] if mine else [], "changed": told and bool(say.get("changes")), "links": say.get("links", []) if told else [],
                 "sounds": [{"n": n, **_tone(say["tones"][n])} for n in range(got, ready)], "show": run["show"], "turns": turns, "more": None if rev else len(own) > 30,
                 "screens": [self.card(one, rev) for one in sorted({*deck, *(turn["screen"] for turn in turns if turn["screen"])}, reverse=True)], "deck": deck}
@@ -669,7 +669,7 @@ class Talk:
 
 # 푸시로 받을 알림의 종류(`POST /push`의 `kinds`).
 KINDS = [{"kind": "ask", "title": "확인할 일", "text": "답이 필요한 것을 물어요.", "on": True}, {"kind": "money", "title": "미납과 잔고 부족", "text": "통장 잔고가 모자라면 알려요.", "on": True},
-         {"kind": "job", "title": "예약 작업", "text": "맡긴 작업의 결과를 알려요.", "on": True}, {"kind": "news", "title": "종목 뉴스 업데이트", "text": "기사 제목을 모아 알려요.", "on": False}]
+         {"kind": "job", "title": "맡긴 일", "text": "맡긴 일의 결과를 알려요.", "on": True}, {"kind": "news", "title": "종목 뉴스 업데이트", "text": "기사 제목을 모아 알려요.", "on": False}]
 
 
 def alarm(id: str, kind: str, title: str, text: str, view: str, at: str, read: bool = False, open: bool = False) -> dict:
@@ -761,6 +761,36 @@ def goal_docs() -> dict:
             {"kind": "text", "title": "섬 이야기", "text": "섬은 **바람**이 세요.\n- 겉옷을 챙겨요\n- 모자는 끈이 있어야 해요"}, {"kind": "sheet", "title": "기온", "html": "<p>낮 12도</p>", "height": 120, "description": "낮 기온"}]}]}
 
 
+def homes_doc() -> dict:
+    """에이전트가 만든 컴포넌트와 날짜 없는 지도가 있는 문서. 이름과 값은 지어낸 값이다."""
+    rooms = [{"name": "강가 방", "rent": 90, "walk": 7, "url": "https://example.com/river"}, {"name": "언덕 방", "rent": 70, "walk": 16, "url": "https://example.com/hill"}]
+    script = """
+        const list = document.querySelector("#list"), range = document.querySelector("#most");
+        let most = kept?.most ?? 100;
+        const draw = () => {
+          document.querySelector("#told").textContent = `한 달 ${most}만 원까지`;
+          list.replaceChildren(...data.rooms.filter(({ rent }) => rent <= most).map((room) => {
+            const row = document.createElement("button"), name = document.createElement("span"), rent = document.createElement("span");
+            [row.className, name.textContent, rent.textContent] = ["row", room.name, `${room.rent}만 원`];
+            row.append(name, rent);
+            row.onclick = () => openUrl(room.url);
+            return row;
+          }));
+        };
+        range.value = most;
+        range.oninput = () => { most = +range.value; draw(); keep({ most }); };
+        document.querySelector("#more").onclick = () => say("강가 방과 비슷한 곳을 더 찾아 줘");
+        document.querySelector("#bad").onclick = () => openUrl("https://other.example.com/");
+        draw();
+        openUrl(data.rooms[0].url); say("누르지 않은 말"); keep({ most: 1 });
+        try { document.body.dataset.seen = String(parent.document.title); } catch { document.body.dataset.seen = "막힘"; }
+        fetch("https://other.example.com/leak").catch(() => { document.body.dataset.net = "막힘"; });"""
+    return {"id": 16, "name": "집", "icon": "home", "lead": "강가 방이 역에서 가장 가까워요", "parts": [
+        {"kind": "map", "title": "후보의 자리", "items": [{"spot": 21, "note": "걸어서 7분"}, {"slot": 31}]},
+        {"kind": "sheet", "title": "월세 견주기", "description": "월세 견주기", "height": 200, "data": {"rooms": rooms, "mark": "</script><b>글</b>"}, "script": script,
+         "html": '<p class="lead" id="told"></p><input id="most" type="range" min="60" max="100" step="10"><div class="box" id="list"></div><div class="chips"><button class="chip" id="more">더 찾기</button><button class="chip" id="bad">틀린 단추</button></div>'}]}
+
+
 def _trip() -> tuple:
     """대화에서 띄우는 목표 문서의 부품 두 가지."""
     docs = goal_docs()
@@ -774,7 +804,11 @@ SCREENS["trip"] = _trip()
 
 def home_page(kept: dict, asked: dict) -> None:
     """문서 요청 하나를 홈 값에 적는다. 자리에서 장소를 고르거나 준비물을 체크한다."""
-    if asked["do"] == "pick":
+    if asked["do"] == "keep":
+        part = next(page for goal in kept["goals"] for page in goal["pages"] if page["id"] == asked["page"])["parts"][asked["part"]]
+        assert part["description"] == asked["name"]
+        part["kept"] = asked["kept"]
+    elif asked["do"] == "pick":
         next(goal for goal in kept["goals"] if str(asked["slot"]) in goal["slots"])["slots"][str(asked["slot"])]["pick"] = asked["spot"]
     else:
         item = next(page for goal in kept["goals"] for page in goal["pages"] if page["id"] == asked["page"])["parts"][asked["part"]]["items"][asked["item"]]

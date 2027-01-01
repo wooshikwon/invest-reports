@@ -44,7 +44,7 @@
 .chat-side .fresh { position: absolute; right: calc(var(--gutter) + 2px); bottom: calc(16px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); display: flex; align-items: center; gap: 9px; height: 52px; padding: 0 22px 0 18px; border: 0; border-radius: 26px; background: #fff; color: #111; font: inherit; font-size: 16.5px; font-weight: 700; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .chat-side .fresh svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* 예약 작업 화면(`chat-jobs.ts`)은 제목 띠 아래에서 대화를 덮는다. 줄과 신호등은 연결된 서버 화면(`links-view.css`)과 같은 모양이고, 왼쪽 아래 단추는 대화의 뒤로가기 단추와 같은 자리에 있다. */
+/* 맡긴 일 화면(`chat-jobs.ts`)은 제목 띠 아래에서 대화를 덮는다. 줄과 신호등은 연결된 서버 화면(`links-view.css`)과 같은 모양이고, 왼쪽 아래 단추는 대화의 뒤로가기 단추와 같은 자리에 있다. */
 .chat-jobs { position: fixed; inset: 0; z-index: 3; box-sizing: border-box; padding: calc(var(--top-inset) + var(--issue-bar) + 10px) var(--gutter) calc(84px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); overflow: hidden auto; overscroll-behavior: contain; background: var(--bg); }
 .alone .chat-menu { display: none; }
 .chat-jobs button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -153,7 +153,13 @@
 .chat-list .turn .links { margin: 6px 0 -4px; }
 .chat-list .note { margin: 0 0 8px; color: var(--hint); font-size: 14px; }
 .chat-list .wait { display: flex; align-items: center; gap: 9px; color: var(--hint); font-size: 14.5px; }
-.chat-list .wait i { flex: none; width: 17px; height: 17px; background: linear-gradient(135deg, var(--index), var(--index-to)); -webkit-mask: var(--star) center / contain no-repeat; mask: var(--star) center / contain no-repeat; animation: chat-think 1.5s cubic-bezier(.6, 0, .3, 1) infinite; }
+.chat-list .wait i, .chat-list .job-now i { flex: none; width: 17px; height: 17px; background: linear-gradient(135deg, var(--index), var(--index-to)); -webkit-mask: var(--star) center / contain no-repeat; mask: var(--star) center / contain no-repeat; animation: chat-think 1.5s cubic-bezier(.6, 0, .3, 1) infinite; }
+.chat-list .job-now { margin-top: 14px; display: flex; align-items: flex-start; gap: 9px; width: 100%; padding: 13px 14px; border: 0; border-radius: 16px; background: rgba(255, 255, 255, .06); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.chat-list .job-now i { margin-top: 2px; }
+.chat-list .job-now div { flex: 1; min-width: 0; }
+.chat-list .job-now strong, .chat-list .job-now span { display: block; overflow-wrap: anywhere; }
+.chat-list .job-now strong { color: var(--text); font-size: 15px; font-weight: 600; }
+.chat-list .job-now span { margin-top: 3px; color: var(--hint); font-size: 14px; line-height: 1.5; }
 @keyframes chat-think { from { transform: scale(.82); } 50% { transform: scale(1) rotate(45deg); } to { transform: scale(.82) rotate(90deg); } }
 .chat-brief { flex: none; margin: 0 var(--gutter) 10px; padding: 11px 14px; border-radius: 12px; background: #26272c; color: var(--text); font-size: 14px; line-height: 1.5; }
 .chat-brief[hidden] { display: none; }
@@ -218,7 +224,8 @@
 .a2ui input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(var(--index), var(--index)) 0 / var(--share) 100% no-repeat rgba(255, 255, 255, .12); }
 .a2ui input[type="range"]::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; appearance: none; -webkit-appearance: none; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 /* 화면 안의 글을 밀어도 화면이 넘어가게, 그림의 손길은 화면이 받는다. */
-.a2ui .sheet { display: block; width: 100%; border: 0; pointer-events: none; }
+.a2ui .sheet { display: block; width: 100%; border: 0; }
+.a2ui .sheet[sandbox=""] { pointer-events: none; }
 /* 지도와 번호마다의 이름. */
 .a2ui .place-map .map { border-radius: 16px; }
 .a2ui .place-map ol { margin: 6px 0 0; padding: 0; list-style: none; }
@@ -233,5 +240,5 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-page .chat-orb, .chat-orb :is(circle, g, path), .chat-screens.move .chat-slide { transition: none; }
   .chat-orb[data-phase="think"] .turn { animation: none; }
-  .chat-list .wait i, .chat-side .talks [data-state="work"] { animation: none; }
+  .chat-list .wait i, .chat-list .job-now i, .chat-side .talks [data-state="work"] { animation: none; }
 }

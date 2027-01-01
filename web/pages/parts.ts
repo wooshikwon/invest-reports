@@ -54,15 +54,19 @@ const lead = (words, given) => `<p class="lead">${text(words)}</p>${given.meta ?
 
 // 부품마다의 글. `view`는 펼치거나 고른 상태다.
 const stopsOf = (day, given) => day.stops.map((stop) => { const one = chosen(given, stop); return { ...one, slot: stop.slot, time: stop.time, go: stop.go, from: stop.from, name: stop.name ?? one.name, order: stop.order ?? one.order }; });
+const placesOf = (part, given) => part.items.map((item) => ({ ...chosen(given, item), slot: item.slot, go: item.note }));
+// 번호가 지도의 핀과 같은 줄. 누르면 그 줄에 까닭과 비용, 링크를 펼친다. `before`는 고칠 곳의 이름 앞에 붙인다.
+const stopRows = (stops, before, given, view, acts) => `<div class="stops">${stops.map((one, n) => {
+  const on = n === view.at, marks = `${booked(given, one)}${one.ask ? `<span class="mark todo">${text(one.ask)}</span>` : ""}${swapper(given, one.slot, view, acts)}`;
+  return `<div class="stop${on ? " on" : ""}" data-stop="${n}" data-block="${text(`${before}${one.name}`)}"><i>${n + 1}</i><div><button type="button" class="face" aria-expanded="${on}"><small>${text(join(one.time, one.go))}</small><strong>${text(one.name)}</strong>${one.order ? `<span>${text(one.order)}</span>` : ""}</button>${marks ? `<div class="marks">${marks}</div>` : ""}${one.slot != null && view.slot === one.slot ? options(given, one.slot) : ""}`
+    + `${on ? `<div class="inner">${[one.why, one.book, one.cost != null && `예상 비용은 ${money(one.cost, one.unit)}이에요`].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}<div class="links">${links(one)}</div></div>` : ""}</div></div>`;
+}).join("")}</div>`;
 const DRAW = {
   days: (part, given, view, acts) => {
     const day = part.days[view.day];
-    return `${part.days.length > 1 ? `<div class="days-line" role="tablist">${part.days.map(({ date }, n) => `<button type="button" role="tab" data-day="${n}" aria-selected="${n === view.day}"${n === view.day ? ' class="on"' : ""}>${weekday(date)}<b>${+date.slice(8)}</b></button>`).join("")}</div>` : ""}${lead(day.title, given)}<div class="stops">${stopsOf(day, given).map((one, n) => {
-      const on = n === view.at, marks = `${booked(given, one)}${one.ask ? `<span class="mark todo">${text(one.ask)}</span>` : ""}${swapper(given, one.slot, view, acts)}`;
-      return `<div class="stop${on ? " on" : ""}" data-stop="${n}" data-block="${text(`${dated(day.date)} ${one.name}`)}"><i>${n + 1}</i><div><button type="button" class="face" aria-expanded="${on}"><small>${text(join(one.time, one.go))}</small><strong>${text(one.name)}</strong>${one.order ? `<span>${text(one.order)}</span>` : ""}</button>${marks ? `<div class="marks">${marks}</div>` : ""}${one.slot != null && view.slot === one.slot ? options(given, one.slot) : ""}`
-        + `${on ? `<div class="inner">${[one.why, one.book, one.cost != null && `예상 비용은 ${money(one.cost, one.unit)}이에요`].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}<div class="links">${links(one)}</div></div>` : ""}</div></div>`;
-    }).join("")}</div>`;
+    return `${part.days.length > 1 ? `<div class="days-line" role="tablist">${part.days.map(({ date }, n) => `<button type="button" role="tab" data-day="${n}" aria-selected="${n === view.day}"${n === view.day ? ' class="on"' : ""}>${weekday(date)}<b>${+date.slice(8)}</b></button>`).join("")}</div>` : ""}${lead(day.title, given)}${stopRows(stopsOf(day, given), `${dated(day.date)} `, given, view, acts)}`;
   },
+  map: (part, given, view, acts) => `${titled(part)}${stopRows(placesOf(part, given), "", given, view, acts)}`,
   spots: (part, given, view, acts) => {
     const all = part.groups.map(({ name, items }) => [name, items.flatMap((item) => {
       const now = chosen(given, item);
@@ -98,28 +102,29 @@ const DRAW = {
 };
 
 // 부품 하나(`part`)를 상자(`box`)의 맨 뒤에 그린다. `given`은 `{ spots, slots, tasks, ways, meta }`이고, `spots`와 `slots`는 번호마다의 칸, `tasks`는 목표의 할 일, `ways`는 `앞-뒤` 장소 번호마다의 [경도, 위도] 목록, `meta`는 결론 아래에 쓸 글이다. 뒤의 셋은 없어도 된다.
-// `acts`의 `pick(slot, spot)`은 자리에서 장소를 고르고 `tick(item, name, done)`은 준비물을 체크한다. 주지 않은 동작의 단추는 그리지 않는다. 두 함수가 약속(Promise)을 돌려주면 끝날 때까지 단추를 막는다.
+// `acts`의 `pick(slot, spot)`은 자리에서 장소를 고르고 `tick(item, name, done)`은 준비물을 체크한다. `keep(설명, 값)`은 컴포넌트에서 고른 값을 적고 `say(글)`은 컴포넌트가 건넨 말을 대화로 가져간다. 주지 않은 동작의 단추는 그리지 않는다. 두 함수가 약속(Promise)을 돌려주면 끝날 때까지 단추를 막는다.
 // 돌려주는 `fill(part, given)`은 펼친 상태를 지키며 값을 바꿔 그리고, `focus(spot)`은 그 장소를 펼쳐 그 줄을 돌려주며, `stop()`은 부품을 걷는다.
 export function partView(box, part, given, acts = {}) {
-  const node = Object.assign(document.createElement("section"), { className: `part ${part.kind}` }), body = document.createElement("div"), kind = part.kind;
+  const node = Object.assign(document.createElement("section"), { className: `part ${part.kind}-part` }), body = document.createElement("div"), kind = part.kind;
   const today = seoulToday(), view = { day: Math.max(0, part.days ? part.days.findIndex(({ date }) => date === today) : 0), at: -1, slot: null, only: "all" };
   let held = part, known = given, map = null, last = "";
   node.append(body);
   box.append(node);
-  const located = () => stopsOf(held.days[view.day], known).map((one, n) => ({ ...one, n })).filter((one) => one.at);
+  const mapping = kind === "days" || kind === "map", stops = (day = held.days?.[view.day]) => (kind === "map" ? placesOf(held, known) : stopsOf(day, known));
+  const located = () => stops().map((one, n) => ({ ...one, n })).filter((one) => one.at);
   const mapped = () => {
-    const stops = located(), all = stopsOf(held.days[view.day], known), spot = (id) => known.spots[id];
-    const lines = stops.flatMap((one, i) => {
-      const from = one.from ?? stops[i - 1]?.id;
+    const shown = located(), all = stops(), spot = (id) => known.spots[id];
+    const lines = kind === "map" ? [] : shown.flatMap((one, i) => {
+      const from = one.from ?? shown[i - 1]?.id;
       if (from == null || from === one.id || !spot(from)?.at) return [];
       return [{ line: known.ways?.[`${from}-${one.id}`] ?? [spot(from).at, one.at].map(([lat, lon]) => [lon, lat]) }];
     });
-    return { pins: stops.map((one) => ({ name: one.name, at: one.at, no: one.n + 1, note: all[one.n].time })), lines };
+    return { pins: shown.map((one) => ({ name: one.name, at: one.at, no: one.n + 1, note: all[one.n].time })), lines };
   };
   // 지도는 한 번만 만들고 값만 바꾼다. 좌표가 있는 장소가 하나도 없는 날이 이어지면 지도를 두지 않는다.
   const chart = () => {
-    if (kind !== "days") return;
-    if (!held.days.some((day) => stopsOf(day, known).some((one) => one.at))) { map?.stop(); map = null; return node.querySelector(".map-frame")?.remove(); }
+    if (!mapping) return;
+    if (!(held.days ?? [null]).some((day) => stops(day).some((one) => one.at))) { map?.stop(); map = null; return node.querySelector(".map-frame")?.remove(); }
     const now = mapped();
     if (map) return map.fill(now);
     const frame = Object.assign(document.createElement("div"), { className: "map-frame" });
@@ -128,13 +133,13 @@ export function partView(box, part, given, acts = {}) {
   };
   const row = () => body.querySelector(`[data-stop="${view.at}"]`);
   const draw = () => {
-    // 글과 그림 부품은 본문을 따로 넣으므로 부품의 값까지 견준다.
-    const html = DRAW[kind](held, known, view, acts), now = kind === "text" || kind === "sheet" ? html + JSON.stringify(held) : html;
+    // 글과 그림 부품은 본문을 따로 넣으므로 부품의 값까지 견준다. 사용자가 고른 값(`kept`)은 컴포넌트가 이미 그리고 있어 견주지 않는다.
+    const html = DRAW[kind](held, known, view, acts), now = kind === "text" || kind === "sheet" ? html + JSON.stringify({ ...held, kept: 0 }) : html;
     if (now === last) return;
     last = now;
     body.innerHTML = html;
     if (kind === "text") body.querySelector(".words").append(...rich(held.text));
-    if (kind === "sheet") body.querySelector(".frame").append(sandbox(held));
+    if (kind === "sheet") body.querySelector(".frame").append(sandbox(held, { keep: acts.keep && ((value) => acts.keep(held.description, value)), say: acts.say }));
   };
   const point = () => map?.focus(located().findIndex((one) => one.n === view.at));
   const wait = (done) => { node.inert = true; return Promise.resolve(done).finally(() => { node.inert = false; }); };
@@ -172,10 +177,10 @@ export function partView(box, part, given, acts = {}) {
       chart();
     },
     focus: (spot) => {
-      if (kind !== "days") return body.querySelector(`[data-spot="${spot}"]`);
-      const day = held.days.findIndex((one) => stopsOf(one, known).some(({ id }) => id === spot));
+      if (!mapping) return body.querySelector(`[data-spot="${spot}"]`);
+      const day = kind === "map" ? stops().findIndex(({ id }) => id === spot) < 0 ? -1 : 0 : held.days.findIndex((one) => stopsOf(one, known).some(({ id }) => id === spot));
       if (day < 0) return null;
-      Object.assign(view, { day, at: stopsOf(held.days[day], known).findIndex(({ id }) => id === spot) });
+      Object.assign(view, { day, at: stops(held.days?.[day]).findIndex(({ id }) => id === spot) });
       draw();
       chart();
       point();

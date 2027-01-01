@@ -70,20 +70,49 @@ const write = (data, path, value) => {
 };
 const FLEX = { start: "flex-start", end: "flex-end", center: "center", stretch: "stretch", spaceBetween: "space-between", spaceAround: "space-around", spaceEvenly: "space-evenly" };
 const FIT = { scaleDown: "scale-down" };
-const COLORS = ["--bg", "--text", "--hint", "--dim", "--accent", "--line", "--soft"];
-// 대화가 쓴 HTML 조각. 스크립트와 바깥 요청을 막은 iframe에 그리고, 글씨와 색은 앱과 같게 준다.
-export const sandbox = ({ html, height, description }) => {
-  const root = getComputedStyle(document.documentElement), colors = [...COLORS.map((name) => `${name}:${root.getPropertyValue(name)}`), "--up:#ff5c5c", "--down:#5b9bff"].join(";");
-  const node = el("iframe", "sheet", { title: description ?? "" });
-  node.setAttribute("sandbox", "");
-  node.style.height = `${Math.min(900, Math.max(80, height))}px`;
-  node.srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width">`
-    + `<style>:root{color-scheme:dark;${colors}}body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--text);word-break:keep-all}svg{display:block;max-height:100vh}</style><body>${html}`;
+const COLORS = ["--bg", "--text", "--hint", "--dim", "--accent", "--line", "--soft"], TALLEST = 4000, SETTLE = 400;
+// 에이전트가 쓴 컴포넌트에 주는 모양. 문서의 부품(`parts.css`)과 같은 크기와 색이고, 클래스의 이름은 home-agent `pages.py` `guide`에 적혀 있다.
+const KIT = `*{box-sizing:border-box}p,h2,h3{margin:0}h2{font-size:17px}button,input,select,textarea{font:inherit;color:inherit}button{margin:0;padding:0;border:0;background:none;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}`
+  + `input,select,textarea{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.05);font-size:16px}input[type=range]{min-height:28px;padding:0;border:0;background:none;accent-color:var(--goal)}input[type=checkbox]{width:20px;min-height:20px;accent-color:var(--goal)}`
+  + `.lead{color:var(--accent);font-size:17px;font-weight:700}.group{margin:22px 0 8px;color:var(--hint);font-size:13px;font-weight:600}.box{padding:2px 16px;border-radius:16px;background:rgba(255,255,255,.05)}.box>*+*{border-top:1px solid rgba(255,255,255,.07)}`
+  + `.row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:12px 0;font-size:15px}.row>*{min-width:0}.hint{color:var(--hint);font-size:13px}.big{font-size:28px;font-weight:800;line-height:1.3}`
+  + `.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}:is(.lead,.hint,.box,.chips,.bar,input)+:is(.box,.chips,.bar,input){margin-top:12px}.chip{flex:none;min-height:34px;padding:6px 12px;border-radius:10px;background:rgba(255,255,255,.06);color:var(--hint);font-size:13px;font-weight:600}.chip.on{background:rgba(255,255,255,.16);color:#fff}`
+  + `.mark{display:inline-block;padding:3px 9px;border-radius:8px;background:rgba(255,255,255,.08);color:var(--hint);font-size:13px;font-weight:600}.mark.ok{background:rgba(154,134,245,.18);color:var(--goal-soft)}.mark.todo{background:rgba(255,159,10,.16);color:var(--todo)}`
+  + `.bar{height:8px;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.1)}.bar>i{display:block;height:100%;border-radius:4px;background:var(--goal)}`;
+// 컴포넌트의 스크립트가 쓰는 말. 밖으로는 높이, 간직할 값, 대화에 적을 말, 열 주소만 보낸다. 뒤의 셋은 사용자가 컴포넌트를 누르거나 적은 지 5초 안에만 보낸다.
+const TOOLS = `let hand=0;["pointerdown","pointerup","keydown","input","change"].forEach((type)=>addEventListener(type,({isTrusted})=>{if(isTrusted)hand=performance.now()},true));`
+  + `const tell=(value)=>parent.postMessage(value,"*"),held=(value)=>{if(hand&&performance.now()-hand<5000)tell(value)},keep=(value)=>held({keep:JSON.parse(JSON.stringify(value))}),say=(text)=>held({say:String(text)}),openUrl=(url)=>held({open:String(url)});`
+  + `new ResizeObserver(()=>tell({height:Math.ceil(document.body.getBoundingClientRect().height)})).observe(document.body);`;
+const json = (value) => JSON.stringify(value ?? null).replace(/</g, "\\u003c");
+// 대화가 쓴 HTML 조각과 컴포넌트. 바깥 요청을 막은 iframe에 그리고, 글씨와 색은 앱과 같게 준다. 스크립트(`script`)가 있으면 앱과 출처가 다른 iframe에서 실행해, 앱의 값과 저장 공간에 닿지 못하게 한다.
+// `keep(값)`은 사용자가 고른 값을 간직하고, `say(글)`은 대화에 적을 말을 건넨다. 주소는 `data`에 있는 것만 연다.
+export const sandbox = ({ html, height, description, script, data, kept }, { keep, say } = {}) => {
+  const root = getComputedStyle(document.documentElement), colors = [...COLORS.map((name) => `${name}:${root.getPropertyValue(name)}`), "--up:#ff5c5c", "--down:#5b9bff", "--goal:#9a86f5", "--goal-soft:#b9abfa", "--todo:#ffb340"].join(";");
+  const node = el("iframe", "sheet", { title: description ?? "" }), size = (px, most) => { node.style.height = `${Math.min(most, Math.max(script ? 1 : 80, px))}px`; };
+  node.setAttribute("sandbox", script ? "allow-scripts" : "");
+  size(height, 900);
+  node.srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'${script ? "; script-src 'unsafe-inline'" : ""}"><meta name="viewport" content="width=device-width">`
+    + `<style>:root{color-scheme:dark;${colors}}body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--text);word-break:keep-all}svg{display:block;max-height:100vh}${script ? `${KIT}body{display:flow-root;overflow:hidden}` : ""}</style><body>${html}`
+    + (script ? `<script>${TOOLS}const data=${json(data)},kept=${json(kept)};</script><script>{${script.replace(/<\/(script)/gi, "<\\/$1")}\n}</script>` : "");
+  if (!script) return node;
+  const known = json(data);
+  let seen = false, timer = 0;
+  const heard = ({ source, data: said }) => {
+    if (seen && !node.isConnected) return removeEventListener("message", heard);
+    if (!node.contentWindow || source !== node.contentWindow || typeof said !== "object" || !said) return;
+    seen = true;
+    if (Number.isFinite(said.height)) return size(said.height, TALLEST);
+    if ("keep" in said) { clearTimeout(timer); timer = setTimeout(() => keep?.(said.keep), SETTLE); }
+    else if (!navigator.userActivation?.isActive) return;
+    else if (typeof said.say === "string") say?.(said.say.slice(0, 300));
+    else if (typeof said.open === "string" && said.open.startsWith("https://") && known.includes(JSON.stringify(said.open))) open(said.open);
+  };
+  addEventListener("message", heard);
   return node;
 };
 
-// 화면의 뿌리 마디(`node`)와, 화면을 버릴 때 부르는 `stop()`을 돌려준다. 입력 요소는 `data`를 바로 바꾸고 `edit()`를 부른다. 서버에 알릴 단추를 누르면 `press(action, 단추의 글자)`를 부른다.
-export function surface(components, data, { edit, press }) {
+// 화면의 뿌리 마디(`node`)와, 화면을 버릴 때 부르는 `stop()`을 돌려준다. 입력 요소는 `data`를 바로 바꾸고 `edit()`를 부른다. 컴포넌트가 건넨 말은 `say(글)`로 보낸다. 서버에 알릴 단추를 누르면 `press(action, 단추의 글자)`를 부른다.
+export function surface(components, data, { edit, press, say }) {
   const parts = new Map(components.map((part) => [part.id, part])), watchers = [], views = [];
   const now = (value) => (value?.["@path"] === undefined ? value : read(data, value["@path"]));
   // 값이 데이터의 자리면 그 자리가 바뀔 때마다 `apply`를 다시 부른다.
@@ -223,7 +252,7 @@ export function surface(components, data, { edit, press }) {
       bind(max, (v) => { input.max = show(v); });
       return field(label, typing(value, input, show));
     },
-    Sheet: sandbox,
+    Sheet: (part) => sandbox(part, { say }),
     // 지도 아래에는 번호마다의 이름을 쓴다. 이름을 누르면 지도가 그 핀으로 옮긴다.
     Map: ({ pins, lines }) => {
       const node = el("div", "place-map"), names = el("ol"), light = (n) => [...names.children].forEach((row, i) => row.classList.toggle("on", i === n));
@@ -239,7 +268,7 @@ export function surface(components, data, { edit, press }) {
     },
     Part: ({ part, ...given }) => {
       const node = el("div");
-      views.push(partView(node, part, given));
+      views.push(partView(node, part, given, { say }));
       return node;
     },
   };

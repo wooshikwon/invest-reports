@@ -77,6 +77,7 @@ export function textMode(core, signal, turn) {
 
   // 보내고 아직 받지 못한 내 말과, 답을 기다리는 줄.
   const mine = el("div", "turn user"), wait = el("div", "turn agent wait", { innerHTML: "<i></i><span></span>" }), lost = el("div", "turn agent lost");
+  const jobs = new Map();     // 맡겨서 하고 있는 일의 번호 → 진행을 보이는 줄. 누르면 그 작업을 연다
   mine.append(el("div", "said"));
   let on = false, pinned = true, timer = 0;
   const draw = () => {
@@ -98,6 +99,14 @@ export function textMode(core, signal, turn) {
     if (run && !run.done && !run.lost && run.kind !== "open" && !here.some(({ who }) => who === "agent")) {
       wait.lastChild.textContent = run.state?.doing ?? "";
       want.push(wait);
+    }
+    jobs.forEach((node, id) => core.jobs.some((one) => one.id === id) || jobs.delete(id));
+    for (const { id, title, text } of core.jobs) {
+      if (!jobs.has(id)) jobs.set(id, el("button", "job-now", { type: "button", innerHTML: "<i></i><div><strong></strong><span></span></div>" })).get(id).addEventListener("click", () => { feelPress(); core.go({ job: id }); });
+      const node = jobs.get(id);
+      node.querySelector("strong").textContent = title;
+      node.querySelector("span").textContent = text || "곧 시작해요";
+      want.push(node);
     }
     if (run?.lost) {
       lost.replaceChildren(el("p", "note", { textContent: run.lost }));
@@ -141,6 +150,7 @@ export function textMode(core, signal, turn) {
   };
   return {
     voice: false, nodes: [box, brief], tools: [area, key], draw, spare: () => true,
+    fill: (text) => { area.value = text.slice(0, LONGEST); ready(); area.focus(); },
     enter: () => { on = true; pinned = true; tell(""); },
     leave: () => { on = false; area.blur(); clearTimeout(timer); },
     hide: () => {},
