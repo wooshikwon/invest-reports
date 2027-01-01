@@ -1,0 +1,22 @@
+/* 지도 한 장(`map.ts`). 작은 지도는 놓인 상자의 폭을 채우고, 크게 보면(`full`) 화면을 덮고 아래에 핀마다의 카드를 옆으로 넘긴다. 핀의 보라색은 고른 곳에만 쓴다. */
+.map { position: relative; height: 236px; overflow: hidden; background: #15191f; }
+.map .view { position: absolute; inset: 0; font: inherit; }
+.map .wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--hint); font-size: 13px; }
+.map .grow { position: absolute; z-index: 2; top: 12px; right: 12px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; background: rgba(23, 23, 25, .82); color: var(--text); cursor: pointer; }
+.map .grow svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.map .cards { display: none; }
+.map .pin { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: #d9d9de; color: #171719; font: 700 13px/1 -apple-system, BlinkMacSystemFont, "Noto Sans KR", sans-serif; cursor: pointer; }
+.map .pin.on { z-index: 3; width: 34px; height: 34px; background: #9a86f5; color: #fff; font-size: 15px; }
+.map.full { position: fixed; inset: 0; z-index: 20; height: auto; margin: 0; }
+.map.full .grow { top: calc(14px + var(--top-inset)); }
+.map.full .cards { position: absolute; z-index: 2; left: 0; right: 0; bottom: calc(20px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); display: flex; gap: 8px; padding: 0 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.map .cards button { flex: 0 0 240px; scroll-snap-align: center; padding: 12px 14px; border: 1px solid transparent; border-radius: 14px; background: rgba(35, 35, 38, .94); color: var(--text); font: inherit; line-height: 1.4; text-align: left; cursor: pointer; }
+.map .cards .on { border-color: #9a86f5; }
+.map .cards small { display: block; color: var(--hint); font-size: 13px; }
+.map .cards small:empty { display: none; }
+.map .cards strong { font-size: 15px; }
+:root:has(.map.full) { overflow: hidden; }
+/* 지도 자료의 출처 표기. */
+.map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { padding: 0 6px; background: rgba(23, 23, 25, .6); color: var(--hint); font-size: 9px; line-height: 1.7; }
+.map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib a { color: inherit; }
+.map.full .maplibregl-ctrl-bottom-right { bottom: calc(104px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); }

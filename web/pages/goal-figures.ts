@@ -73,7 +73,7 @@ const SHORT = {
     return [pace(one) || dday(left), bar(total / target, plan == null ? null : plan / target), isTime(unit) || text.length > LONG ? `${Math.floor(total / target * 100)}%` : text];
   },
 };
-// 홈의 목표 절. 진행 중인 목표를 앞에서 세 개까지 한 줄씩 쓴다. 진행 중인 목표가 없으면 절을 두지 않는다. 줄을 누르면 목표 페이지에서 그 목표를 펼친다.
+// 홈의 목표 절. 진행 중인 목표를 앞에서 세 개까지 한 줄씩 쓴다. 진행 중인 목표가 없으면 절을 두지 않는다. 줄을 누르면 목표 페이지에서 그 목표의 쪽을 연다.
 const ROWS = 3;
 export const goalRows = (goals = []) => {
   const open = goals.filter(({ state }) => state === "open").slice(0, ROWS);

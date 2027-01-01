@@ -1,0 +1,6 @@
+/* 문서를 고치거나 만들어 달라는 말을 적는 상자(`ask-sheet.ts`). 틀은 메모 상자와 같다(`home-view.css`). */
+.ask-sheet .quote { align-self: flex-start; margin: 0 0 10px; padding: 5px 11px; border-radius: 9px; background: rgba(154, 134, 245, .18); color: #b9abfa; font-size: 13px; font-weight: 600; line-height: 1.5; }
+.ask-sheet textarea { flex: 0 1 110px; }
+.ask-sheet .hints { display: flex; flex: none; flex-wrap: wrap; gap: 8px; margin: 12px 0 2px; }
+.ask-sheet .hints button { min-height: 34px; padding: 6px 12px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, .08); color: var(--hint); font: inherit; font-size: 13px; cursor: pointer; }
+.ask-sheet .send:disabled { opacity: .4; }

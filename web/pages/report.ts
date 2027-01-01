@@ -134,7 +134,7 @@ function reportPage(body, listing, cards, history, given) {
       document.querySelector("nav.jump")?.remove();
       turn = jump(shown, names);
       toLife = () => turn(names.indexOf(LIFE));
-      toGoal = (id) => { const at = names.indexOf(GOAL), card = shown[at].pick(id); turn(at, card?.previousElementSibling?.matches(".goal") ? card : null); };
+      toGoal = (id) => { const at = names.indexOf(GOAL); turn(at, shown[at].pick(id) ?? null); };
       toCalendar = head?.pick ? (day) => { turn(shown.indexOf(page), head); head.pick(day); } : null;
       turn(Math.max(0, names.indexOf(name)), null, still);
     };
@@ -255,7 +255,7 @@ export const ICON_MOTIONS = {
     { transform: "translate(0px, 0px) rotate(-360deg)" },
   ], { duration: 1500 })),
 };
-// `turn(i, head, still)`은 i번 페이지를 연다. `toCalendar(day)`는 시장 페이지 지수 탭의 이벤트 캘린더에서 거래일 `day`의 장을 연다. `toLife()`는 라이프 페이지를, `toGoal(id)`는 목표 페이지를 열고 그 목표를 펼친다.
+// `turn(i, head, still)`은 i번 페이지를 연다. `toCalendar(day)`는 시장 페이지 지수 탭의 이벤트 캘린더에서 거래일 `day`의 장을 연다. `toLife()`는 라이프 페이지를, `toGoal(id)`는 목표 페이지에서 그 목표의 쪽을 연다.
 // 넷 다 리포트 화면에서만 만든다.
 export let turn = null, toCalendar = null, toLife = null, toGoal = null;
 const unturn = () => { turn = toCalendar = toLife = toGoal = null; };

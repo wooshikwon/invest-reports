@@ -51,5 +51,10 @@ export function chatPage(page, { signal, mode, id, state, talk, deny }) {
   room();
   enter(mode, true);
   core.talk = talk;
-  core.send({ kind: "open" }, { id, state });
+  const { ask } = history.state || {};
+  core.send({ kind: "open" }, { id, state }).then(() => {
+    if (!ask || signal.aborted || core.busy()) return;
+    history.replaceState({ ...history.state, ask: undefined }, "");
+    core.send({ kind: "say", text: ask }, { text: ask });
+  });
 }

@@ -69,6 +69,16 @@ const write = (data, path, value) => {
 const FLEX = { start: "flex-start", end: "flex-end", center: "center", stretch: "stretch", spaceBetween: "space-between", spaceAround: "space-around", spaceEvenly: "space-evenly" };
 const FIT = { scaleDown: "scale-down" };
 const COLORS = ["--bg", "--text", "--hint", "--dim", "--accent", "--line", "--soft"];
+// 대화가 쓴 HTML 조각. 스크립트와 바깥 요청을 막은 iframe에 그리고, 글씨와 색은 앱과 같게 준다.
+export const sandbox = ({ html, height, description }) => {
+  const root = getComputedStyle(document.documentElement), colors = [...COLORS.map((name) => `${name}:${root.getPropertyValue(name)}`), "--up:#ff5c5c", "--down:#5b9bff"].join(";");
+  const node = el("iframe", "sheet", { title: description ?? "" });
+  node.setAttribute("sandbox", "");
+  node.style.height = `${Math.min(900, Math.max(80, height))}px`;
+  node.srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width">`
+    + `<style>:root{color-scheme:dark;${colors}}body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--text);word-break:keep-all}svg{display:block;max-height:100vh}</style><body>${html}`;
+  return node;
+};
 
 // 화면의 뿌리 마디를 돌려준다. 입력 요소는 `data`를 바로 바꾸고 `edit()`를 부른다. 서버에 알릴 단추를 누르면 `press(action, 단추의 글자)`를 부른다.
 export function surface(components, data, { edit, press }) {
@@ -211,15 +221,7 @@ export function surface(components, data, { edit, press }) {
       bind(max, (v) => { input.max = show(v); });
       return field(label, typing(value, input, show));
     },
-    Sheet: ({ html, height, description }) => {
-      const root = getComputedStyle(document.documentElement), colors = [...COLORS.map((name) => `${name}:${root.getPropertyValue(name)}`), "--up:#ff5c5c", "--down:#5b9bff"].join(";");
-      const node = el("iframe", "sheet", { title: description ?? "" });
-      node.setAttribute("sandbox", "");
-      node.style.height = `${Math.min(900, Math.max(80, height))}px`;
-      node.srcdoc = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width">`
-        + `<style>:root{color-scheme:dark;${colors}}body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--text);word-break:keep-all}svg{display:block;max-height:100vh}</style><body>${html}`;
-      return node;
-    },
+    Sheet: sandbox,
   };
   function make(id) {
     const part = parts.get(id), node = draw[part.component](part);

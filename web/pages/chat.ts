@@ -12,7 +12,8 @@ export function mount(root, { signal, talk }) {
   document.getElementById("issue-bar").textContent = title;
   const page = Object.assign(document.createElement("div"), { className: "chat-page" });
   root.replaceChildren(page);
-  const mode = chatMode(), id = crypto.randomUUID(), status = (text, more = "") => { page.innerHTML = `<p class="status">${text}</p>${more}`; };
+  // 다른 화면이 보낼 말을 기록에 적어 열었으면(`ask`) 글 모드로 열고, 조각이 그 말을 한 번 보낸다.
+  const mode = history.state?.ask ? "text" : chatMode(), id = crypto.randomUUID(), status = (text, more = "") => { page.innerHTML = `<p class="status">${text}</p>${more}`; };
   const failed = (text) => status(text, '<div class="news-box"><button type="button" class="more" data-retry>다시 시도</button></div>');
   // 조각을 받지 못했으면 문서를 다시 연다. 새 판을 게시한 뒤에는 앞 문서가 아는 조각의 파일이 없다.
   let retry = () => load();

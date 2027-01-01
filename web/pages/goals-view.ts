@@ -1,15 +1,24 @@
 // @ts-nocheck
 import "./goals-view.css";
 import { CARET, CHECK, assetRow, assetText } from "./asset-view";
+import { askSheet } from "./ask-sheet";
 import { GOAL } from "../shared/account";
 import { briefText, briefs } from "./brief";
 import { amount, bar, cells, dayText, dday, isTime, lineChart, pace, planned, shortDay } from "./goal-figures";
 import { STEP, confirming, more, rows, sender, seoulToday } from "./home-view";
-import { toast } from "../shared/motion";
-import { life } from "../shared/route";
+import { budgetSum, unbooked, won } from "./parts";
+import { slider, toast } from "../shared/motion";
+import { descend, life } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 목표 조각. 목표 페이지의 글씨와 그림은 모두 이 파일과 홈의 목표 절이 함께 쓰는 그림(`goal-figures.ts`)에 있고, 공개 화면(`goals.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
-// 목표와 지표의 값, 할 일의 상태는 claude-svr의 home-agent가 정하고, 이 파일은 받은 값을 그리고 체크와 적은 값, 마침과 그만둠, 지우기를 보낸다. 목표는 대화에서 만든다.
+// 목표와 지표의 값, 할 일의 상태는 claude-svr의 home-agent가 정하고, 이 파일은 받은 값을 그리고 체크와 적은 값, 마침과 그만둠, 지우기를 보낸다. 목표와 문서는 대화에서 만든다.
+// 요약 카드 아래의 이름 탭으로 쪽을 넘긴다. 첫 쪽(`전체`)은 모든 목표에서 이번 주에 할 일과 목표마다의 한 줄을, 다음 쪽부터는 목표 하나의 지표, 할 일, 문서를 보인다. 더 볼 것은 그 자리에서 펼친다.
+const DOC = {
+  map: "M9 4 3.5 6.5v13L9 17l6 2.5 5.5-2.5V4L15 6.5 9 4ZM9 4v13M15 6.5v13", food: "M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 3c-2 1.5-2.5 4-2.5 7H17m0-7v18", plane: "M21 4 3 11.5l6 2.5m12-10-5 16-7-6m12-10L9 14v5l3-2.7",
+  coin: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM8 9.5l1.7 5 2.3-5 2.3 5 1.7-5M7.5 12h9", swap: "M4 8h14l-3.5-3.5M20 16H6l3.5 3.5", list: "M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1", book: "M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3v-12ZM5 16.5a3 3 0 0 1 3-3h11",
+  run: "M14.5 5.5h.1M8 10l4-2 3 3 3 .5M12 8l-2 5 4 2.5-1 5M10 13l-2 3.5-4 .5", bag: "M5 8h14l-1 12H6L5 8ZM9 8V6.5a3 3 0 0 1 6 0V8", home: "M4 11.5 12 4.5l8 7M6.5 10v9.5h11V10", star: "M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9 12 4Z", info: "M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 11v5M12 8v.1", plus: "M12 5v14M5 12h14",
+};
+const docIcon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${DOC[name] || DOC.list}"/></svg>`;
 const KIND = { steady: "꾸준히", finish: "끝내기", record: "기록", pile: "쌓기" }, CLOSED = { done: "마침", quit: "그만둠" };
 const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 const TRASH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 4.4h10.4M6.2 4.4V3a.8.8 0 0 1 .8-.8h2a.8.8 0 0 1 .8.8v1.4M4.2 4.4l.5 8.2a1.1 1.1 0 0 0 1.1 1h4.4a1.1 1.1 0 0 0 1.1-1l.5-8.2M6.7 7v4M9.3 7v4"/></svg>';
@@ -46,18 +55,30 @@ const VALUE = {
 };
 const remain = ({ last, left }) => (left == null ? "" : left > 0 ? `${dayText(last)}까지 ${left}일 남았어요` : left ? `기한이 ${-left}일 지났어요` : "오늘까지예요");
 const upNext = ({ title, date }) => `다음: ${title}, ${dayText(date)}`;
-// 그림 아래의 글씨. 이름 오른쪽에 남은 날을 쓰지 않는 지표에는 남은 날을 함께 쓴다. 쌓기와 꾸준히의 남은 날은 펼쳤을 때만 쓴다.
+// 그림 아래의 글씨. 이름 오른쪽에 남은 날을 쓰지 않는 지표에는 남은 날을 함께 쓴다.
 const FOOT = {
-  steady: (one, goal, opened) => ["채운 칸은 한 날, 빈 칸은 하지 않은 날이에요", opened && remain(goal)],
+  steady: (one, goal) => ["채운 칸은 한 날, 빈 칸은 하지 않은 날이에요", remain(goal)],
   finish: ({ next, total }, { tasks, state }) => [next ? upNext(next) : isOpen({ state }) && tasks.some((task) => task.state === "missed") && "기한이 지난 할 일이 남았어요", !total && isOpen({ state }) && "할 일은 대화에서 더할 수 있어요"],
   record: (one, goal) => [remain(goal)],
-  pile: ({ plan, unit }, goal, opened) => [plan != null && `흰 선은 ${isOpen(goal) ? "오늘" : "끝낸 날"}까지 계획한 ${amount(planned(plan), unit)}이에요`, opened && remain(goal)],
+  pile: ({ plan, unit }, goal) => [plan != null && `흰 선은 ${isOpen(goal) ? "오늘" : "끝낸 날"}까지 계획한 ${amount(planned(plan), unit)}이에요`, remain(goal)],
 };
-// 할 일 한 줄. 이름 아래에 할 날과 시각을, 되풀이하는 일은 규칙과 시각을 쓴다. 체크할 수 있는 일은 줄을 눌러 체크한다. 끝난 목표의 할 일은 누르지 못한다.
-const task = ({ id, title, date, time, rule, state }, open) => {
-  const when = [rule || (date && dayText(date)), time].filter(Boolean).join(" "), tail = state === "missed" ? (open ? "지남" : "안 함") : "", on = state === "done" ? " on" : "";
-  const text = `<div><strong>${assetText(title)}</strong><small>${[assetText(when), tail && `<em>${tail}</em>`].filter(Boolean).join(" ")}</small></div>`;
-  return open && state ? `<div class="asset-item goal-task${on}" role="checkbox" tabindex="0" aria-checked="${!!on}" data-task="${id}">${text}${CHECK}</div>` : `<div class="asset-item goal-task still${on}">${text}${on && CHECK}</div>`;
+// 그 할 일로 예약하는 장소가 든 문서와 장소의 번호. 장소 카드가 있는 문서, 동선, 대안의 순서로 찾는다.
+const linked = ({ pages = [], spots = {}, slots = {} }, id) => {
+  const spot = Object.keys(spots).find((key) => spots[key].task === id);
+  if (spot === undefined) return null;
+  const has = (one) => one.spot === +spot || slots[one.slot]?.spots.includes(+spot);
+  const held = { spots: ({ groups }) => groups.some(({ items }) => items.some(has)), days: ({ days }) => days.some(({ stops }) => stops.some(has)), choice: has };
+  const doc = Object.keys(held).map((kind) => pages.find(({ parts }) => parts.some((part) => part.kind === kind && held[kind](part)))).find(Boolean);
+  return doc ? { id: doc.id, name: doc.name, spot: +spot } : null;
+};
+// 할 일 한 줄. 이름 아래에 할 날과 시각을, 되풀이하는 일은 규칙과 시각을 쓴다. `from`은 여러 목표의 할 일을 모은 목록에서 날짜 뒤에 쓰는 목표 이름이다. 체크할 수 있는 일은 줄을 눌러 체크한다.
+// 할 일로 예약하는 장소가 문서에 있으면 왼쪽 동그라미로 체크하고, 글을 누르면 그 문서를 연다. 끝난 목표의 할 일은 누르지 못한다.
+const task = (goal, { id, title, date, time, rule, state }, from = "") => {
+  const open = isOpen(goal), can = open && !!state, doc = open && linked(goal, id), on = state === "done" ? " on" : "", when = [rule || (date && dayText(date)), time].filter(Boolean).join(" "), tail = state === "missed" ? (open ? "지남" : "안 함") : "";
+  const words = [[assetText(when), tail && `<em>${tail}</em>`].filter(Boolean).join(" "), from && assetText(from)].filter(Boolean).join(" · "), text = `<span class="words"><strong>${assetText(title)}</strong><small>${words}</small></span>`, check = `data-task="${id}" role="checkbox" aria-checked="${!!on}"`;
+  const label = assetText(title).replaceAll('"', "&quot;");
+  if (!doc) return `<div class="goal-task${on}${can ? "" : " still"}" data-goal="${goal.id}"${can ? ` ${check} tabindex="0"` : ""}><span class="tick">${can || on ? CHECK : ""}</span>${text}</div>`;
+  return `<div class="goal-task${on}${can ? "" : " still"}" data-goal="${goal.id}">${can ? `<button type="button" class="tick" ${check} aria-label="${label}">${CHECK}</button>` : `<span class="tick">${on && CHECK}</span>`}<button type="button" class="go" data-doc="${doc.id}" data-spot="${doc.spot}">${text}<span class="pill">${assetText(doc.name)}</span></button></div>`;
 };
 // 지난 기록의 줄. 기록과 쌓기는 날짜마다의 값을 늦은 것부터 쓰고, 진행 중인 목표에서는 누르면 고친다. 꾸준히는 지난주부터 주마다 한 날수를 쓴다.
 const history = (one, open) => (writes(one)
@@ -142,99 +163,191 @@ const valueSheet = (one, day, act) => {
   room();
 };
 
-// 목표 페이지(`page`)를 그리는 함수(`fill`)와 목표 하나를 펼치는 함수(`pick`)를 돌려준다. `goals.ts`가 홈 값(`data`)으로 `fill`을 부른다. `feed.act(body)`는 요청을 서버에 보낸다.
+// 지표가 목표에 얼마나 왔는지의 비율. 견줄 목표값이 없으면 `null`이다.
+const SHARE = {
+  steady: ({ weeks, times }) => weeks.at(-1).count / times,
+  finish: ({ total, done }) => (total ? done / total : null),
+  record: ({ values, target }) => { const [first, last] = [values[0]?.value, values.at(-1)?.value]; return target == null || first == null ? null : first === target ? 1 : Math.max(0, (last - first) / (target - first)); },
+  pile: ({ total, target }) => total / target,
+};
+// 문서 칸의 아래 글. 정하지 않은 것(`ask`)이 먼저이고, 없으면 적어 둔 상태나 맨 앞 부품에서 센 값을 쓴다. 사용자가 할 일이 남은 글은 주황으로 쓴다.
+const COUNT = {
+  days: ({ days }) => { const [from, to] = [days[0].date, days.at(-1).date]; return from === to ? shortDay(from) : `${shortDay(from)}~${from.slice(0, 7) === to.slice(0, 7) ? +to.slice(8) : shortDay(to)}`; },
+  spots: (part, goal) => { const left = unbooked(part, goal).length; return left ? `<b>예약 ${left}곳 남음</b>` : `${part.groups.reduce((n, { items }) => n + items.length, 0)}곳`; },
+  budget: (part, goal) => won(budgetSum(part, goal).sum),
+  checks: ({ items }) => `${items.filter(({ done }) => done).length}/${items.length}`,
+};
+const told = ({ ask, state, parts, checked }, goal) => (ask ? `<b>${assetText(ask)}</b>` : state ? assetText(state) : parts[0] && COUNT[parts[0].kind]?.(parts[0], goal) || (checked ? `${shortDay(checked)} 확인` : ""));
+const tiles = (goal) => `<div class="goal-docs">${(goal.pages || []).map((doc) => `<button type="button" data-doc="${doc.id}">${docIcon(doc.icon)}<strong>${assetText(doc.name)}</strong><small>${told(doc, goal)}</small></button>`).join("")}${isOpen(goal) ? `<button type="button" class="new">${docIcon("plus")}<strong>더하기</strong></button>` : ""}</div>`;
+
+// 보던 목표의 번호. 문서를 보고 돌아오면 그 목표의 쪽을 다시 연다. 처음에는 `null`이고, 0은 `전체` 쪽이다.
+let seen = null;
+// 목표 페이지(`page`)를 그리는 함수(`fill`)와 목표 하나의 쪽을 여는 함수(`pick`)를 돌려준다. `goals.ts`가 홈 값(`data`)으로 `fill`을 부른다. `feed.act(body)`는 요청을 서버에 보낸다.
 export function goalPage(page, feed) {
-  // 펼친 목표(`id`)와 거기서 고른 지표(`measure`)와 목록(`pane`), 보이는 줄 수(`count`), 끝난 목표를 펼쳤는지(`past`)는 기기에 남기지 않는다. 목표는 한 번에 하나만 펼친다.
-  const FEW = 5, send = sender(feed.act), view = { id: 0, measure: 0, pane: "", count: FEW, past: false };
-  let last = null;
-  const goalOf = (id) => last.data.goals.find((goal) => goal.id === id), cardOf = (id) => page.querySelector(`.goal[data-goal="${id}"]`);
-  const shownOf = (goal) => goal.measures.find((one) => one.id === view.measure) || goal.measures[0];
-  const unfold = (id) => Object.assign(view, { id, measure: 0, pane: "", count: FEW });
-  // 펼친 자리. 할 일과 지난 기록이 모두 있으면 탭으로 나눠 한 목록만 보인다. 기록과 쌓기는 목록 제목 오른쪽의 더하기 단추로 값을 적는다.
-  const body = (goal, one) => {
-    const open = isOpen(goal), past = history(one, open), lists = { ...(goal.tasks.length && { "할 일": goal.tasks.map((item) => task(item, open)) }), ...((past.length || open && writes(one)) && { "지난 기록": past }) }, names = Object.keys(lists);
-    const name = names.includes(view.pane) ? view.pane : names[0], list = lists[name];
-    const head = names.length > 1 ? `<div class="tabs panes">${names.map((title) => `<button type="button" data-pane="${title}"${title === name ? ' class="on"' : ""} aria-pressed="${title === name}">${title}</button>`).join("")}</div>` : `<mark>${name}</mark>`;
-    return `<div class="goal-more">${name ? `<div class="head">${head}${name !== "할 일" && open && writes(one) ? `<button type="button" class="write" aria-label="기록 적기">${PLUS}</button>` : ""}</div>${list.length ? rows(list.slice(0, view.count)) + more(list, "count", view.count) : '<div class="empty">아직 기록이 없어요</div>'}` : ""}`
-      + `<div class="ends">${open ? `<button type="button" data-state="quit">${CLOSED.quit}</button><button type="button" data-state="done"${one.reached && one.kind !== "steady" ? ' class="on"' : ""}>${CLOSED.done}</button>` : '<button type="button" data-state="open">다시 하기</button>'}<button type="button" class="remove" aria-label="목표 지우기">${TRASH}</button></div></div>`;
+  // 목록은 `FEW`개까지 보이고, 숨길 것이 `SPARE`개보다 적으면 모두 보인다. 고른 지표(`measure`)와 펼친 자리(`open`), 지난 기록의 줄 수(`count`), 펼친 끝난 목표(`past`)는 기기에 남기지 않는다.
+  const FEW = 5, SPARE = 3, send = sender(feed.act), view = { measure: {}, open: {}, count: {}, past: 0 };
+  let last = null, box = null, order = "", at = 0;
+  page.innerHTML = '<div class="goal-brief"></div><div class="name-tabs" role="tablist"></div><div class="goal-none"></div>';
+  const [top, tabs, none] = page.children;
+  const goalOf = (id) => last.data.goals.find((goal) => goal.id === id), opened = () => last.data.goals.filter(isOpen);
+  const shownOf = (goal) => goal.measures.find((one) => one.id === view.measure[goal.id]) || goal.measures[0];
+  const sub = (text, tail = "") => `<div class="goal-sub"><span>${text}</span>${tail}</div>`;
+  const fold = (key, text, tail = "") => `<div class="goal-sub"><button type="button" class="fold" data-open="${key}" aria-expanded="${!!view.open[key]}">${text}${CARET}</button>${tail}</div>`;
+  const box5 = (key, list, empty) => {
+    const hidden = list.length - FEW, some = hidden >= SPARE && !view.open[key] ? list.slice(0, FEW) : list;
+    return `<div class="goal-box">${some.join("") || `<p class="none">${empty}</p>`}${hidden >= SPARE ? `<button type="button" class="unfold" data-open="${key}" aria-expanded="${!!view.open[key]}">${view.open[key] ? "접기" : `${hidden}개 더 보기`}${CARET}</button>` : ""}</div>`;
   };
-  // 목표 카드. 접은 카드는 대표 지표를 보이고, 끝난 목표는 이름과 끝난 날만 보인다. 펼친 카드는 지표가 여럿이면 탭으로 고른 지표를 보인다.
-  const card = (goal, today) => {
-    const opened = view.id === goal.id, open = isOpen(goal), one = opened ? shownOf(goal) : goal.measures[0], many = opened && goal.measures.length > 1, foot = FOOT[one.kind](one, goal, opened).filter(Boolean);
-    const side = open ? SIDE[one.kind](one, goal) : `${dayText(goal.closed)} ${CLOSED[goal.state]}`;
-    return `<section class="goal${opened ? " open" : ""}" data-goal="${goal.id}"><div class="goal-face">${open && !many ? `<p class="goal-kind">${named(one)}</p>` : ""}`
-      + `<button type="button" class="goal-name" aria-expanded="${opened}"><strong>${assetText(goal.name)}</strong><span>${assetText(side)}</span>${CARET}</button>`
+  // 목표의 지표. 지표가 여럿이면 탭으로 고른다.
+  const face = (goal, one, today) => {
+    const open = isOpen(goal), many = goal.measures.length > 1;
+    return `<div class="goal-face">${many ? "" : `<p class="goal-kind">${named(one)}</p>`}<div class="goal-name"><strong>${assetText(goal.name)}</strong><span>${assetText(open ? SIDE[one.kind](one, goal) : `${dayText(goal.closed)} ${CLOSED[goal.state]}`)}</span></div>`
       + (many ? `<div class="tabs kinds">${goal.measures.map((item) => `<button type="button" data-measure="${item.id}"${item === one ? ' class="on"' : ""} aria-pressed="${item === one}">${named(item)}</button>`).join("")}</div>` : "")
-      + (open || opened ? `<p class="goal-value">${VALUE[one.kind](one, goal)}</p>${FIGURE[one.kind](one, goal, today)}${foot.map((text) => `<p class="goal-foot">${assetText(text)}</p>`).join("")}` : "") + `</div>${opened ? body(goal, one) : ""}</section>`;
+      + `<p class="goal-value">${VALUE[one.kind](one, goal)}</p>${FIGURE[one.kind](one, goal, today)}${FOOT[one.kind](one, goal).filter(Boolean).map((text) => `<p class="goal-foot">${assetText(text)}</p>`).join("")}</div>`;
+  };
+  // 목표 하나의 쪽. 지난 기록은 접어 두고, 할 일이 없는 목표에서는 펼쳐 둔다. 기록과 쌓기는 지난 기록의 오른쪽 더하기 단추로 값을 적는다.
+  const single = (goal, today) => {
+    const open = isOpen(goal), one = shownOf(goal), past = history(one, open), log = `log${goal.id}`, left = goal.tasks.filter(({ state }) => state !== "done"), done = goal.tasks.filter(({ state }) => state === "done"), count = view.count[goal.id] ?? FEW;
+    view.open[log] ??= !goal.tasks.length && writes(one);
+    return face(goal, one, today)
+      + (past.length || open && writes(one) ? fold(log, `지난 기록${past.length ? ` ${past.length}` : ""}`, open && writes(one) ? `<button type="button" class="write" aria-label="기록 적기">${PLUS}</button>` : "") + (view.open[log] ? `<div class="goal-log">${past.length ? rows(past.slice(0, count)) + more(past, "count", count) : '<div class="empty">아직 기록이 없어요</div>'}</div>` : "") : "")
+      + (goal.tasks.length ? sub("할 일") + box5(`left${goal.id}`, left.map((item) => task(goal, item)), "할 일을 모두 마쳤어요") : "")
+      + (done.length ? fold(`done${goal.id}`, `끝낸 일 ${done.length}`) + (view.open[`done${goal.id}`] ? `<div class="goal-box">${done.map((item) => task(goal, item)).join("")}</div>` : "") : "")
+      + (goal.pages && (open || goal.pages.length) ? sub("문서") + tiles(goal) : "")
+      + `<div class="ends">${open ? `<button type="button" data-state="quit">${CLOSED.quit}</button><button type="button" data-state="done"${one.reached && one.kind !== "steady" ? ' class="on"' : ""}>${CLOSED.done}</button>` : '<button type="button" data-state="open">다시 하기</button>'}<button type="button" class="remove" aria-label="목표 지우기">${TRASH}</button></div>`;
+  };
+  // 목표 한 줄. 이름과 값, 다음 할 일, 얇은 막대를 쓴다.
+  const row = (goal) => {
+    const [one] = goal.measures, share = SHARE[one.kind](one), next = goal.tasks.find(({ state }) => state !== "done" && state !== "missed");
+    return `<button type="button" class="goal-row" data-turn="${goal.id}"><strong>${assetText(goal.name)}</strong><span class="value">${VALUE[one.kind](one, goal)}</span><small>${assetText(next ? upNext(next) : goal.tasks.length ? "할 일을 모두 마쳤어요" : SIDE[one.kind](one, goal) || named(one))}</small>${share == null ? "" : bar(share)}</button>`;
+  };
+  const board = (open, past, today) => {
+    const until = later(today, (7 - new Date(today).getUTCDay()) % 7), soon = open.flatMap((goal) => goal.tasks.filter(({ state, date }) => state !== "done" && date && date <= until).map((item) => [goal, item])).sort(([, a], [, b]) => (a.date + (a.time || "99")).localeCompare(b.date + (b.time || "99")));
+    return (open.length ? sub("이번 주에 할 일") + box5("soon", soon.map(([goal, item]) => task(goal, item, goal.name)), "이번 주에 할 일이 없어요") + sub("진행 중인 목표") + `<div class="goal-box">${open.map(row).join("")}</div>` : `<div class="empty">${past.length ? "" : "아직 목표가 없어요<br>"}이루고 싶은 일을 대화에서 말하면 여기에 만들어요</div>`)
+      + (past.length ? fold("past", `끝난 목표 ${past.length}`) + (view.open.past ? `<div class="goal-box">${past.map((goal) => `<button type="button" class="goal-closed" data-past="${goal.id}" aria-expanded="${view.past === goal.id}"><strong>${assetText(goal.name)}</strong><span>${dayText(goal.closed)} ${CLOSED[goal.state]}</span>${CARET}</button>${view.past === goal.id ? `<section class="goal past" data-goal="${goal.id}">${single(goal, today)}</section>` : ""}`).join("")}</div>` : "") : "");
+  };
+  const mark = (i) => {
+    at = i;
+    if (!tabs.children[i]) return;
+    seen = i ? opened()[i - 1]?.id ?? 0 : 0;
+    [...tabs.children].forEach((tab, n) => { tab.classList.toggle("on", n === i); tab.setAttribute("aria-selected", n === i); });
+    [...box?.querySelectorAll(".slide") ?? []].forEach((slide, n) => { slide.inert = n !== i; });
+    const on = tabs.children[i];
+    tabs.scrollTo({ left: on.offsetLeft - (tabs.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
   };
   const brief = briefs(page, GOAL, () => draw());
+  const put = (node, html) => { if (node.held !== html) { node.held = html; node.innerHTML = html; } };
+  // 쪽의 묶음은 진행 중인 목표가 바뀔 때만 새로 만들고, 나머지는 쪽 안의 글만 바꿔 보던 쪽과 펼친 자리를 지킨다.
   const draw = () => {
-    const { data } = last, today = seoulToday(), y = scrollY, open = data.goals.filter(isOpen), past = data.goals.filter((goal) => !isOpen(goal)), list = (some) => some.map((goal) => card(goal, today)).join("");
-    const told = data.digests?.goals;
-    page.innerHTML = `${brief(told && { name: "goals", title: "목표 요약", at: told.at, lead: told.lead, more: briefText(told.text) })}${data.goals.length ? "<h2>진행 중</h2>" : ""}${list(open) || `<div class="empty">${past.length ? "" : "아직 목표가 없어요<br>"}이루고 싶은 일을 대화에서 말하면 여기에 만들어요</div>`}`
-      + (past.length ? `<h2><button type="button" class="goal-past" aria-expanded="${view.past}">끝난 목표 ${past.length}${CARET}</button></h2>${view.past ? list(past) : ""}` : "");
+    const { data } = last, today = seoulToday(), y = scrollY, open = opened(), past = data.goals.filter((goal) => !isOpen(goal)), digest = data.digests?.goals, now = JSON.stringify(open.map(({ id, name }) => [id, name]));
+    const card = brief(digest && { name: "goals", title: "목표 요약", at: digest.at, lead: digest.lead, more: briefText(digest.text) });
+    if (!!card !== !!top.firstChild || top.held !== card) { top.held = card; top.innerHTML = card; }
+    if (now !== order || !box) {
+      order = now;
+      // 진행 중인 목표가 하나면 그 목표의 쪽부터 연다.
+      const start = seen == null ? +(open.length === 1) : Math.max(0, open.findIndex(({ id }) => id === seen) + 1);
+      box?.remove();
+      box = null;
+      tabs.hidden = !open.length;
+      tabs.innerHTML = open.length ? ["전체", ...open.map(({ name }) => assetText(name))].map((name) => `<button type="button" role="tab">${name}</button>`).join("") : "";
+      const sides = [null, ...open].map((goal) => Object.assign(document.createElement("section"), { className: goal ? "goal" : "goal-board" }));
+      open.forEach((goal, n) => (sides[n + 1].dataset.goal = goal.id));
+      fillIn(sides, open, past, today);
+      box = slider(sides.map((side) => [side]), none, { fit: true, start, change: mark, feel: true, name: "goal-pages" });
+      mark(start);
+    } else fillIn([...box.querySelectorAll(".slide > section")], open, past, today);
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
   };
-  // 요청을 보내는 동안 그 카드의 단추를 막고, 답을 받으면 서버에 적힌 값으로 다시 그린다. 처리했으면 `true`를 돌려준다.
+  const fillIn = (sides, open, past, today) => sides.forEach((side, n) => put(side, n ? single(open[n - 1], today) : board(open, past, today)));
+  const go = (i, still) => { mark(i); box.go(i, still); };
+  // 요청을 보내는 동안 그 목표의 단추를 막고, 답을 받으면 서버에 적힌 값으로 다시 그린다. 처리했으면 `true`를 돌려준다.
   const ask = (id, request) => {
-    cardOf(id).querySelectorAll(".ends button").forEach((button) => (button.disabled = true));
-    return send({ action: "goal", id, ...request }).then((heard) => { draw(); return heard === true; });
+    const buttons = [...page.querySelectorAll(`.goal[data-goal="${id}"] .ends button`)];
+    buttons.forEach((button) => (button.disabled = true));
+    return send({ action: "goal", id, ...request }).then((heard) => { buttons.forEach((button) => (button.disabled = false)); draw(); return heard === true; });
   };
-  // 마치거나 그만둔 목표는 끝난 목표를 펼쳐 그 자리에서 보인다. 되돌린 목표도 옮겨 간 자리에서 보인다.
+  // 마치거나 그만둔 목표는 `전체` 쪽의 끝난 목표를 펼쳐 보이고, 되돌린 목표는 그 목표의 쪽을 연다.
   const close = (id, state) => ask(id, { do: "edit", state }).then((done) => {
     if (!done) return;
-    view.past ||= state !== "open";
-    unfold(0);
+    view.past = state === "open" ? 0 : id;
+    view.open.past ||= state !== "open";
     draw();
-    cardOf(id)?.scrollIntoView({ block: "center" });
+    go(state === "open" ? opened().findIndex((goal) => goal.id === id) + 1 : 0, true);
+    if (state === "open") scrollTo(0, 0);
+    else page.querySelector(`[data-past="${id}"]`)?.scrollIntoView({ block: "center" });
   });
   page.addEventListener("click", (event) => {
-    const hit = (selector) => event.target.closest(selector), id = +hit(".goal")?.dataset.goal, measure = hit("[data-measure]"), pane = hit("[data-pane]"), state = hit("[data-state]"), ticked = hit("[data-task]"), day = hit("[data-day]");
-    if (hit(".goal-past")) {
+    const hit = (selector) => event.target.closest(selector), goal = last && goalOf(+hit("[data-goal]")?.dataset.goal), tab = hit(".name-tabs button"), key = hit("[data-open]"), turned = hit("[data-turn]"), past = hit("[data-past]"), measure = hit("[data-measure]"), state = hit("[data-state]"), ticked = hit("[data-task]"), day = hit("[data-day]"), doc = hit("[data-doc]");
+    if (tab) {
+      const i = [...tabs.children].indexOf(tab);
+      if (i === at) return;
       feelPress();
-      view.past = !view.past;
+      return go(i);
+    }
+    if (turned) {
+      feelPress();
+      go(opened().findIndex((one) => one.id === +turned.dataset.turn) + 1);
+      return tabs.getBoundingClientRect().top < 0 ? tabs.scrollIntoView({ block: "center" }) : undefined;
+    }
+    if (key) {
+      feelPress();
+      view.open[key.dataset.open] = !view.open[key.dataset.open];
       return draw();
     }
-    if (!id) return;
-    if (measure || pane) {
-      if ((measure || pane).classList.contains("on")) return;
+    if (past) {
       feelPress();
-      Object.assign(view, measure ? { measure: +measure.dataset.measure, count: FEW } : { pane: pane.dataset.pane, count: FEW });
+      view.past = view.past === +past.dataset.past ? 0 : +past.dataset.past;
       return draw();
     }
-    if (hit(".goal-face")) {
+    if (!goal) return;
+    if (doc) {
       feelPress();
-      unfold(view.id === id ? 0 : id);
+      return descend({ doc: doc.dataset.doc }, { spot: doc.dataset.spot ? +doc.dataset.spot : null });
+    }
+    if (measure) {
+      if (measure.classList.contains("on")) return;
+      feelPress();
+      view.measure[goal.id] = +measure.dataset.measure;
+      view.count[goal.id] = FEW;
       return draw();
     }
     if (hit("[data-more]")) {
       feelPress();
-      view.count += STEP;
+      view.count[goal.id] = (view.count[goal.id] ?? FEW) + STEP;
       return draw();
     }
-    const goal = goalOf(id);
     if (ticked) {
-      if (ticked.classList.contains("busy")) return;
+      const line = ticked.closest(".goal-task"), id = ticked.dataset.task, side = ticked.closest("section");
+      if (line.classList.contains("busy")) return;
       feelPress();
-      const done = !ticked.classList.contains("on");
-      ticked.classList.add("busy");
-      ticked.classList.toggle("on", done);
-      return send({ action: "schedule", do: "check", id: +ticked.dataset.task, done }).then(() => ticked.isConnected && draw());
+      const done = !line.classList.contains("on");
+      line.classList.add("busy");
+      line.classList.toggle("on", done);
+      // 처리하지 못했으면 값이 그대로이므로, 누른 자리를 서버에 적힌 상태로 다시 그린다.
+      return send({ action: "schedule", do: "check", id: +id, done }).then(() => { if (!line.isConnected) return; side.held = null; side.closest(".slide > section").held = null; draw(); });
     }
     if (day || hit(".write")) {
       feelPress();
       return valueSheet(shownOf(goal), day?.dataset.day, feed.act);
     }
+    if (hit(".new")) {
+      feelPress();
+      return askSheet({ title: "어떤 문서를 만들까요?", placeholder: "예: 짐 싸기 목록을 만들어 줘", hints: goal.pages.length ? ["준비물 목록", "비용 정리", "참고할 자료 모음"] : ["일정 정리", "준비물 목록", "비용 정리"], told: (text) => `${goal.name} 목표에 문서를 만들어 줘: ${text}` });
+    }
     if (state) {
       feelPress();
-      return close(id, state.dataset.state);
+      return close(goal.id, state.dataset.state);
     }
     if (!hit(".remove")) return;
     feelPress();
-    confirming("이 목표를 지울까요?", `<p>적은 기록과 할 일도 함께 지우고 되돌릴 수 없어요.${isOpen(goal) ? " 기록을 남기려면 그만둠을 골라 주세요." : ""}</p>`, () => ask(id, { do: "remove" }));
+    confirming("이 목표를 지울까요?", `<p>적은 기록과 할 일, 문서도 함께 지우고 되돌릴 수 없어요.${isOpen(goal) ? " 기록을 남기려면 그만둠을 골라 주세요." : ""}</p>`, () => ask(goal.id, { do: "remove" }));
   });
   return {
     fill: (given) => { last = given; draw(); },
-    pick: (id) => { unfold(id); draw(); return cardOf(id); },
+    // 목표 하나의 쪽을 열고, 요약 카드가 위에 있으면 화면을 옮길 자리인 이름 탭을 돌려준다.
+    pick: (id) => {
+      const i = opened().findIndex((goal) => goal.id === id) + 1;
+      go(i, true);
+      return i && top.firstChild ? tabs : null;
+    },
   };
 }

@@ -1,6 +1,7 @@
 // @ts-nocheck
 import * as alertsScreen from "../pages/alerts";
 import * as chatScreen from "../pages/chat";
+import * as docScreen from "../pages/doc";
 import * as doorScreen from "../pages/door";
 import * as ledgerScreen from "../pages/ledger";
 import * as linksScreen from "../pages/links";
@@ -9,7 +10,7 @@ import * as reportScreen from "../pages/report";
 import * as stockScreen from "../pages/stock";
 import * as tradesScreen from "../pages/trades";
 import * as workoutScreen from "../pages/workout";
-import { ASSET, HOME, LIFE } from "./account";
+import { ASSET, GOAL, HOME, LIFE } from "./account";
 import { backEdge, backward } from "./back";
 import { INDEX, latest, masthead, pageName, paint, ticker, topGlass, unglos } from "./chrome";
 import { listed, parts, reportPart, reportText, texts } from "./data";
@@ -31,7 +32,7 @@ export let query = new URLSearchParams(location.search);
 // 봇 대화창 알림의 단추가 `start_param`으로 지수 키(`nasdaq`, `biotech`)를 주면 그 지수의 가장 늦은 리포트를 연다. 종목 뉴스 알림의 `news-{지수}`는 같은 리포트를 시장 페이지의 뉴스 탭으로 연다.
 // 주소에 `alerts`가 있으면 같은 틀에 알림 화면을 그린다. 값이 `offers`면 제안 탭부터 보인다.
 // 주소에 `links`가 있으면 같은 틀에 연결된 서버 화면을, `chat`이 있으면 대화 화면을 그린다.
-// 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 자산 상세 내역 화면을, `workout`이 있으면 그 번호의 운동 상세 화면을 그린다.
+// 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 자산 상세 내역 화면을, `workout`이 있으면 그 번호의 운동 상세 화면을, `doc`이 있으면 그 번호의 목표 문서 화면을 그린다.
 const started = query.get("tgWebAppStartParam") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
 export const opened = started.replace(/^news-/, ""), news = opened !== started;
 export const trades = ["nasdaq", "biotech"].find((index) => query.get("trades") === index || (!query.get("r") && opened === `trades-${index}`)) || "";
@@ -52,10 +53,10 @@ export function initHistory() {
 // 옮기기 직전의 화면 위치(`y`)도 자기 기록에 적는다. 브라우저는 리포트를 받아 그리기 전에 화면 위치를 되돌리려다 실패하므로, 되돌리기는 페이지가 맡는다.
   history.scrollRestoration = "manual";
 }
-// 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 화면(`alerts`), 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 운동 상세 화면(`workout`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
+// 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 화면(`alerts`), 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
 const address = (target, more) => {
   const params = new URLSearchParams(location.search);
-  ["issue", "at", "stock", "session", "trades", "news", "ticker", "page", "alerts", "links", "chat", "talk", "ledger", "workout"].forEach((name) => params.delete(name));
+  ["issue", "at", "stock", "session", "trades", "news", "ticker", "page", "alerts", "links", "chat", "talk", "ledger", "workout", "doc"].forEach((name) => params.delete(name));
   Object.entries({ r: target, ...more }).forEach(([name, value]) => params.set(name, value));
   return params.toString();
 };
@@ -67,8 +68,8 @@ export const visit = (target, more = {}) => {
   sessionStorage.setItem("from", (query.get("issue") || query.get("news") || trades) && !more.stock ? "" : key);
   location.search = address(target, more);
 };
-// 알림 화면(`alerts`)과 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 운동 상세 화면(`workout`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
-// 처음 보일 페이지는 `state`로 기록에 적는다.
+// 알림 화면(`alerts`)과 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
+// 처음 보일 페이지(`page`), 문서에서 펼칠 장소(`spot`), 대화를 열자마자 보낼 말(`ask`)은 `state`로 기록에 적는다.
 export const descend = (more, state = {}) => {
   history.replaceState({ ...history.state, y: scrollY }, "");
   history.pushState({ depth: depth + 1, from: key, ...state }, "", `?${address(key, more)}`);
@@ -127,7 +128,7 @@ const mount = (next, ctx) => {
 // 본인만 보는 화면은 로그인하지 않은 홈 화면 앱에서는 로그인 상자로 그린다.
 const personal = (next, title, ctx = {}) => (locked() ? mount(doorScreen, { title }) : mount(next, ctx));
 // 리포트 화면이 아닌 화면은 머리 상자 대신 제목 띠를 쓰는 틀(`issue`)에 그린다.
-const framed = () => !!(["issue", "stock", "news", "alerts", "links", "chat", "ledger", "workout"].some((name) => query.get(name)) || trades);
+const framed = () => !!(["issue", "stock", "news", "alerts", "links", "chat", "ledger", "workout", "doc"].some((name) => query.get(name)) || trades);
 export function present() {
   const { signal } = life;
   const ledger = query.get("ledger");
@@ -164,6 +165,11 @@ export function present() {
       arrive();
       backward(["workout"], LIFE);
       return personal(workoutScreen, "운동", { id: query.get("workout") });
+    }
+    if (query.get("doc")) {
+      arrive();
+      backward(["doc"], GOAL);
+      return personal(docScreen, "문서", { id: query.get("doc") });
     }
     if (query.get("alerts")) {
       arrive();

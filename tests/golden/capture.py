@@ -155,6 +155,8 @@ class Server:
                     return route.fulfill(status=self.home_status or 200, body=json.dumps(answer), headers=JSON_HEAD)
                 if path == "/act" and body.get("do") == "photo":
                     return route.fulfill(status=self.home_status or 200, body=json.dumps({"data": fixtures.photo(body["photo"])}), headers=JSON_HEAD)
+                if path == "/act" and body.get("do") == "ways":
+                    return route.fulfill(status=self.home_status or 200, body=json.dumps({"ways": {"21-22": [[126.5, 33.5], [126.51, 33.503], [126.52, 33.51]]}, "more": False}), headers=JSON_HEAD)
                 if path == "/act":
                     self.home = fixtures.home_act(self.home, request.post_data)
                 elif path != "/links" and not self.home_status:
@@ -171,6 +173,9 @@ class Server:
                 return route.fulfill(status=status, body=body, headers={"Access-Control-Allow-Origin": "*", "Content-Type": kind})
             if url.startswith("https://image.example.com/"):
                 return route.fulfill(status=200, body=base64.b64decode(fixtures.photo("p1")), content_type="image/jpeg") if url.endswith("a.png") else route.fulfill(status=404, body="")
+            # 지도 그림은 바깥 서버에서 받는다. 시험에서는 받지 못한 것으로 답한다.
+            if url.startswith("https://tiles.openfreemap.org/"):
+                return route.abort()
             self.escaped.append(urlparse(url).netloc)
             return route.abort()
         return serve

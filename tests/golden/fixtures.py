@@ -710,8 +710,8 @@ def goals() -> list:
     """홈 값의 `goals`. 이름과 값은 모두 지어낸 값이다. 지표 네 가지의 목표가 하나씩 있고, 달리기 목표는 지표가 둘이다. 끝난 목표는 마친 것과 그만둔 것이 하나씩이다."""
     def back(n):
         return (dt.date.fromisoformat(TODAY) - dt.timedelta(days=n)).isoformat()
-    def goal(id, name, first, last, measures, tasks, state="open", closed=""):
-        return {"id": id, "name": name, "first": first, "last": last, "state": state, "closed": closed, "measures": measures, "tasks": tasks}
+    def goal(id, name, first, last, measures, tasks, state="open", closed="", **docs):
+        return {"id": id, "name": name, "first": first, "last": last, "state": state, "closed": closed, "measures": measures, "tasks": tasks, "pages": [], "spots": {}, "slots": {}, **docs}
     def task(id, title, date, state, time="", rule=""):
         return {"id": id, "title": title, "date": date, "time": time, "rule": rule, "state": state}
     def measure(id, kind, label="", **more):
@@ -720,7 +720,7 @@ def goals() -> list:
         return [{"date": date, "value": value} for date, value in pairs]
     return goal_sums([
         goal(1, "섬 여행", "2026-11-01", "2027-01-13", [measure(1, "finish")],
-             [task(103, "배편 확인", "2026-11-16", "missed"), task(102, "숙소 예약 확인", "2026-11-22", "open", "15:00"), task(104, "여권 확인", "2026-12-06", "open"), task(105, "짐 목록 쓰기", "2027-01-05", "open"), task(101, "동선 정하기", "2026-11-10", "done")]),
+             [task(103, "배편 확인", "2026-11-16", "missed"), task(102, "숙소 예약 확인", "2026-11-22", "open", "15:00"), task(104, "여권 확인", "2026-12-06", "open"), task(105, "짐 목록 쓰기", "2027-01-05", "open"), task(101, "동선 정하기", "2026-11-10", "done")], **goal_docs()),
         goal(2, "낱말 외우기", "2026-07-08", "", [measure(2, "steady", times=5, tasks=[], days=[back(n) for n in range(134, 0, -1) if n * 7 % 11 < 6])],
              [task(110, "낱말 스무 개", TODAY, "open", "21:00", "매일"), task(111, "받아쓰기 시험", "2026-11-22", "", "", "매주 일요일")]),
         goal(3, "강변 달리기 대회", "2026-08-01", "2027-03-07", [measure(3, "record", unit="초", target=6300, down=True, values=values(("2026-08-09", 7920), ("2026-09-06", 7620), ("2026-09-27", 7680), ("2026-10-18", 7080), ("2026-11-15", 6720))),
@@ -728,6 +728,40 @@ def goals() -> list:
         goal(4, "책 읽기", "2026-07-01", "2027-06-30", [measure(5, "pile", unit="권", target=24, values=values(("2026-08-10", 3), ("2026-09-02", 1), ("2026-10-02", 1.5), ("2026-11-12", 1)))], []),
         goal(5, "사진 정리", "2026-09-01", "2026-10-31", [measure(6, "finish")], [task(121, "앨범 만들기", "2026-10-20", "done"), task(120, "사진 고르기", "2026-10-03", "done")], "done", "2026-10-20"),
         goal(6, "새벽 수영", "2026-08-03", "", [measure(7, "steady", times=3, tasks=[], days=["2026-08-03", "2026-08-05", "2026-08-10", "2026-08-12", "2026-08-14", "2026-08-19"])], [task(130, "수영모 사기", "2026-08-30", "missed")], "quit", "2026-08-25")])
+
+
+def goal_docs() -> dict:
+    """여행 목표의 문서와 장소, 고를 자리. 이름과 값, 좌표는 모두 지어낸 값이다. 문서마다 부품 열 가지가 한 번 이상 있다."""
+    def spot(name, at=None, **more):
+        return {"name": name, **({"at": at} if at else {}), **more}
+    link = [{"label": "메뉴", "url": "https://example.com/menu"}]
+    spots = {"21": spot("시험 선착장", [33.5, 126.5], order="배를 타고 들어가요"), "22": spot("시험 숙소", [33.51, 126.52], order="짐을 맡겨요", ask="숙소 미정", task=102),
+             "23": spot("바다 국숫집", [33.512, 126.525], kind="저녁", order="고기국수 두 그릇", why="숙소에서 가까워요", book="예약은 전화로만 받아요", cost=24, unit="USD", task=103, links=link),
+             "24": spot("언덕 구이집", [33.515, 126.53], kind="저녁", order="모둠 구이", why="비가 오면 골라요", cost=61, unit="USD", links=link),
+             "25": spot("전망대", [33.52, 126.54], order="해가 지기 전에 올라요"), "26": spot("시장", kind="점심", order="따뜻한 음식과 과일", cost=18, unit="USD")}
+    slots = {"31": {"name": "첫날 저녁", "spots": [23, 24], "pick": 23}}
+    days = [{"date": "2027-01-10", "title": "들어가서 쉬어요", "stops": [{"time": "10:00", "spot": 21}, {"time": "11:30", "spot": 22, "go": "택시 20분"}, {"time": "18:00", "slot": 31, "go": "걸어서"}]},
+            {"date": "2027-01-11", "title": "전망대에 올라요", "stops": [{"time": "12:00", "spot": 26}, {"time": "16:00", "spot": 25, "from": 22, "go": "버스 30분"}]}]
+    return {"spots": spots, "slots": slots, "pages": [
+        {"id": 11, "name": "일정", "icon": "map", "about": "섬 시각", "checked": "2026-11-15", "parts": [{"kind": "days", "days": days}]},
+        {"id": 12, "name": "식당", "icon": "food", "about": "두 사람 기준", "parts": [{"kind": "spots", "groups": [{"name": "첫날", "items": [{"slot": 31}]}, {"name": "둘째 날", "items": [{"spot": 26}]}]}]},
+        {"id": 13, "name": "교통과 숙소", "icon": "plane", "lead": "배편은 정했고 숙소는 아직이에요", "ask": "숙소 미정", "parts": [
+            {"kind": "trips", "trips": [{"no": "1편", "date": "2027-01-10", "from": "시험항", "leave": "08:00", "to": "섬 선착장", "arrive": "10:00", "note": "같은 날 오전에 닿아요", "seat": "일반석", "state": "예약함"}]},
+            {"kind": "notes", "title": "확인할 것", "items": [{"name": "숙소", "text": "예약한 기록을 찾지 못했어요."}]},
+            {"kind": "rows", "title": "섬 안에서 움직이기", "foot": "값은 바뀔 수 있어요", "items": [{"name": "택시", "text": "선착장에서 20분", "value": "2만 원", "url": "https://example.com/taxi"}, {"name": "버스", "value": "1천 원"}]}]},
+        {"id": 14, "name": "식비", "icon": "coin", "parts": [{"kind": "budget", "limit": 200000, "unit": "USD", "rate": 1000, "days": [{"date": "2027-01-10", "rows": [{"when": "저녁", "slot": 31}]}, {"date": "2027-01-11", "rows": [{"when": "점심", "spot": 26}, {"when": "간식", "name": "귤과 차", "cost": 10}]}]}]},
+        {"id": 15, "name": "준비물", "icon": "bag", "lead": "전날 밤에 챙겨요", "state": "절반 챙김", "parts": [{"kind": "checks", "items": [{"name": "여권", "done": True}, {"name": "우산"}]}, {"kind": "choice", "slot": 31, "title": "저녁 견주기"},
+            {"kind": "text", "title": "섬 이야기", "text": "섬은 **바람**이 세요.\n- 겉옷을 챙겨요\n- 모자는 끈이 있어야 해요"}, {"kind": "sheet", "title": "기온", "html": "<p>낮 12도</p>", "height": 120, "description": "낮 기온"}]}]}
+
+
+def home_page(kept: dict, asked: dict) -> None:
+    """문서 요청 하나를 홈 값에 적는다. 자리에서 장소를 고르거나 준비물을 체크한다."""
+    if asked["do"] == "pick":
+        next(goal for goal in kept["goals"] if str(asked["slot"]) in goal["slots"])["slots"][str(asked["slot"])]["pick"] = asked["spot"]
+    else:
+        item = next(page for goal in kept["goals"] for page in goal["pages"] if page["id"] == asked["page"])["parts"][asked["part"]]["items"][asked["item"]]
+        assert item["name"] == asked["name"]
+        item["done"] = asked["done"]
 
 
 def goal_sums(listed: list) -> list:
@@ -921,6 +955,8 @@ def home_act(kept: dict, body: str) -> dict:
         home_meal(kept["life"]["meals"], asked)
     elif asked["action"] in ("goal", "schedule"):
         home_goal(kept, asked)
+    elif asked["action"] == "page":
+        home_page(kept, asked)
     elif asked["action"] == "answer":
         home_answer(kept, asked)
     elif asked["action"] == "person":

@@ -38,7 +38,7 @@ export function goals(show) {
       asked = null;
     });
   };
-  // 홈에서 누른 목표를 펼치고 그 카드를 돌려준다. 조각을 아직 받지 못했으면 받은 뒤에 펼친다.
+  // 홈에서 누른 목표의 쪽을 열고, 화면을 옮길 자리를 돌려준다. 조각을 아직 받지 못했으면 받은 뒤에 연다.
   page.pick = (id) => (pick ? pick(id) : void (asked = id));
   const feed = homeFeed(signal, (data) => {
     if (data) keep(GOALS, !!data.goals);

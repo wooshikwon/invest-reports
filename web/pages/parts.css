@@ -1,0 +1,104 @@
+/* 문서의 부품(`parts.ts`). 목표의 문서와 대화의 화면이 함께 쓴다. 글씨는 28·17·15·13px 네 크기, 바탕은 상자 하나(흰색 5%)와 그 안의 상자(4%)만 쓴다.
+   보라색(`--goal`)은 고른 것과 끝낸 것에만, 주황색은 사용자가 할 일이 남은 것에만 쓴다. */
+.part { --goal: #9a86f5; --goal-soft: #b9abfa; --todo: #ffb340; --empty: rgba(255, 255, 255, .1); --hair: rgba(255, 255, 255, .07); line-height: 1.45; font-variant-numeric: tabular-nums; }
+.part p { margin: 0; }
+.part button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.part[inert] { opacity: .6; }
+.part .ico { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.part + .part > div > h2:first-child { margin-top: 34px; }
+.part h2 { margin: 0 0 10px; }
+.part h3.group { display: flex; justify-content: space-between; margin: 22px 0 8px; color: var(--hint); font-size: 13px; font-weight: 600; }
+.part .lead { margin: 20px 0 4px; color: var(--accent); font-size: 17px; font-weight: 700; line-height: 1.5; }
+.part .meta { margin-bottom: 14px; color: var(--dim); font-size: 13px; }
+.part .meta.foot { margin: 10px 0 0; }
+.part .sheet-box { padding: 2px 16px; border-radius: 16px; background: rgba(255, 255, 255, .05); }
+.part .sheet-box > * + * { border-top: 1px solid var(--hair); }
+.part .tabs { margin: 0 0 4px; }
+.part .tabs button { padding: 6px 12px; background: rgba(255, 255, 255, .06); }
+.part .tabs .on { background: rgba(255, 255, 255, .16); }
+/* 상태 글. 예약처럼 남은 일은 주황, 끝낸 일은 보라로 쓴다. */
+.part .mark { display: inline-block; flex: none; padding: 3px 9px; border-radius: 8px; background: rgba(255, 255, 255, .08); color: var(--hint); font-size: 13px; font-weight: 600; line-height: 1.5; }
+.part .mark.todo { background: rgba(255, 159, 10, .16); color: var(--todo); }
+.part .mark.ok { background: rgba(154, 134, 245, .18); color: var(--goal-soft); }
+.part button.mark { min-height: 32px; padding: 5px 12px; }
+.part .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.part .links:empty { display: none; }
+.part .links :is(a, .part button) { min-height: 34px; padding: 6px 12px; border-radius: 9px; background: rgba(255, 255, 255, .08); color: var(--text); font-size: 13px; font-weight: 600; line-height: 22px; text-decoration: none; }
+.part .links button { background: rgba(154, 134, 245, .18); color: #c3b7fb; }
+/* 날마다의 동선. 지도 아래에 날짜를 고르는 줄과 그날 가는 곳을 시각 순서로 둔다. 번호는 지도의 핀과 같다. */
+.part .map-frame { overflow: hidden; border-radius: 16px; }
+.part .days-line { display: flex; gap: 6px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
+.part .days-line::-webkit-scrollbar { display: none; }
+.part .days-line button { flex: 1 0 44px; padding: 7px 0 6px; border-radius: 10px; background: rgba(255, 255, 255, .04); color: var(--hint); font-size: 13px; line-height: 1.3; text-align: center; }
+.part .days-line b { display: block; font-size: 17px; }
+.part .days-line .on { background: rgba(255, 255, 255, .16); color: #fff; }
+.part .stop { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 0 12px; padding: 12px 0; }
+.part .stop:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: 40px; bottom: -12px; width: 2px; background: var(--hair); }
+.part .stop > i { z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #3a3a3f; font-size: 13px; font-style: normal; font-weight: 700; }
+.part .stop.on > i { background: var(--goal); }
+.part .stop .face { display: block; width: 100%; }
+.part .stop .face > * { display: block; }
+.part .stop small { color: var(--hint); font-size: 13px; }
+.part .stop strong { font-size: 15px; font-weight: 700; }
+.part .stop .face span { margin-top: 2px; color: var(--hint); font-size: 13px; }
+.part .stop .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.part .stop .inner { margin-top: 10px; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); font-size: 15px; line-height: 1.55; }
+.part .stop .inner p + p { margin-top: 6px; }
+/* 자리의 후보. */
+.part .options { display: grid; gap: 8px; margin: 10px 0 4px; border-top: 0; }
+.part .cost + .options { margin: 0; padding-bottom: 12px; border-top: 0; }
+.part .option { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 12px 14px; border: 1.5px solid transparent; border-radius: 12px; background: rgba(255, 255, 255, .05); }
+.part .option.on { border-color: var(--goal); }
+.part .option strong { font-size: 15px; }
+.part .option span { font-size: 15px; font-weight: 700; }
+.part .option .less { color: var(--goal-soft); }
+.part .option small { grid-column: 1 / -1; color: var(--hint); font-size: 13px; }
+/* 장소 카드와 고를 자리. */
+.part .place { padding: 13px 0; }
+.part .place .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.part .place strong { font-size: 15px; font-weight: 700; }
+.part .place.other strong { font-weight: 500; }
+.part .place b { flex: none; font-size: 15px; }
+.part .place p { margin-top: 2px; color: var(--hint); font-size: 13px; line-height: 1.55; }
+.part .place > .mark { margin: 8px 6px 0 0; }
+/* 교통편과 확인할 것. */
+.part .trip { padding: 16px; border-radius: 16px; background: rgba(255, 255, 255, .05); }
+.part .trip + .trip, .part .care + .care { margin-top: 10px; }
+.part .trip .side { display: flex; justify-content: space-between; align-items: center; color: var(--hint); font-size: 13px; }
+.part .trip .leg { display: grid; grid-template-columns: 1fr 44px 1fr; align-items: center; margin: 12px 0; line-height: 1.3; }
+.part .trip .leg b { display: block; font-size: 28px; font-weight: 800; letter-spacing: -.3px; }
+.part .trip .leg span, .part .trip p { color: var(--hint); font-size: 13px; }
+.part .trip .leg > :last-child { text-align: right; }
+.part .trip .ico { justify-self: center; color: var(--goal); }
+.part .care { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; padding: 14px 16px; border-radius: 16px; background: rgba(255, 159, 10, .09); font-size: 15px; line-height: 1.55; }
+.part .care .ico { margin-top: 1px; color: var(--todo); }
+.part .care b { color: var(--accent); }
+/* 이름과 값의 목록, 비용, 준비물. */
+.part .row { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; }
+.part .row > div { min-width: 0; }
+.part .row strong { display: block; font-size: 15px; font-weight: 500; }
+.part .row a { color: inherit; text-decoration-color: var(--dim); text-underline-offset: 3px; }
+.part .row small, .part .row span { color: var(--hint); font-size: 13px; }
+.part .row span { flex: none; max-width: 45%; text-align: right; }
+.part .total { margin: 16px 0 10px; line-height: 1.3; }
+.part .total b { font-size: 28px; font-weight: 800; }
+.part .total small { color: var(--hint); font-size: 15px; }
+.part .share { display: flex; gap: 2px; height: 14px; border-radius: 7px; overflow: hidden; background: var(--empty); }
+.part .share i { background: var(--goal); }
+.part .share i:nth-child(4n + 2) { opacity: .8; }
+.part .share i:nth-child(4n + 3) { opacity: .6; }
+.part .share i:nth-child(4n) { opacity: .45; }
+.part .cost { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 12px 0; font-size: 15px; }
+.part .cost small { color: var(--hint); font-size: 13px; }
+.part .cost em { display: block; color: var(--goal-soft); font-size: 13px; font-style: normal; }
+.part .check-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; padding: 11px 0; }
+.part .check-row strong { font-size: 15px; font-weight: 500; }
+.part .check-row svg { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--dim); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.part .check-row path { opacity: 0; }
+.part .check-row.on strong { color: var(--hint); }
+.part .check-row.on circle { fill: var(--goal); stroke: none; }
+.part .check-row.on path { opacity: 1; stroke: var(--bg); stroke-width: 1.6; }
+.part .words { font-size: 15px; line-height: 1.65; }
+.part .words > * + * { margin-top: 8px; }
+.part .words ul { margin: 8px 0 0; padding-left: 18px; }
+.part .frame iframe { display: block; width: 100%; border: 0; }
