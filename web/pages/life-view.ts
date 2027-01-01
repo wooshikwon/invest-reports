@@ -1,6 +1,8 @@
 // @ts-nocheck
 import "./life-view.css";
 import { assetText } from "./asset-view";
+import { LIFE } from "../shared/account";
+import { briefText, briefs } from "./brief";
 import { WAITING, card, hours, slashDay } from "./home-view";
 import { MEAL_HEAD, mealPart } from "./meal-view";
 import { PEOPLE_HEAD, peoplePart } from "./people-view";
@@ -160,15 +162,17 @@ export function lifePage(page, feed) {
   const meals = mealPart(page, feed.act), people = peoplePart(page, feed.act);
   const look = () => page.querySelector(".life-nights") && Object.assign(picks, { part: page.querySelector(".life-body > .tabs .on")?.dataset.part, face: facing(page, "life-sleep"), side: facing(page, "life-move") });
   life.signal.addEventListener("abort", look, { once: true });
-  return ({ data }) => {
+  let last = null;
+  const brief = briefs(page, LIFE, () => fill({ data: last })), fill = ({ data }) => {
+    last = data;
     const { heard, goal, sleep, move, body } = data.life, tail = `${MEAL_HEAD}<div class="meals"></div>${data.life.people ? `${PEOPLE_HEAD}<div class="people"></div>` : ""}`, y = scrollY, today = sleep.nights.at(-1).date;
     look();
     if (picks.today !== today) Object.assign(picks, { today, night: "", day: "" });
+    const told = brief(heard && body.lead && { name: "life", title: "라이프 요약", at: body.at, lead: body.lead,
+      more: briefText(body.text) + (body.todo.length ? `<h4>제안</h4><ul>${body.todo.map((todo) => `<li>${assetText(todo)}</li>`).join("")}</ul>` : "") });
     if (!heard) page.innerHTML = `<p class="status">${WAITING}</p>${tail}`;
     else {
-      page.innerHTML = (body.lead ? `<div class="brief"><h3>라이프 요약<time>${slashDay(body.at.slice(0, 10))} ${body.at.slice(11, 16)}</time></h3><p>${assetText(body.lead)}</p><p class="more">${assetText(body.text)}</p>`
-        + `${body.todo.length ? `<h4>제안</h4><ul>${body.todo.map((todo) => `<li>${assetText(todo)}</li>`).join("")}</ul>` : ""}</div>` : "")
-        + `${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}<h2>몸 상태</h2><div class="life-parts"></div><h2>수면</h2><div class="life-nights"></div><h2>운동</h2><div class="life-moves"></div>${tail}`;
+      page.innerHTML = `${told}${body.doctor ? card("red", "병원에 가 보세요", "", body.doctor) : ""}<h2>몸 상태</h2><div class="life-parts"></div><h2>수면</h2><div class="life-nights"></div><h2>운동</h2><div class="life-moves"></div>${tail}`;
       bodyParts(page.querySelector(".life-parts"), body, picks.part, picks);
       sleepParts(page.querySelector(".life-nights"), sleep, goal.sleep, picks.face || 0, picks);
       moveParts(page.querySelector(".life-moves"), move, goal, picks.side || 0, picks);
@@ -177,4 +181,5 @@ export function lifePage(page, feed) {
     if (data.life.people) people(data.life.people);
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
   };
+  return fill;
 }

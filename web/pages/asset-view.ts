@@ -1,6 +1,7 @@
 // @ts-nocheck
 import "./asset-view.css";
-import { ASSET_URL } from "../shared/account";
+import { briefText, briefs } from "./brief";
+import { ASSET, ASSET_URL } from "../shared/account";
 import { gaugeCard, indexInk } from "../shared/card";
 import { INDEX_NAME, INDEX_TITLE } from "../shared/chrome";
 import { figure, signed, tone, weekday } from "../shared/format";
@@ -113,9 +114,9 @@ export const askList = (data, index) => {
   if (gate && gate.color !== "green" && !overruled(data, index)) asks.push([trades.signal.date, `gate-${index}`, gate.color, gate.name, gate.reason]);
   return asks.map(([date, key, color, name, text]) => ({ ask: `${date}:${key}`, index, both: key === "instructed", color, name, text }));
 };
-// 읽은 알림의 번호 목록. 알림 화면에서 누른 알림을 적는다. 적으면 알림 단추의 빨간 점을 다시 그리게 한다(`READ`). 목록은 최근 100개만 남긴다.
+// 읽은 투자 알림과 본 제안의 번호 목록. 적으면 알림 단추의 빨간 점을 다시 그리게 한다(`READ`). 목록은 최근 200개만 남긴다.
 export const wasRead = (id) => (kept(READ) || []).includes(id);
-export const read = (id) => { keep(READ, [...new Set([...(kept(READ) || []), id])].slice(-100)); document.dispatchEvent(new Event(READ)); };
+export const read = (...ids) => { keep(READ, [...new Set([...(kept(READ) || []), ...ids])].slice(-200)); document.dispatchEvent(new Event(READ)); };
 // 시각 `time`의 기준 시각 글씨. 요약 절의 그림 카드처럼 "정규장, 2026.11.21. 23:43 KST"로 쓰고, 뉴욕 시각으로 세션을 정해 그 세션의 색으로 칠한다.
 // 04:00~09:30 ET는 프리마켓, 09:30~16:00 ET는 정규장이고, 그 밖은 애프터마켓이다.
 // 선물 시간대의 주간거래 체결가이면(`futures`) 종목 상세 주가 카드처럼 "주간거래, 2026.11.24. 13:05 KST"라고 회색으로 쓴다. 체결가가 멈춘 휴장이면(`stale`) "휴장"과 지금 시각을 쓴다.
@@ -328,6 +329,8 @@ export function assetPage(page) {
   // 보고 있는 그림 카드(`card`)는 기기에 남기지 않고, 페이지를 1분마다 다시 그리는 동안만 쓴다. 처음 항목으로 돌리는 규칙은 `motion.ts` `homing`이 정한다.
   const view = { ...assetView(), card: 0 }, remember = () => assetRemember({ unit: view.unit, judge: view.judge, money: view.money, since: view.since });
   let last = null;
+  const brief = briefs(page, ASSET, () => fill(...last));
+  // 홈 값에 보고 있는 지수의 요약(`digests`)이 있으면 맨 위에 요약 카드를 둔다.
   // 첫 절 내 투자는 보고 있는 리포트 지수의 종목(`sector`)만 모아 평가금 합계를 쓰고, 그 아래 회색 글씨로 그 합계가 총자산(`assetWhole`)에서 차지하는 비중을 쓴다. 홈 값이 없으면 비중 자리에 그 사실을 쓴다. `lost`는 홈 값을 받지 못했는지다.
   // 그 아래에는 그림 카드를 둔다. 금액은 제목 오른쪽 단위 단추로 고른 단위로 쓰고, 계좌 요약과 홈 값을 새로 받을 때마다 다시 쓴다. 총자산의 항목은 자산 상세 내역 화면(`home-view.ts` `holding`)에 있다.
   // 둘째 절 상세 보유 종목은 같은 지수의 종목을 쓰고, 그 아래 거래 내역 단추를 둔다.
@@ -350,7 +353,8 @@ export function assetPage(page) {
     const home = homeHeld(), whole = home ? assetWhole(home, data) : 0, value = mine.reduce((sum, it) => sum + it.value, 0);
     const share = home ? `총자산 대비 ${+(whole > 0 ? value / into(whole, "KRW") * 100 : 0).toFixed(1)}%` : lost ? "은행 값을 받지 못해 비중을 셈하지 못했다" : "은행 값을 불러오는 중이다";
     const item = (it, sub) => assetRow(assetText(it.name), sub, assetMoney(it.value, unit), change(it.profit, it.rate));
-    page.innerHTML = `<h2 class="asset-head">내 투자${assetUnits(unit)}</h2>${assetSum(index, `<b>${assetMoney(value, unit)}</b><span class="share">${share}</span>`)}<h2>상세 보유 종목</h2>`
+    const told = home?.digests?.[index];
+    page.innerHTML = brief(told && { name: `invest-${index}`, title: "투자 요약", at: told.at, lead: told.lead, more: briefText(told.text) }) + `<h2 class="asset-head">내 투자${assetUnits(unit)}</h2>${assetSum(index, `<b>${assetMoney(value, unit)}</b><span class="share">${share}</span>`)}<h2>상세 보유 종목</h2>`
       + (mine.length ? mine.map((it) => item(it, assetShares(it.quantity))).join("") : `<p class="status">${INDEX_NAME[index]} 종목을 들고 있지 않다.</p>`)
       + apart.map((it) => item(it, `${assetShares(it.quantity)} · 배율 계산 제외`)).join("")
       + `<button type="button" class="asset-trades">거래 내역${CHEVRON}</button>`;

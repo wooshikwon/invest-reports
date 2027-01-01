@@ -33,9 +33,9 @@ export function assets(show) {
     seen = JSON.stringify(data);
     (paint ||= import("./asset-view").then((chunk) => signal.aborted || chunk.assetPage(page))).then((draw) => signal.aborted || (roll ? rolled(() => draw(data, lost)) : draw(data, lost)));
   };
-  // 은행 잔고(`bank`)가 앞에 받은 값과 같으면 다시 그리지 않아, 계좌 요약으로 굴리던 숫자가 끊기지 않는다.
+  // 은행 잔고와 투자 요약(`bank`)이 앞에 받은 값과 같으면 다시 그리지 않아, 계좌 요약으로 굴리던 숫자가 끊기지 않는다.
   const home = homeFeed(signal, (value) => {
-    const now = JSON.stringify(value?.accounts), same = now === bank;
+    const now = JSON.stringify([value?.accounts, value?.digests]), same = now === bank;
     lost = !value;
     bank = now;
     if (drawn && !same) fill(drawn, true);

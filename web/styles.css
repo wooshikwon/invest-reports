@@ -83,7 +83,8 @@ main.unveil { animation: unveil .2s ease-out; }
 #page-name, #ticker { position: absolute; top: 0; left: 0; right: 0; overflow: hidden; margin: 0; transition: opacity .15s; }
 #page-name { font-size: 22px; font-weight: 800; color: var(--text); }
 #ticker { text-overflow: ellipsis; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; opacity: 0; }
-#masthead.stuck #page-name { opacity: 0; }
+#masthead.stuck #page-name { opacity: 0; pointer-events: none; }
+#masthead:not(.stuck) #ticker { pointer-events: none; }
 #masthead.stuck #ticker { opacity: 1; }
 #ticker > * + * { margin-left: 5px; }
 #ticker .name { background: var(--index-ink); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -436,6 +437,8 @@ h2.tabbed .tabline { position: relative; display: flex; align-items: center; gap
 h2.tabbed .tabline::after { content: ""; position: absolute; bottom: 0; left: calc(50% - 50vw); right: calc(50% - 50vw); height: 1px; background: rgba(255, 255, 255, .08); }
 h2.tabbed .tabline > button:not(.help) { padding: 0; border: 0; background: none; color: var(--dim); font: inherit; font-weight: 600; cursor: pointer; }
 h2.tabbed .tabline > button.on { color: #fff; font-weight: 700; }
+/* 알림 화면의 제안 탭 이름 옆에는 답할 일의 수를 쓴다. */
+h2.tabbed .tabline > button small { display: inline-block; min-width: 18px; margin-left: 5px; padding: 0 5px; box-sizing: border-box; border-radius: 9px; background: rgba(255, 159, 10, .2); color: #ffb340; font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; vertical-align: 2px; font-variant-numeric: tabular-nums; }
 .issue-asof.meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
 .issue-asof.meta > .help { margin-left: auto; }
 .issue-asof.meta[hidden] { display: none; }

@@ -6,7 +6,7 @@ import { beat } from "../shared/live";
 import { life } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 목표 페이지를 만들고 본인 계정이면 `show(page, true)`로 리포트 화면에 넣는다(`report.ts` `owned`).
-// 목표 페이지는 홈 값의 `goals`를 그린다. `goals`가 없는 홈 값을 받으면 페이지를 넣지 않는다. `goals`가 있었는지는 기기의 `GOALS`에 남겨, 다음에 열 때는 홈 값을 받기 전에 페이지를 넣는다.
+// 목표 페이지는 홈 값의 `goals`와 그 요약(`digests`)을 그린다. `goals`가 없는 홈 값을 받으면 페이지를 넣지 않는다. `goals`가 있었는지는 기기의 `GOALS`에 남겨, 다음에 열 때는 홈 값을 받기 전에 페이지를 넣는다.
 const GOALS = "goals";
 export function goals(show) {
   const { signal } = life;
@@ -27,7 +27,7 @@ export function goals(show) {
       return;
     }
     if (!last.goals) return;
-    const now = JSON.stringify(last.goals);
+    const now = JSON.stringify([last.goals, last.digests?.goals]);
     if (now === seen) return;
     seen = now;
     (paint ||= import("./goals-view").then((chunk) => signal.aborted || chunk.goalPage(page, feed))).then((view) => {

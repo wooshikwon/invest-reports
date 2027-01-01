@@ -1,0 +1,29 @@
+/* 요약 카드는 남색 바탕에 보라와 청록이 번지는 카드다. 제목 줄에는 제목과 쓴 때, 접는 꺽쇠를 두고, 그 아래에 한 줄 요약을 크게, 풀어 쓴 글을 본문 크기로 쓴다.
+   홈의 브리핑은 갈래마다 왼쪽에 이름을, 오른쪽에 줄을 쌓고, 라이프 요약은 제안을 목록으로 잇는다. 카드와 바로 아래 절 사이에는 절을 나누는 띠를 두지 않는다. */
+.brief { padding-bottom: 20px; border-radius: 22px; background: radial-gradient(120% 100% at 100% 0, rgba(132, 92, 246, .55), transparent 62%), radial-gradient(120% 110% at 0 100%, rgba(20, 140, 160, .42), transparent 60%), linear-gradient(160deg, #262a5e, #1a1d3a);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); color: #fff; transform-origin: 0 0; }
+#report > .page > .brief { margin-top: 18px; }
+#report > .page > .brief + h2 { margin-top: 32px; }
+#report > .page > .brief + h2::before { display: none; }
+.brief h3 { margin: 0; }
+.brief h3 button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 18px; border: 0; background: none; color: rgba(255, 255, 255, .78); font: inherit; font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.brief h3 b { flex: none; font-weight: 600; }
+.brief h3 time { flex: none; margin-left: auto; font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.brief h3 svg { flex: none; width: 14px; height: 14px; transform: rotate(180deg); }
+.brief p { margin: 0; padding: 0 18px; font-size: 18px; font-weight: 700; line-height: 1.45; letter-spacing: -.01em; word-break: keep-all; overflow-wrap: anywhere; }
+.brief p.more { margin-top: 8px; font-size: 14.5px; font-weight: 400; line-height: 1.6; letter-spacing: 0; color: rgba(255, 255, 255, .9); }
+.brief :is(dl, h4) { margin: 16px 18px 0; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .13); }
+.brief dl { font-size: 13.5px; line-height: 1.5; }
+.brief dl div { display: grid; grid-template-columns: 76px 1fr; }
+.brief dl div + div { margin-top: 9px; }
+.brief dd + dd { margin-top: 3px; }
+.brief dt { grid-row: span 3; font-size: 12.5px; line-height: 20px; color: rgba(255, 255, 255, .7); }
+.brief dd { grid-column: 2; margin: 0; color: rgba(255, 255, 255, .94); overflow-wrap: anywhere; word-break: keep-all; }
+.brief h4 { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .78); }
+.brief ul { margin: 6px 18px 0; padding-left: 16px; font-size: 14.5px; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+.brief li + li { margin-top: 5px; }
+.brief.leaving { z-index: 5; margin: 0; pointer-events: none; }
+/* 접은 카드의 점. 머리 상자의 페이지 이름 바로 오른쪽에 두고, 누르는 자리는 머리 상자의 높이만큼 넓다. 접은 뒤 새 글을 받은 점은 밝고 둘레가 번진다. */
+.brief-dot { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-left: 1px; padding: 0; border: 0; background: none; vertical-align: top; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.brief-dot i { width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(135deg, #a78bfa, #3fb7c9); opacity: .6; }
+.brief-dot.new i { opacity: 1; box-shadow: 0 0 0 3px rgba(167, 139, 250, .22), 0 0 10px rgba(167, 139, 250, .7); }

@@ -1,6 +1,8 @@
 // @ts-nocheck
 import "./goals-view.css";
 import { CARET, CHECK, assetRow, assetText } from "./asset-view";
+import { GOAL } from "../shared/account";
+import { briefText, briefs } from "./brief";
 import { amount, bar, cells, dayText, dday, isTime, lineChart, pace, planned, shortDay } from "./goal-figures";
 import { STEP, confirming, more, rows, sender, seoulToday } from "./home-view";
 import { toast } from "../shared/motion";
@@ -165,9 +167,11 @@ export function goalPage(page, feed) {
       + (many ? `<div class="tabs kinds">${goal.measures.map((item) => `<button type="button" data-measure="${item.id}"${item === one ? ' class="on"' : ""} aria-pressed="${item === one}">${named(item)}</button>`).join("")}</div>` : "")
       + (open || opened ? `<p class="goal-value">${VALUE[one.kind](one, goal)}</p>${FIGURE[one.kind](one, goal, today)}${foot.map((text) => `<p class="goal-foot">${assetText(text)}</p>`).join("")}` : "") + `</div>${opened ? body(goal, one) : ""}</section>`;
   };
+  const brief = briefs(page, GOAL, () => draw());
   const draw = () => {
     const { data } = last, today = seoulToday(), y = scrollY, open = data.goals.filter(isOpen), past = data.goals.filter((goal) => !isOpen(goal)), list = (some) => some.map((goal) => card(goal, today)).join("");
-    page.innerHTML = `${data.goals.length ? "<h2>진행 중</h2>" : ""}${list(open) || `<div class="empty">${past.length ? "" : "아직 목표가 없어요<br>"}이루고 싶은 일을 대화에서 말하면 여기에 만들어요</div>`}`
+    const told = data.digests?.goals;
+    page.innerHTML = `${brief(told && { name: "goals", title: "목표 요약", at: told.at, lead: told.lead, more: briefText(told.text) })}${data.goals.length ? "<h2>진행 중</h2>" : ""}${list(open) || `<div class="empty">${past.length ? "" : "아직 목표가 없어요<br>"}이루고 싶은 일을 대화에서 말하면 여기에 만들어요</div>`}`
       + (past.length ? `<h2><button type="button" class="goal-past" aria-expanded="${view.past}">끝난 목표 ${past.length}${CARET}</button></h2>${view.past ? list(past) : ""}` : "");
     if (!page.classList.contains("off") && scrollY !== y) scrollTo(0, y);
   };

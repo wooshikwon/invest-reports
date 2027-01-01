@@ -198,6 +198,10 @@ def home() -> dict:
             {"id": "plans", "name": "일정과 할 일", "lines": ["10:30 정기 회의, 19:00 저녁 모임이 있어요."]},
             {"id": "money", "name": "나갈 돈", "lines": ["오늘 나갈 돈은 정기 상대 둘 35,000원이에요."]},
             {"id": "weather", "name": "날씨", "lines": ["저녁에는 추우니 겉옷을 챙겨요."]}]},
+        "digests": {
+            "goals": {"at": f"{TODAY}T06:03:00+09:00", "lead": "밀린 일 없이 가고 있어요.", "text": "섬 여행은 할 일이 네 개 남았고, 가장 먼저 숙소를 정하면 돼요. 강변 달리기 대회는 목표 시간까지 조금 남았어요."},
+            "nasdaq": {"at": f"{TODAY}T13:13:00+09:00", "lead": "최근에는 조금 내렸지만 지수보다 앞서요.", "text": "시장이 연말에 주식을 많이 팔면서 투자금이 지수보다 조금 더 내렸어요. 앞으로 한 달은 크게 움직이지 않을 것으로 봐서 배율을 평소보다 낮게 두고 있어요."},
+            "biotech": {"at": f"{TODAY}T13:23:00+09:00", "lead": "바이오는 제자리에 머물러 있어요.", "text": "새 약의 승인 소식이 없어 지수가 크게 움직이지 않았어요."}},
     })
 
 
@@ -909,8 +913,6 @@ def home_act(kept: dict, body: str) -> dict:
             kept["done"] = [one for one in kept["done"] if one != [asked["date"], found["id"]]] + [[asked["date"], found["id"]]] * asked["done"]
     elif asked["action"] == "memo":
         kept["memos"] = [m for m in kept["memos"] if m["target"] != asked["target"]] + [{"target": asked["target"], "text": asked["text"], "state": "reading", "reply": ""}]
-    elif asked["action"] == "briefing":
-        kept["briefing"] = None
     elif asked["action"] == "note":
         home_note(kept, asked)
     elif asked["action"] == "schedule" and asked["do"] != "check":
