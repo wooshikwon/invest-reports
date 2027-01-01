@@ -263,7 +263,7 @@ const unturn = () => { turn = toCalendar = toLife = toGoal = null; };
 // 보고 있는 페이지의 단추를 다시 누르면 페이지 맨 위로 부드럽게 옮기고 단추의 아이콘을 다시 움직인다.
 // 보고 있는 페이지 이름(`page`)은 `history.state`에 적어, 뒤로 가기와 새로 고침으로 돌아와도 그 페이지를 연다.
 // 알약 위에서 누른 채 6px 넘게 움직이면 레버가 손가락을 따라 움직이고, 레버 가운데에서 가장 가까운 단추를 흰색으로 쓴다. 손을 떼면 그 단추를 누른 것과 같이 그 페이지를 연다.
-// `turn`이 `head`를 받으면 그 절 제목 글자가 화면 맨 위에서 본 페이지 첫 절 제목 글자의 높이에 오도록 옮긴다. 문서 끝이 모자라면 그 페이지 아래 여백을 늘린다.
+// `turn`이 `head`를 받으면 그 절 제목 글자가 화면 맨 위에서 본 페이지 첫 절 제목 글자(요약 카드가 있으면 그 카드)의 높이에 오도록 옮긴다. 문서 끝이 모자라면 그 페이지 아래 여백을 늘린다.
 // 다른 페이지를 열면 페이지들이 바로가기 단추 순서대로 옆으로 흘러간다(`flow`). 오른쪽 페이지를 열면 화면이 왼쪽으로, 왼쪽 페이지를 열면 오른쪽으로 흐르고,
 // 두 칸 떨어진 페이지를 열면 가운데 페이지가 맨 위부터 한가운데를 지나간다. `turn`이 `still`을 받거나 움직임 줄이기 설정이면 흐르지 않고 바로 바꾼다.
 // 화면 좌우 끝 띠(`atEdge`)에서 시작해 가로로 40px 넘게, 세로 이동의 1.5배 넘게 안쪽으로 밀고 손을 떼면 옆 페이지를 연다. 오른쪽 끝에서 밀면 다음 페이지,
@@ -328,7 +328,7 @@ export function jump(pages, names) {
     }
     let top = 0;
     if (head) {
-      top = Math.max(0, textTop(head) - textTop(pages[i].querySelector("h2")));
+      top = Math.max(0, textTop(head) - textTop(pages[i].querySelector(".brief, h2")));
       const lack = top + innerHeight - document.documentElement.scrollHeight;
       if (lack > 0) pages[i].style.paddingBottom = `${parseFloat(getComputedStyle(pages[i]).paddingBottom) + lack}px`;
     }

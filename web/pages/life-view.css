@@ -62,9 +62,9 @@
 .workout { --move: #2fa36b; }
 .workout > h3 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.4px; color: var(--accent); }
 .workout .when { margin: 4px 0 0; color: var(--hint); font-size: 14px; font-variant-numeric: tabular-nums; }
-.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; margin: 24px 0 40px; font-variant-numeric: tabular-nums; }
-.facts small { display: block; color: var(--hint); font-size: 13px; }
-.facts b { font-size: 20px; font-weight: 700; line-height: 1.4; color: var(--accent); }
+.workout .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 16px; margin: 24px 0 40px; font-variant-numeric: tabular-nums; }
+.workout .facts small { display: block; color: var(--hint); font-size: 13px; }
+.workout .facts b { font-size: 20px; font-weight: 700; line-height: 1.4; color: var(--accent); }
 .zones { margin-top: 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .zones div { display: flex; align-items: center; gap: 12px; min-height: 50px; line-height: 1.35; }
 .zones span { flex: none; width: 74px; }
