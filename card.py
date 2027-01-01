@@ -46,8 +46,8 @@ def shoot(key: str, out: Path) -> list[str]:
             page.goto(f"http://127.0.0.1:{server.server_port}/app.html?r={key}")
             cards = page.locator(".carousel.cards")
             cards.locator(".gauge.summary .zoom").first.wait_for(timeout=20000)
-            # 카드 이름 탭은 지수와 예측 절 제목 자리의 탭 줄(`tabLine`)에 있다.
-            names = page.locator("#report h2.tabbed").first.locator(".tabline button").all_text_contents()
+            # 카드 이름 단추는 카드 묶음 위의 단추 줄(`.tabs`)에 있다.
+            names = cards.locator(".tabs .strip button").all_text_contents()
             assert "주가" in names, f"주가 탭이 없다: {names}"
             cards.scroll_into_view_if_needed()
             gauge = cards.locator(".slide").nth(names.index("주가")).locator(".gauge.summary")
