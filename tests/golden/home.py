@@ -2723,7 +2723,7 @@ def busy(t: Bench) -> None:
     t.check("더 보기", lines.count() == 29 and page.locator(".offers .more").count() == 0, lines.count())
     t.check("읽기 전과 모르는 거래를 가른다", "무슨 돈인지 알려 주세요" in lines.nth(14).inner_text() and "살펴보고 있어요" in lines.nth(28).inner_text(), lines.nth(28).inner_text())
     t.check("분류하지 못한 수입도 함께 보인다", "+" in page.locator("[data-review]", has_text="미분류 상대 5").inner_text())
-    lines.nth(2).click()
+    page.locator("[data-review]", has_text="정기 상대 3").click()
     text = page.locator(".home-detail .offer").inner_text()
     t.check("결제 수단만 바뀌는 제안", "카드 둘 → 카드 하나" in text and text.count("→") == 1, text)
     page.locator(".home-detail .close").click()

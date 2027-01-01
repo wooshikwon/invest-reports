@@ -4,10 +4,11 @@
 
 화면 값은 모두 지어낸 값이다. 계좌 요약은 `asset_tab.sample()`, 실시간 값은 `fixtures.live`의 값이다.
 """
+import contextlib
 import json
 import sys
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError, sync_playwright
 
 import asset_tab
 import capture
@@ -37,9 +38,13 @@ def text(page, selector: str) -> str:
     return page.locator(selector).first.text_content()
 
 
-def refresh(page, wait: int = 120):
+def refresh(page, rolled: bool = True):
+    """값을 다시 받게 하고, 숫자를 굴리기 시작할 때까지 기다린다. 굴리지 않아야 하는 화면이면 정한 시간만 기다린다."""
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
-    page.wait_for_timeout(wait)
+    if rolled:
+        with contextlib.suppress(TimeoutError):
+            page.wait_for_function("window.__rolls.length", timeout=5000)
+    page.wait_for_timeout(200 if rolled else 1000)
 
 
 def open_page(browser, server, account, motion: str):
@@ -174,7 +179,7 @@ def reduced(browser, server):
     cum = f"{CARDS} .slide:nth-child(1) .val b"
     before = text(page, cum)
     account["performance"]["sectors"]["nasdaq"]["returns"]["now"]["realized"] += 0.0123
-    refresh(page, 400)
+    refresh(page, rolled=False)
     check("R7 굴림을 줄인 기기는 바로 바꾼다", not rolls(page) and text(page, cum) != before, [before, text(page, cum)])
     context.close()
 
