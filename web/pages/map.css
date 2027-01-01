@@ -1,5 +1,5 @@
 /* 지도 한 장(`map.ts`). 작은 지도는 놓인 상자의 폭을 채우고, 크게 보면(`full`) 화면을 덮고 아래에 핀마다의 카드를 옆으로 넘긴다. 핀의 보라색은 고른 곳에만 쓴다. */
-.map { position: relative; height: 236px; overflow: hidden; background: #15191f; }
+.map { position: relative; isolation: isolate; height: 236px; overflow: hidden; background: #15191f; }
 .map .view { position: absolute; inset: 0; font: inherit; }
 .map .wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--hint); font-size: 13px; }
 .map .grow { position: absolute; z-index: 2; top: 12px; right: 12px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; background: rgba(23, 23, 25, .82); color: var(--text); cursor: pointer; }

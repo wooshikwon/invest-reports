@@ -3067,6 +3067,11 @@ def docs(t: Bench) -> None:
     page.locator(".stop .face").nth(2).click()
     t.check("가는 곳을 누르면 까닭과 예약 방법, 값을 그 자리에서 펼친다", flat(".inner p") == ["숙소에서 가까워요", "예약은 전화로만 받아요", "예상 비용은 $24이에요"] and flat(".inner a") == ["길찾기", "메뉴"] and page.locator(".map .cards button.on").count() == 1, flat(".inner"))
     t.shot(page, "doc-days-390", True)
+    moved = page.evaluate("""() => { const top = (name) => document.querySelector(name).getBoundingClientRect().top, was = [".map", ".stop", ".doc-page .name-tabs"].map(top);
+        scrollTo(0, 150); const now = [".map", ".stop", ".doc-page .name-tabs"].map(top); scrollTo(0, 0); return now.map((one, n) => Math.round(was[n] - one)); }""")
+    t.check("내려 보면 지도는 글과 함께 올라가고 문서 이름 탭만 남는다", moved == [150, 150, 0], moved)
+    glass = page.evaluate("['#issue-bar', '.doc-page .name-tabs'].map((name) => (({ backgroundColor, backdropFilter }) => [backgroundColor, backdropFilter])(getComputedStyle(document.querySelector(name))))")
+    t.check("제목 띠와 문서 이름 탭은 같은 투명도와 흐림을 쓴다", glass[0] == glass[1] and "blur" in glass[0][1], glass)
     page.evaluate("window.open = (url) => { window.__opened = url; }; window.Telegram.WebApp.openLink = window.open")
     page.locator(".inner a", has_text="길찾기").click()
     t.check("주소는 바깥 브라우저로 연다", page.evaluate("window.__opened") == "https://www.google.com/maps/dir/?api=1&destination=33.512,126.525", page.evaluate("window.__opened"))
