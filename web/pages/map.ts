@@ -60,13 +60,13 @@ export function mapView(box, given, { pick = () => {} } = {}) {
     if (some === held.pins) held.lines.forEach(({ line }) => line.forEach((point) => bounds.extend(point)));
     map.fitBounds(bounds, { padding: full ? { top: 110, bottom: 160, left: 44, right: 44 } : { top: 40, bottom: 46, left: 40, right: 40 }, maxZoom: 15, duration });
   };
-  // 지금 배율에서 앞 핀과 겹치는 핀은 번호가 보일 만큼 오른쪽으로 비켜 놓는다.
+  // 지금 배율에서 앞 핀과 겹치는 핀은 번호가 보일 만큼 옆으로 비켜 놓는다. 한쪽으로 몰려 지도 밖으로 나가지 않게 오른쪽과 왼쪽을 번갈아 찾는다.
   const apart = () => {
     const put = [];
     marks.forEach((mark) => {
       const { x, y } = map.project(mark.getLngLat());
       let side = 0;
-      while (put.some((one) => Math.hypot(one.x - x - side, one.y - y) < APART)) side += 2;
+      while (put.some((one) => Math.hypot(one.x - x - side, one.y - y) < APART)) side = side > 0 ? -side : 2 - side;
       put.push({ x: x + side, y });
       mark.setOffset([side, 0]);
     });

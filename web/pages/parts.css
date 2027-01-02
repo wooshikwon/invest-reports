@@ -67,6 +67,12 @@
 .part .place .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .part .place .name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .part .place strong { min-width: 0; font-size: 15px; font-weight: 700; }
+.part .map-frame + div > :is(.meta, .tabs):first-child { margin-top: 14px; }
+/* 지도의 핀과 같은 번호. 카드를 누르면 지도가 그곳으로 옮겨 가고 번호를 보라색으로 칠한다. */
+.part .place:has(.face) { cursor: pointer; }
+.part .place .face { display: flex; align-items: center; gap: 8px; min-width: 0; text-align: left; }
+.part .place .face i { flex: none; display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 11px; background: #3a3a3f; color: var(--text); font-size: 12px; font-style: normal; font-weight: 700; }
+.part .place.seen .face i { background: var(--goal); color: #fff; }
 .part .place.other :is(strong, b) { color: var(--hint); font-weight: 500; }
 .part .place b { flex: none; font-size: 15px; }
 .part .place p { margin-top: 2px; color: var(--hint); font-size: 13px; line-height: 1.55; }

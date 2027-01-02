@@ -40,7 +40,8 @@
 /* 고른 날짜의 체크리스트와 일정, 거래와 거래 예정은 말머리 아래에 쓴다. 정기 지출 항목은 매월, 매년 단추를 소제목(`h3`)과 같은 글씨로, 그 아래 합계를 거래 줄의 둘째 줄과 같은 글씨로 두고, 누르면 그 아래에 펼친다. */
 .home-day { margin-top: 32px; }
 /* 거래 절의 제목 오른쪽에는 거래 상세 내역 화면을 여는 단추를 둔다. 고른 날짜가 든 달을 연다. */
-.home h2.more-head { display: flex; justify-content: space-between; align-items: center; }
+.home h2.more-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; }
+.home h2.more-head::before { flex: 0 0 100vw; }
 .more-head button { display: flex; align-items: center; gap: 2px; margin: -8px 0; padding: 8px 0; border: 0; background: none; color: var(--hint); font: inherit; font-size: 13px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 :is(.home-day, .home-trades) mark { margin-top: 14px; }
 .home-trades :is(.rows, .empty) + mark { margin-top: 24px; }

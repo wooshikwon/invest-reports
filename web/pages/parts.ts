@@ -51,7 +51,8 @@ const links = (one) => [one.at && ["길찾기", `https://www.google.com/maps/dir
 // 구글 지도의 핀 아이콘. 장소의 이름 오른쪽에 두고, 누르면 구글 지도에서 그곳을 연다.
 const GMAP = '<svg viewBox="0 0 92.4 132.4" aria-hidden="true"><path fill="#1a73e8" d="M60.2 2.2C55.8.8 51 0 46.1 0 32 0 19.3 6.4 10.8 16.5l21.8 18.3L60.2 2.2z"/><path fill="#ea4335" d="M10.8 16.5C4.1 24.5 0 34.9 0 46.1c0 8.7 1.7 15.7 4.6 22l28-33.3-21.8-18.3z"/><path fill="#4285f4" d="M46.2 28.5c9.8 0 17.7 7.9 17.7 17.7 0 4.3-1.6 8.3-4.2 11.4 0 0 13.9-16.6 27.5-32.7-5.6-10.8-15.3-19-27-22.7L32.6 34.8c3.3-3.8 8.1-6.3 13.6-6.3"/><path fill="#fbbc04" d="M46.2 63.8c-9.8 0-17.7-7.9-17.7-17.7 0-4.3 1.5-8.3 4.1-11.3l-28 33.3c4.8 10.6 12.8 19.2 21 29.9l34.1-40.5c-3.3 3.9-8.1 6.3-13.5 6.3"/><path fill="#34a853" d="M59.1 109.2c15.4-24.1 33.3-35 33.3-63 0-7.7-1.9-14.9-5.2-21.3L25.6 98c2.6 3.4 5.3 7.3 7.9 11.3 9.4 14.5 6.8 23.1 12.8 23.1s3.4-8.7 12.8-23.2"/></svg>';
 const gmap = (one) => (one.map ? `<a class="gmap" href="${text(one.map)}" aria-label="구글 지도에서 ${text(one.name)} 열기">${GMAP}</a>` : "");
-const named = (one) => `<div class="name"><strong>${text(one.name)}</strong>${gmap(one)}</div>`;
+// 장소 카드의 이름. 지도의 핀과 같은 번호(`no`)를 주면 번호와 이름이 지도에서 그곳을 보이는 단추다.
+const named = (one, no) => `<div class="name">${no && one.at ? `<button type="button" class="face" aria-label="지도에서 ${text(one.name)} 보기"><i>${no}</i><strong>${text(one.name)}</strong></button>` : `<strong>${text(one.name)}</strong>`}${gmap(one)}</div>`;
 // 자리의 후보를 그 자리에서 펼쳐 견준다. 값은 지금 고른 곳과의 차이로 쓴다.
 const options = (given, slot) => {
   const { pick, spots } = given.slots[slot], now = given.spots[pick];
@@ -68,6 +69,12 @@ const lead = (words, given) => `<p class="lead">${text(words)}</p>${given.meta ?
 // 부품마다의 글. `view`는 펼치거나 고른 상태다.
 const stopsOf = (day, given) => day.stops.map((stop) => { const one = chosen(given, stop); return { ...one, slot: stop.slot, time: stop.time, go: stop.go, from: stop.from, name: stop.name ?? one.name, order: stop.order ?? one.order }; });
 const placesOf = (part, given) => part.items.map((item) => ({ ...chosen(given, item), slot: item.slot, go: item.note }));
+// 장소 카드의 묶음마다 [묶음의 이름, 카드]. 자리의 카드는 고른 곳 뒤에 대안(`other`)을 잇는다. `only`는 카드를 거르는 탭이고, 걸러서 빈 묶음은 뺀다.
+const PASS = { all: () => true, on: (one) => !one.other, book: (one, given) => !one.other && booked(given, one), other: (one) => one.other };
+const groupsOf = (part, given, only = "all") => part.groups.map(({ name, items }) => [name, items.flatMap((item) => {
+  const now = chosen(given, item);
+  return [{ ...now, slot: item.slot }, ...(item.slot == null ? [] : given.slots[item.slot].spots.filter((id) => id !== now.id).map((id) => ({ id, ...given.spots[id], slot: item.slot, other: true })))];
+}).filter((one) => PASS[only](one, given))]).filter(([, list]) => list.length);
 // 번호가 지도의 핀과 같은 줄. 누르면 그 줄에 까닭과 비용, 링크를 펼친다. `before`는 고칠 곳의 이름 앞에 붙인다.
 const stopRows = (stops, before, given, view, acts) => `<div class="stops">${stops.map((one, n) => {
   const on = n === view.at, marks = `${booked(given, one)}${one.ask ? `<span class="mark todo">${text(one.ask)}</span>` : ""}${swapper(given, one.slot, view, acts)}`;
@@ -81,15 +88,13 @@ const DRAW = {
   },
   map: (part, given, view, acts) => `${titled(part)}${stopRows(placesOf(part, given), "", given, view, acts)}`,
   spots: (part, given, view, acts) => {
-    const all = part.groups.map(({ name, items }) => [name, items.flatMap((item) => {
-      const now = chosen(given, item);
-      return [{ ...now, slot: item.slot }, ...(item.slot == null ? [] : given.slots[item.slot].spots.filter((id) => id !== now.id).map((id) => ({ id, ...given.spots[id], slot: item.slot, other: true })))];
-    })]), flat = all.flatMap(([, list]) => list), left = unbooked(part, given), some = flat.some((one) => !one.other && booked(given, one));
-    const tabs = [["all", "전체"], flat.some((one) => one.other) && ["on", "고른 곳"], some && ["book", "예약할 곳"], flat.some((one) => one.other) && ["other", "대안"]].filter(Boolean), pass = { all: () => true, on: (one) => !one.other, book: (one) => !one.other && booked(given, one), other: (one) => one.other }[view.only];
-    const card = (one) => `<div class="place ${one.other ? "other" : "on"}" data-spot="${one.id}" data-block="${text(one.name)}">${standing(given, one, one.other)}<div class="top">${named(one)}${one.cost == null ? "" : `<b>${money(one.cost, one.unit)}</b>`}</div>${[join(one.kind, one.order), one.why, !one.other && one.book].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}`
+    const flat = groupsOf(part, given).flatMap(([, list]) => list), left = unbooked(part, given), some = flat.some((one) => !one.other && booked(given, one));
+    const tabs = [["all", "전체"], flat.some((one) => one.other) && ["on", "고른 곳"], some && ["book", "예약할 곳"], flat.some((one) => one.other) && ["other", "대안"]].filter(Boolean);
+    let n = 0;
+    const card = (one) => `<div class="place ${one.other ? "other" : "on"}${n === view.at ? " seen" : ""}" data-stop="${n}" data-spot="${one.id}" data-block="${text(one.name)}">${standing(given, one, one.other)}<div class="top">${named(one, ++n)}${one.cost == null ? "" : `<b>${money(one.cost, one.unit)}</b>`}</div>${[join(one.kind, one.order), one.why, !one.other && one.book].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}`
       + `${one.other ? "" : booked(given, one) + (one.ask ? `<span class="mark todo">${text(one.ask)}</span>` : "")}<div class="links">${links(one)}${one.other && acts.pick ? `<button type="button" data-pick="${one.slot}:${one.id}">이곳으로 바꾸기</button>` : ""}</div></div>`;
     return `${some ? lead(left.length ? `예약할 곳이 ${left.length}곳 남았어요` : "예약을 모두 마쳤어요", given) : given.meta ? `<p class="meta">${text(given.meta)}</p>` : ""}${tabs.length > 1 ? `<div class="tabs">${tabs.map(([id, name]) => `<button type="button" data-only="${id}"${view.only === id ? ' class="on"' : ""} aria-pressed="${view.only === id}">${name}</button>`).join("")}</div>` : ""}`
-      + all.map(([name, list]) => [name, list.filter(pass)]).filter(([, list]) => list.length).map(([name, list]) => `<h3 class="group">${text(name)}</h3><div class="sheet-box">${list.map(card).join("")}</div>`).join("");
+      + groupsOf(part, given, view.only).map(([name, list]) => `<h3 class="group">${text(name)}</h3><div class="sheet-box">${list.map(card).join("")}</div>`).join("");
   },
   trips: (part) => titled(part) + part.trips.map((one) => `<div class="trip" data-block="${text(one.no)}"><div class="side"><span>${join(dayText(one.date), text(one.no))}</span>${one.state ? `<span class="mark ok">${text(one.state)}</span>` : ""}</div><div class="leg"><div><b>${one.leave}</b><span>${text(one.from)}</span></div>${PLANE}<div><b>${one.arrive}</b><span>${text(one.to)}</span></div></div>${[one.note, one.seat].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}</div>`).join(""),
   notes: (part) => titled(part) + part.items.map(({ name, text: words }) => `<div class="care" data-block="${text(name)}">${NOTE}<div><b>${text(name)}</b><p>${text(words)}</p></div></div>`).join(""),
@@ -123,11 +128,13 @@ export function partView(box, part, given, acts = {}) {
   let held = part, known = given, map = null, last = "";
   node.append(body);
   box.append(node);
-  const mapping = kind === "days" || kind === "map", stops = (day = held.days?.[view.day]) => (kind === "map" ? placesOf(held, known) : stopsOf(day, known));
+  const mapping = ["days", "map", "spots"].includes(kind);
+  // 지도의 핀과 번호가 같은 줄이나 카드. 장소 카드는 지금 고른 탭(`view.only`)에 보이는 것만이고, 크게 본 지도에는 시각 대신 묶음의 이름을 쓴다.
+  const stops = (day = held.days?.[view.day]) => (kind === "map" ? placesOf(held, known) : kind === "spots" ? groupsOf(held, known, view.only).flatMap(([name, list]) => list.map((one) => ({ ...one, time: join(name, one.other && "대안") }))) : stopsOf(day, known));
   const located = () => stops().map((one, n) => ({ ...one, n })).filter((one) => one.at);
   const mapped = () => {
     const shown = located(), all = stops(), spot = (id) => known.spots[id];
-    const lines = kind === "map" ? [] : shown.flatMap((one, i) => {
+    const lines = kind !== "days" ? [] : shown.flatMap((one, i) => {
       const from = one.from ?? shown[i - 1]?.id;
       if (from == null || from === one.id || !spot(from)?.at) return [];
       return [{ line: known.ways?.[`${from}-${one.id}`] ?? [spot(from).at, one.at].map(([lat, lon]) => [lon, lat]) }];
@@ -157,7 +164,7 @@ export function partView(box, part, given, acts = {}) {
   const point = () => map?.focus(located().findIndex((one) => one.n === view.at));
   const wait = (done) => { node.inert = true; return Promise.resolve(done).finally(() => { node.inert = false; }); };
   node.addEventListener("click", (event) => {
-    const hit = (name) => event.target.closest(name), link = hit("a"), day = hit("[data-day]"), face = hit(".face"), slot = hit("[data-slot]"), pick = hit("[data-pick]"), only = hit("[data-only]"), check = hit("[data-check]"), file = hit("[data-file]");
+    const hit = (name) => event.target.closest(name), link = hit("a"), day = hit("[data-day]"), face = hit(".face, .place[data-stop]:has(.face)"), slot = hit("[data-slot]"), pick = hit("[data-pick]"), only = hit("[data-only]"), check = hit("[data-check]"), file = hit("[data-file]");
     if (hit(".map")) return;
     if (link) { event.preventDefault(); return open(link.href); }
     if (!(day || face || slot || pick || only || check || file)) return;
@@ -172,8 +179,8 @@ export function partView(box, part, given, acts = {}) {
     }
     if (day) { Object.assign(view, { day: +day.dataset.day, at: -1, slot: null }); draw(); return chart(); }
     if (slot) { const at = +slot.dataset.slot; view.slot = view.slot === at ? null : at; return draw(); }
-    if (only) { view.only = only.dataset.only; return draw(); }
-    const n = +face.closest(".stop").dataset.stop;
+    if (only) { Object.assign(view, { only: only.dataset.only, at: -1 }); draw(); return chart(); }
+    const n = +face.closest("[data-stop]").dataset.stop;
     view.at = view.at === n ? -1 : n;
     draw();
     point();
@@ -183,8 +190,11 @@ export function partView(box, part, given, acts = {}) {
   return {
     node,
     fill: (next, more) => {
+      const order = () => kind === "spots" && stops().map(({ id }) => id).join(), was = order();
       held = next;
       known = more;
+      // 자리에서 다른 장소를 고르면 카드의 순서가 바뀌므로 누른 카드를 푼다.
+      if (order() !== was) view.at = -1;
       if (kind === "days" && !held.days[view.day]) Object.assign(view, { day: 0, at: -1 });
       if (!known.slots[view.slot]) view.slot = null;
       draw();
@@ -192,9 +202,9 @@ export function partView(box, part, given, acts = {}) {
     },
     focus: (spot) => {
       if (!mapping) return body.querySelector(`[data-spot="${spot}"]`);
-      const day = kind === "map" ? stops().findIndex(({ id }) => id === spot) < 0 ? -1 : 0 : held.days.findIndex((one) => stopsOf(one, known).some(({ id }) => id === spot));
-      if (day < 0) return null;
-      Object.assign(view, { day, at: stops(held.days?.[day]).findIndex(({ id }) => id === spot) });
+      const day = held.days ? held.days.findIndex((one) => stopsOf(one, known).some(({ id }) => id === spot)) : 0, at = day < 0 ? -1 : stops(held.days?.[day]).findIndex(({ id }) => id === spot);
+      if (at < 0) return null;
+      Object.assign(view, { day, at });
       draw();
       chart();
       point();
