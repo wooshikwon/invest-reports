@@ -45,9 +45,9 @@
 .part .stop .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .part .stop .inner { margin-top: 10px; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); font-size: 15px; line-height: 1.55; }
 .part .stop .inner p + p { margin-top: 6px; }
-/* 구글 지도 아이콘. 보이는 크기는 22px이고, 둘레 9px까지 눌린다. */
-.part .gmap { flex: none; margin: -9px; padding: 9px; line-height: 0; -webkit-tap-highlight-color: transparent; }
-.part .gmap svg { width: 22px; height: 22px; }
+/* 구글 지도 아이콘. 핀은 14×20px이고, 둘레까지 40px 넓이로 눌린다. */
+.part .gmap { flex: none; margin: -10px -13px; padding: 10px 13px; line-height: 0; -webkit-tap-highlight-color: transparent; }
+.part .gmap svg { width: 14px; height: 20px; }
 /* 자리의 후보. */
 .part .options { display: grid; gap: 8px; margin: 10px 0 4px; border-top: 0; }
 .part .cost + .options { margin: 0; padding-bottom: 12px; border-top: 0; }
