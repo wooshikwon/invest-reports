@@ -427,8 +427,8 @@ def calendar(t: Bench) -> None:
     t.check("고른 날짜의 할 일 칸에는 거래가 없다", "1,550원" not in day.inner_text() and "11월 17일" in day.inner_text() and "체크리스트" in day.inner_text(), day.inner_text())
     turn("prev")
     t.check("주를 넘기면 같은 요일을 고른다", week_of() == "11-08 ~ 11-14" and "11월 10일 (화)" in day.inner_text() and page.locator(".home-key .today").is_visible(), (week_of(), day.inner_text()))
-    ends = page.evaluate("[document.querySelector('.home-legend').getBoundingClientRect().left, document.querySelector('.home-key .today').getBoundingClientRect().right, document.querySelector('.home .week').getBoundingClientRect().left, document.querySelector('.home .week').getBoundingClientRect().right]")
-    t.check("표시의 뜻은 왼쪽 끝에, 오늘 보기는 오른쪽 끝에 있다", abs(ends[0] - ends[2]) <= 1 and abs(ends[1] - ends[3]) <= 1, ends)
+    ends = page.evaluate("[document.querySelector('.home-legend').getBoundingClientRect().left, document.querySelector('.home-key .period').getBoundingClientRect().right, document.querySelector('.home .week').getBoundingClientRect().left, document.querySelector('.home .week').getBoundingClientRect().right]")
+    t.check("표시의 뜻은 왼쪽 끝에, 달력 단추는 오른쪽 끝에 있다", abs(ends[0] - ends[2]) <= 1 and abs(ends[1] - ends[3]) <= 1, ends)
     t.shot(page, "week-past-390")
     turn("next")
     t.check("이번 주로 돌아오면 오늘을 고른다", "11월 19일" in day.inner_text() and not page.locator(".home-key .today").is_visible(), day.inner_text())
@@ -452,6 +452,88 @@ def calendar(t: Bench) -> None:
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page, 900)
     t.check("주의 범위가 늘어도 보던 주에 머문다", week_of() == "11-01 ~ 11-07" and "11월 5일" in day.inner_text() and page.locator(".home-weeks .slide").count() == 24, (week_of(), page.locator(".home-weeks .slide").count()))
+    context.close()
+
+
+def month(t: Bench) -> None:
+    """주간 달력 위의 달력 단추가 여는 월 달력 화면."""
+    def setup(server):
+        planned(server)
+        server.home["schedules"].append({"id": 901, "title": "가을 여행", "first": "2026-11-26", "last": "2026-11-30", "time": "", "place": "", "cycle": "", "value": "", "todo": False, "project": ""})
+        server.home["events"] += [{"date": f"2026-11-{n}", "time": "", "title": "가을 여행", "place": "", "state": "", "id": 901} for n in range(26, 31)]
+        server.home["events"] += [{"date": "2026-11-27", "time": f"1{n}:00", "title": f"[모임] 약속 {n}", "place": "", "state": "", "id": None} for n in range(5)]
+    server, context, page = t.open(setup=setup)
+    ends = page.evaluate("[document.querySelector('.home-key .period').getBoundingClientRect().right, document.querySelector('.home .week').getBoundingClientRect().right]")
+    page.locator('.home [data-day="2026-11-16"]').click()
+    today = page.locator(".home-key .today").bounding_box()
+    t.check("달력 단추는 범례 줄의 오른쪽 끝, 오늘 보기의 오른쪽에 있다", abs(ends[0] - ends[1]) <= 1 and today["x"] + today["width"] < page.locator(".home-key .period").bounding_box()["x"], (ends, today))
+    t.shot(page, "month-open-390")
+    page.locator(".home-key .period").click()
+    page.wait_for_selector(".month-page .month")
+    capture.settle(page)
+    box = lambda name: page.locator(f'.month[data-month="{name}"]')
+    top = lambda name: page.evaluate("(name) => document.querySelector(`[data-month='${name}']`).getBoundingClientRect().top - document.getElementById('issue-bar').offsetHeight", name)
+    t.check("보던 날짜의 달을 맨 위에 둔다", abs(top("2026-11")) <= 1 and "month=2026-11" in page.url, (top("2026-11"), page.url))
+    names = page.locator(".month").evaluate_all("(list) => list.map((one) => one.dataset.month)")
+    t.check("여섯 달 뒤까지 달마다 하나씩 있다", names[-1] == "2027-05" and names == sorted(set(names)) and names[0] <= "2026-09", names)
+    days = box("2026-11").locator("[data-day]").evaluate_all("(list) => list.map((one) => [one.dataset.day, getComputedStyle(one).gridColumnStart])")
+    t.check("날짜는 빠지지 않고 요일의 칸에 있다", days == [[f"2026-11-{n:02d}", str((dt.date(2026, 11, n).weekday() + 1) % 7 + 1)] for n in range(1, 31)], days)
+    trip = box("2026-11").locator(".bar", has_text="가을 여행")
+    t.check("여러 날의 일정은 주마다 한 띠로 잇는다", trip.evaluate_all("(list) => list.map((one) => one.style.gridArea.split('/').slice(1).map((n) => n.trim()).join())") == ["5,auto,8", "1,auto,3"], trip.evaluate_all("(list) => list.map((one) => one.style.gridArea)"))
+    rest = box("2026-11").locator(".bar.rest").all_inner_texts()
+    t.check("자리를 넘는 일정은 수로 쓴다", rest == [f"+{len([e for e in server.home['events'] if e['date'] == '2026-11-27']) - 3}"] and box("2026-11").locator(".bar", has_text="[모임]").count() == 0 and box("2026-11").locator(".bar", has_text="약속 0").count() == 1, rest)
+    t.check("거래 예정도 띠로 쓴다", box("2026-11").locator(".bar.due").all_inner_texts() == [u["name"] for u in server.home["upcoming"] if u["date"][:7] == "2026-11"], box("2026-11").locator(".bar.due").all_inner_texts())
+    wide = page.evaluate("[scroller.scrollWidth, innerWidth]")
+    t.check("옆으로 넘치지 않는다", wide[0] <= wide[1], wide)
+    t.shot(page, "month-390")
+    page.evaluate("scroller.scrollBy(0, 700)")
+    capture.settle(page)
+    stuck = page.evaluate("[...document.querySelectorAll('.month header')].map((one) => Math.round(one.getBoundingClientRect().top - document.getElementById('issue-bar').offsetHeight)).includes(0)")
+    t.check("아래로 내리면 보는 달의 머리가 위에 붙는다", stuck and top("2026-11") < -600, top("2026-11"))
+    t.shot(page, "month-scrolled-390")
+    was = top("2026-12")
+    server.home["events"] += [{"date": "2026-11-10", "time": f"0{n}:00", "title": f"새 일정 {n}", "place": "", "state": "", "id": None} for n in range(3)]
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    t.check("새 값을 받아도 보던 자리를 지킨다", soon(page, lambda: box("2026-11").locator(".bar", has_text="새 일정").count() > 0) and abs(top("2026-12") - was) <= 1, (was, top("2026-12")))
+    box("2027-01").locator(".today").click()
+    t.check("오늘 보기는 이번 달로 옮긴다", soon(page, lambda: abs(top("2026-11")) <= 1), top("2026-11"))
+    sheet = page.locator(".day-sheet")
+    page.locator('.month-page [data-day="2026-11-25"]').click()
+    t.check("날짜를 누르면 그날의 일정과 거래 예정을 보인다", "11월 25일" in sheet.inner_text() and "카드 하나 대금" in sheet.inner_text() and "372,100원" in sheet.inner_text(), sheet.inner_text())
+    sheet.locator(".close").click()
+    page.locator('.month-page [data-day="2026-11-27"]').click()
+    t.check("날짜 상자는 넘친 일정까지 모두 보인다", sheet.locator(".task").count() == len([e for e in server.home["events"] if e["date"] == "2026-11-27"]), sheet.inner_text())
+    t.shot(page, "month-day-390")
+    sheet.locator("[data-add]").click()
+    form = page.locator(".schedule-sheet")
+    form.locator("[name=title]").fill("달력에서 적은 일")
+    form.locator(".send").click()
+    form.wait_for(state="detached")
+    sent = [body for path, body in server.home_asked if path == "/act"][-1]
+    t.check("날짜 상자에서 그 날짜의 일정을 더한다", sent["do"] == "add" and sent["first"] == "2026-11-27", sent)
+    t.check("더한 일정이 상자와 달력에 나타난다", soon(page, lambda: sheet.locator(".task", has_text="달력에서 적은 일").count() == 1), sheet.inner_text())
+    sheet.locator(".close").click()
+    page.locator(f'.month-page [data-day="{fixtures.TODAY}"]').click()
+    able = sheet.locator('[data-check][aria-checked="false"]').first
+    able.click()
+    t.check("날짜 상자에서 할 일을 체크한다", soon(page, lambda: [body for path, body in server.home_asked if path == "/act"][-1]["action"] == "check"), server.home_asked[-1])
+    sheet.locator(".close").click()
+    page.locator('.month-page [data-day="2026-11-24"]').click()
+    sheet.locator(".asset-trades").click()
+    page.wait_for_selector(".home .home-day .list")
+    capture.settle(page)
+    t.check("홈에서 이날 보기는 홈을 그 날짜로 연다", "11월 24일" in page.locator(".home-day").inner_text() and sheet.count() == 0, page.locator(".home-day").inner_text())
+    page.go_back()
+    page.wait_for_selector(".month-page .month")
+    t.check("뒤로 가면 보던 자리의 달력으로 돌아온다", soon(page, lambda: abs(top("2026-11")) <= 1), top("2026-11"))
+    page.locator(".chat-input").click()
+    page.wait_for_selector(".chat-page")
+    t.check("달력에서 연 대화는 월 달력의 대화다", page.evaluate("history.state.place") == {"key": "month", "label": "달력"}, page.evaluate("history.state.place"))
+    page.go_back()
+    page.wait_for_selector(".month-page .month")
+    page.locator("button.back").click()
+    page.wait_for_selector(".home .home-day .list")
+    t.check("뒤로가기 단추는 홈으로 돌아간다", "month=" not in page.url, page.url)
     context.close()
 
 
@@ -4985,7 +5067,7 @@ def device_again(t: Bench) -> None:
     context.close()
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_key, device_again, links, chat, chat_cards, chat_text, chat_side, side_out, chat_jobs, chat_now, chat_go, chat_back, chat_places, chat_dock, chat_photos, chat_stop, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_key, device_again, links, chat, chat_cards, chat_text, chat_side, side_out, chat_jobs, chat_now, chat_go, chat_back, chat_places, chat_dock, chat_photos, chat_stop, chat_maps, chat_fit, modal, hiding, calendar, month, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body)}
 # 폭과 홈 값의 짝마다의 배치 시험. `layout360_tight`처럼 부른다.
 TESTS |= {f"layout{width}_{name}": lambda t, width=width, name=name: fit(t, width, name) for width in (360, 390) for name in ("owner", "tight", "busy")}
 

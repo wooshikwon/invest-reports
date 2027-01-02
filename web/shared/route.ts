@@ -7,6 +7,7 @@ import * as fileScreen from "../pages/file";
 import * as itemScreen from "../pages/item";
 import * as ledgerScreen from "../pages/ledger";
 import * as linksScreen from "../pages/links";
+import * as monthScreen from "../pages/month";
 import * as newsScreen from "../pages/news";
 import * as reportScreen from "../pages/report";
 import * as stockScreen from "../pages/stock";
@@ -44,7 +45,7 @@ export let trades = INDEXES.find((index) => query.get("trades") === index || (!q
 export let key = query.get("r") || (trades ? "" : opened);
 export const report = document.getElementById("report");
 // 세부 화면을 여는 주소의 이름.
-const DEEP = ["issue", "stock", "trades", "news", "alerts", "links", "chat", "ledger", "workout", "doc", "item", "file"];
+const DEEP = ["issue", "stock", "trades", "news", "alerts", "links", "chat", "ledger", "month", "workout", "doc", "item", "file"];
 // 미니 앱 안에서 다른 리포트로 옮기면 주소의 `r`을 바꿔 페이지를 다시 열므로 브라우저 기록이 하나씩 쌓인다. 기록마다 처음 연 리포트에서
 // 몇 번 옮겨 왔는지(`depth`)를 `history.state`에 적는다. 옮기기 직전에 다음 깊이를 `sessionStorage`에 두고, 새 페이지가 그 값을 읽어 자기 기록에 적는다.
 // 뒤로 가기로 돌아온 페이지는 자기 기록에 적힌 깊이를 그대로 쓴다. 지수 단추는 페이지를 다시 열지 않고 기록을 하나 더해 그 기록에 다음 깊이를 적는다.
@@ -60,10 +61,10 @@ export function initHistory() {
 // 옮기기 직전의 화면 위치(`y`)도 자기 기록에 적는다. 브라우저는 리포트를 받아 그리기 전에 화면 위치를 되돌리려다 실패하므로, 되돌리기는 페이지가 맡는다.
   history.scrollRestoration = "manual";
 }
-// 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 화면(`alerts`), 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`), 모음 항목 화면(`item`), 파일 화면(`file`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
+// 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 화면(`alerts`), 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 월 달력 화면(`month`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`), 모음 항목 화면(`item`), 파일 화면(`file`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
 const address = (target, more) => {
   const params = new URLSearchParams(location.search);
-  ["issue", "at", "stock", "session", "trades", "news", "ticker", "page", "alerts", "links", "chat", "talk", "ledger", "workout", "doc", "item", "file"].forEach((name) => params.delete(name));
+  ["issue", "at", "stock", "session", "trades", "news", "ticker", "page", "alerts", "links", "chat", "talk", "ledger", "month", "workout", "doc", "item", "file"].forEach((name) => params.delete(name));
   Object.entries({ r: target, ...more }).forEach(([name, value]) => params.set(name, value));
   return params.toString();
 };
@@ -75,7 +76,7 @@ export const visit = (target, more = {}) => {
   sessionStorage.setItem("from", (query.get("issue") || query.get("news") || trades) && !more.stock ? "" : key);
   location.search = address(target, more);
 };
-// 알림 화면(`alerts`)과 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`), 모음 항목 화면(`item`), 파일 화면(`file`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
+// 알림 화면(`alerts`)과 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 월 달력 화면(`month`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`), 모음 항목 화면(`item`), 파일 화면(`file`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
 // 대화는 그 화면을 연 곳(`place`)을 함께 적어, 서버가 그곳에서 하던 대화를 이어 연다. 처음 보일 페이지(`page`), 문서에서 펼칠 장소(`spot`), 대화를 열자마자 보낼 말(`ask`)은 `state`로 기록에 적는다.
 // 지금 보는 화면. `key`는 종류와 대상의 번호(`doc:7`)이고, 대상이 없는 화면은 종류(`home`)만 쓴다. `label`은 대화 목록에 쓰는 이름이다.
 // 주소만으로 대상이나 이름을 알 수 없는 화면(목표와 모음의 쪽, 문서, 모음 항목)은 보이는 대상을 `stand`로 알린다.
@@ -201,6 +202,11 @@ export function present() {
       arrive();
       backward(["ledger"], HOME);
       return personal(ledgerScreen, "자산 상세 내역", { month: ledger });
+    }
+    if (query.get("month")) {
+      arrive();
+      backward(["month"], HOME);
+      return personal(monthScreen, "달력", { month: query.get("month") });
     }
     if (query.get("workout")) {
       arrive();

@@ -82,6 +82,7 @@ SCREENS = {
     "life": ("", f"?r={fixtures.BASE_KEY}", OTHER, "라이프", 1, "base"),
     "asset": ("", f"?r={fixtures.BASE_KEY}", OTHER, "투자", 1, "base"),
     "ledger": (f"?r={fixtures.BASE_KEY}&ledger=2026-11", f"?r={fixtures.BASE_KEY}&ledger=2026-11", f"?r={fixtures.BASE_KEY}&ledger=2026-10", None, 1, "base"),
+    "month": (f"?r={fixtures.BASE_KEY}&month=2026-11", f"?r={fixtures.BASE_KEY}&month=2026-11", f"?r={fixtures.BASE_KEY}&ledger=2026-11", None, 1, "base"),
     "alerts": (f"?r={fixtures.BASE_KEY}&alerts=1", f"?r={fixtures.BASE_KEY}&alerts=1", OTHER, None, 1, "base"),
     "links": (f"?r={fixtures.BASE_KEY}&links=1", f"?r={fixtures.BASE_KEY}&links=1", OTHER, None, 1, "base"),
     "doc": (f"?r={fixtures.BASE_KEY}&doc=11", f"?r={fixtures.BASE_KEY}&doc=11", f"?r={fixtures.BASE_KEY}&doc=12", None, 1, "base"),

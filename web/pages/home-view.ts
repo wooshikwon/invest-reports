@@ -31,7 +31,7 @@ const short = (v) => v < 1e4 ? v.toLocaleString("ko-KR") : v < 1e6 ? `${Math.flo
 // 시각의 서울 날짜와 시각을 "12.30 17:09 기준"으로 쓴다.
 const seoul = (time) => new Date(Date.parse(time) + 9 * 36e5).toISOString();
 const asOf = (time) => time ? `${assetDay(seoul(time).slice(0, 10))} ${seoul(time).slice(11, 16)} 기준` : "";
-const longDay = (day) => `${+day.slice(5, 7)}월 ${+day.slice(8, 10)}일 (${weekday(day)})`;
+export const longDay = (day) => `${+day.slice(5, 7)}월 ${+day.slice(8, 10)}일 (${weekday(day)})`;
 const join = (...words) => words.filter(Boolean).join(" · ");
 const sum = (list, value) => list.reduce((total, item) => total + value(item), 0);
 export const rows = (list) => `<div class="rows">${list.join("")}</div>`;
@@ -71,7 +71,7 @@ const entry = (data, e, dated = true) => {
   return row.replace('"asset-item"', `"asset-item${aside ? " aside" : ""}"${e.group || aside ? ` role="button" tabindex="0" data-entry="${data.entries.indexOf(e)}"` : ""}`);
 };
 // 거래 예정 한 줄. 금액 아래에 돈이 나갈 계좌나 카드를 쓴다.
-const soon = (data, u) => assetRow(assetText(u.name), slashDay(u.date), `−${won(u.amount)}`, assetText(sourceName(data, u.source)));
+export const soon = (data, u) => assetRow(assetText(u.name), slashDay(u.date), `−${won(u.amount)}`, assetText(sourceName(data, u.source)));
 // 정기 지출 항목. 매월, 매주, 매년(`cycle`)마다 건수와 그 아래에 합계를 쓴 단추를 두고, 누르면 그 아래에 항목을 펼친다(`unfolded`). 항목마다 이름 아래에 결제일과 종료일을, 금액 아래에 결제한 계좌나 카드를 쓴다.
 const regulars = (data, unfolded) => [...new Set(data.regulars.map((r) => r.cycle))].map((cycle) => {
   const list = data.regulars.filter((r) => r.cycle === cycle), total = sum(list, (r) => r.amount), on = unfolded.includes(cycle);
@@ -272,10 +272,10 @@ const noteSheet = (day, note, act) => recordSheet({
   },
 }, act);
 export const seoulToday = () => seoul(new Date().toISOString()).slice(0, 10);
-const later = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+export const later = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
 export const apart = (from, to) => (Date.parse(to) - Date.parse(from)) / 864e5;
-const dayOf = (day) => new Date(day).getUTCDay();
-const weekOf = (day) => later(day, -dayOf(day));
+export const dayOf = (day) => new Date(day).getUTCDay();
+export const weekOf = (day) => later(day, -dayOf(day));
 const daysIn = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
 const before = (month) => new Date(Date.UTC(+month.slice(0, 4), +month.slice(5) - 2, 1)).toISOString().slice(0, 7);
 // 두 날짜를 "12월 24일 ~ 30일"로 쓴다. 달이 다르면 뒤 날짜에도 달을 쓴다.
@@ -286,7 +286,7 @@ const stretch = (from, to) => `${+from.slice(5, 7)}월 ${+from.slice(8)}일 ~ ${
 export const PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
 const KINDS = { once: "하루", span: "기간", due: "마감", rule: "되풀이" }, LAST = "마지막 ";
 const PACES = ["매일", "매주", "매월", "매월 마지막", "매년"], WEEKDAYS = [..."일월화수목금토"].map((d) => `${d}요일`), MONTHS = Array.from({ length: 12 }, (_, i) => `${i + 1}월`), DATES = Array.from({ length: 31 }, (_, i) => `${i + 1}일`);
-const scheduleSheet = (day, one, act) => {
+export const scheduleSheet = (day, one, act) => {
   const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-note schedule-sheet" }), { signal } = life, today = seoulToday(), begun = !!one?.cycle && one.first < today;
   const chip = (name, label, type) => `<label class="chip"><b></b><input type="${type}" name="${name}" aria-label="${label}"></label>`, wipe = (name, label) => `<button type="button" class="wipe" data-wipe="${name}" aria-label="${label} 지우기">✕</button>`;
   const choose = (name, label, list) => `<label class="chip"><b></b><select name="${name}" aria-label="${label}">${list.map((word) => `<option>${word}</option>`).join("")}</select></label>`;
@@ -412,9 +412,11 @@ const scheduleSheet = (day, one, act) => {
   room();
   draw();
 };
+// 값이나 일정, 메모가 있는 날짜와 오늘을 이른 날부터 낸다.
+export const knownDays = (data, today) => [today, ...Object.keys(data.days), ...data.events.map((e) => e.date), ...data.notes.map((n) => n.day), ...data.upcoming.map((u) => u.date)].sort();
 // 홈의 달력이 넘기는 주. 값이나 일정, 메모가 있는 가장 이른 날부터 가장 늦은 날까지의 주마다 첫날인 일요일을 낸다.
-const weeksOf = (data, today) => {
-  const known = [today, ...Object.keys(data.days), ...data.events.map((e) => e.date), ...data.notes.map((n) => n.day), ...data.upcoming.map((u) => u.date)].sort(), first = weekOf(known[0]);
+export const weeksOf = (data, today) => {
+  const known = knownDays(data, today), first = weekOf(known[0]);
   return Array.from({ length: apart(first, weekOf(known.at(-1))) / 7 + 1 }, (_, i) => later(first, i * 7));
 };
 // 달력의 날짜 칸. 날짜 아래에 표시를 둔다. 일요일과 공휴일(`holidays`, 대체공휴일 포함)의 날짜는 빨간색이다.
@@ -456,6 +458,28 @@ const living = ({ heard, goal, sleep, move, meals, people }, today) => {
   return `<div class="tiles">${tile("어젯밤 수면", last == null ? none : hours(last), `<span class="nights">${nights.map((n) => `<i${n.date === today ? ' class="on"' : ""} style="--share: ${n.minutes / high}"></i>`).join("")}</span>`)}`
     + `${tile("이번 주 운동", `${minutes}분 <small>/ ${goal.move}분</small>`, `<span class="reach"><i style="--share: ${Math.min(1, minutes / goal.move)}"></i></span>`)}${drink}${soonest}</div>`;
 };
+// 할 일 한 줄. 시각과 장소는 이름 아래에 쓰고 오른쪽에는 체크 표시만 둔다. 누르면 체크를 적거나 지운다. 매일 하는 일의 체크는 그날의 일일 노트에, 일정의 체크는 일정을 적은 문서에 claude-svr이 적는다.
+// 고칠 수 있는 일(`schedules`에 있는 일)은 체크 표시를 눌러야 체크하고, 글씨를 누르면 일정 상자를 연다.
+// 체크를 적을 수 없는 일정(`state`가 빈 일정)은 체크 표시를 두지 않는다. 하지 않은 일로 적힌 일은 "안 했어요"로 쓴다.
+export const task = (data, kind, c) => {
+  const text = `<strong>${assetText(c.title)}</strong><small>${join(c.time || "시각 미정", assetText(c.place || ""), c.state === "missed" && "안 했어요")}</small>`, on = c.state === "done" ? " on" : "";
+  const tick = `role="checkbox" tabindex="0" aria-checked="${!!on}" data-check="${data[kind].indexOf(c)}" data-kind="${kind}"`;
+  if (data.schedules?.some((one) => one.id === c.id)) return `<div class="asset-item task${on}"><button type="button" class="edit" data-edit="${c.id}">${text}</button>${c.state ? `<button type="button" class="tick" ${tick} aria-label="${assetText(c.title).replace(/"/g, "&quot;")}">${CHECK}</button>` : ""}</div>`;
+  return c.state ? `<div class="asset-item task${on}" ${tick}><div>${text}</div>${CHECK}</div>` : `<div class="asset-item task still"><div>${text}</div></div>`;
+};
+// 할 일의 체크(`ticked`)를 적거나 지운다. 서버가 처리한 뒤에도 그 줄이 남아 있으면 `redraw`로 다시 그린다.
+export const tick = (ticked, data, send, redraw) => {
+  if (ticked.classList.contains("busy")) return;
+  feelPress();
+  const { date, time, title, state } = data[ticked.dataset.kind][+ticked.dataset.check];
+  ticked.classList.add("busy");
+  ticked.closest(".task").classList.toggle("on", state !== "done");
+  // 앞날의 할 일을 끝내면 서버가 오늘 한 일로 옮긴다.
+  return send({ action: "check", date, time, title, done: state !== "done" }).then(() => {
+    if (ticked.isConnected) redraw();
+    if (state !== "done" && date > seoulToday() && !homeHeld().events.some((e) => e.date === date && e.time === time && e.title === title)) toast("오늘 한 일로 옮겼어요");
+  });
+};
 // 홈의 달력에서 고른 날짜. 자산 상세 내역 화면에서 돌아온 홈은 이 날짜로 연다. 문서가 열려 있는 동안만 기억한다.
 const seat = { day: "" };
 
@@ -468,15 +492,6 @@ export function homePage(page, feed) {
   const send = sender(feed.act);
   const brief = briefs(page, HOME, () => briefing());
 
-  // 할 일 한 줄. 시각과 장소는 이름 아래에 쓰고 오른쪽에는 체크 표시만 둔다. 누르면 체크를 적거나 지운다. 매일 하는 일의 체크는 그날의 일일 노트에, 일정의 체크는 일정을 적은 문서에 claude-svr이 적는다.
-  // 고칠 수 있는 일(`schedules`에 있는 일)은 체크 표시를 눌러야 체크하고, 글씨를 누르면 일정 상자를 연다.
-  // 체크를 적을 수 없는 일정(`state`가 빈 일정)은 체크 표시를 두지 않는다. 하지 않은 일로 적힌 일은 "안 했어요"로 쓴다.
-  const task = (kind, c) => {
-    const text = `<strong>${assetText(c.title)}</strong><small>${join(c.time || "시각 미정", assetText(c.place || ""), c.state === "missed" && "안 했어요")}</small>`, on = c.state === "done" ? " on" : "";
-    const tick = `role="checkbox" tabindex="0" aria-checked="${!!on}" data-check="${last.data[kind].indexOf(c)}" data-kind="${kind}"`;
-    if (last.data.schedules?.some((one) => one.id === c.id)) return `<div class="asset-item task${on}"><button type="button" class="edit" data-edit="${c.id}">${text}</button>${c.state ? `<button type="button" class="tick" ${tick} aria-label="${assetText(c.title).replace(/"/g, "&quot;")}">${CHECK}</button>` : ""}</div>`;
-    return c.state ? `<div class="asset-item task${on}" ${tick}><div>${text}</div>${CHECK}</div>` : `<div class="asset-item task still"><div>${text}</div></div>`;
-  };
   // 걸리는 시간을 아는 일정(`leave`)의 나갈 시각과 걸리는 시간. 일정 줄 아래에 쓰고, 누르면 카카오맵의 길을 새 화면으로 연다. 나갈 날이 일정의 전날이면 "전날"을 붙인다.
   const going = ({ date, time, leave }) => (leave ? `<a class="leave" href="${assetText(leave.link).replace(/"/g, "&quot;")}" target="_blank" rel="noreferrer" data-begins="${date} ${time}">${leave.date < date ? "전날 " : ""}${leave.time}에 출발해요 (대중교통 ${hours(leave.minutes)})${CHEVRON}</a>` : "");
   // 일정이 시작하면 나갈 시각을 지운다. 홈을 보는 동안 1분마다 다시 가린다.
@@ -517,7 +532,7 @@ export function homePage(page, feed) {
     const block = (name, kind, add = "") => {
       const list = data[kind].filter((item) => item.date === day).sort((a, b) => (a.time || "99").localeCompare(b.time || "99")), able = list.filter((c) => c.state);
       const head = `<mark>${join(name, able.length && `${able.filter((c) => c.state === "done").length}/${able.length}`).replace(" · ", " ")}</mark>`;
-      return (add ? `<div class="head">${head}${add}</div>` : list.length ? head : "") + (list.length ? rows(list.map((c) => task(kind, c) + going(c))) : "");
+      return (add ? `<div class="head">${head}${add}</div>` : list.length ? head : "") + (list.length ? rows(list.map((c) => task(data, kind, c) + going(c))) : "");
     };
     page.querySelector(".home-day h3").textContent = longDay(day);
     skyView();
@@ -567,7 +582,7 @@ export function homePage(page, feed) {
     weeks = weeksOf(data, today);
     // 열어 둔 동안 날짜가 바뀌면 오늘을 보던 달력을 새 오늘로 옮긴다.
     if (view.day === before || !weeks.includes(weekOf(view.day))) view.day = today;
-    const calendar = `<div class="home-brief"></div><div class="home-key"><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>거래 예정</span></p><button type="button" class="today" hidden>오늘 보기</button></div><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><div class="home-day"><h3></h3>${WEATHER}<div class="list"></div><div class="home-notes"></div><div class="home-meals"></div></div>`;
+    const calendar = `<div class="home-brief"></div><div class="home-key"><p class="home-legend"><span><i class="plan"></i>일정</span><span><i class="due"></i>거래 예정</span></p><button type="button" class="today" hidden>오늘 보기</button><button type="button" class="period" aria-label="월 달력 열기">${CALENDAR}</button></div><div class="week">${[..."일월화수목금토"].map((d) => `<i>${d}</i>`).join("")}</div><div class="home-day"><h3></h3>${WEATHER}<div class="list"></div><div class="home-notes"></div><div class="home-meals"></div></div>`;
     const below = `${goalRows(data.goals)}<h2>라이프</h2><div class="home-life">${living(data.life, today)}</div><h2>거래</h2><div class="home-trades"></div><div class="home-assets"></div><button type="button" class="asset-trades">자산 상세 내역${CHEVRON}</button>`;
     // 달력은 주의 범위가 바뀔 때만 새로 만들고, 다시 그릴 때는 칸만 바꾼다. 그래서 1분마다 새 값을 받아도 넘기던 주가 끊기지 않는다.
     const span = `${weeks[0]} ${weeks.at(-1)} ${weekOf(today)}`, same = drawn === span && page.contains(box);
@@ -596,6 +611,10 @@ export function homePage(page, feed) {
     if (hit(".tile")) {
       feelPress();
       return toLife();
+    }
+    if (hit(".home-key .period")) {
+      feelPress();
+      return descend({ month: view.day.slice(0, 7) });
     }
     const goal = hit("[data-goal]");
     if (goal) {
@@ -654,18 +673,7 @@ export function homePage(page, feed) {
       return assets();
     }
     const ticked = hit("[data-check]");
-    if (ticked) {
-      if (ticked.classList.contains("busy")) return;
-      feelPress();
-      const { date, time, title, state } = last.data[ticked.dataset.kind][+ticked.dataset.check];
-      ticked.classList.add("busy");
-      ticked.closest(".task").classList.toggle("on", state !== "done");
-      // 앞날의 할 일을 끝내면 서버가 오늘 한 일로 옮긴다.
-      return send({ action: "check", date, time, title, done: state !== "done" }).then(() => {
-        if (ticked.isConnected) dayView();
-        if (state !== "done" && date > seoulToday() && !last.data.events.some((e) => e.date === date && e.time === time && e.title === title)) toast("오늘 한 일로 옮겼어요");
-      });
-    }
+    if (ticked) return tick(ticked, last.data, send, dayView);
     const row = hit("[data-entry]");
     if (row) {
       feelPress();

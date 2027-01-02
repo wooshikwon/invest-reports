@@ -1,0 +1,24 @@
+/* 월 달력 화면은 달마다의 달력을 위아래로 잇는다. 달 이름과 요일을 쓴 머리는 그 달을 보는 동안 제목 띠 아래에 붙고, 다음 달의 머리가 밀어 올린다.
+   한 주는 날짜 줄과 띠 네 줄의 격자다. 날짜 단추가 칸 전체를 덮고, 띠는 그 위에 그리되 손길을 받지 않는다. */
+.month-page { margin: 0 calc(6px - var(--gutter)); }
+.month-page .month + .month { margin-top: 28px; }
+.month-page header { position: sticky; top: calc(var(--issue-bar) + var(--top-inset)); z-index: 3; padding-top: 12px; background: var(--bg); }
+.month-page h3 { display: flex; justify-content: space-between; align-items: center; height: 28px; margin: 0 14px 10px; }
+.month-page h3 .today { padding: 4px 11px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 1.5; cursor: pointer; }
+.month-page .row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 27px repeat(4, 17px); row-gap: 2px; padding-bottom: 6px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.month-page .row button { grid-row: 1 / -1; display: flex; justify-content: center; align-items: flex-start; margin-bottom: -6px; padding: 5px 0 0; border: 0; background: none; color: var(--text); font: inherit; line-height: 18px; font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.month-page header + .row { border-top: 0; }
+.month-page .row button:active { background: rgba(255, 255, 255, .06); }
+.month-page .row b { font-size: 13px; font-weight: 600; }
+.month-page .row .rest b { color: #ff5c5c; }
+.month-page .row .today b { text-decoration: underline 2px; text-underline-offset: 4px; }
+.month-page .bar { box-sizing: border-box; min-width: 0; margin: 0 1px; padding: 0 3px; overflow: hidden; border-radius: 4px; background: color-mix(in srgb, var(--index) 34%, transparent); color: var(--text); font-size: 10.5px; font-weight: 500; line-height: 17px; letter-spacing: -.3px; white-space: nowrap; pointer-events: none; }
+.month-page .bar.past { opacity: .5; }
+.month-page .bar.due { background: rgba(255, 255, 255, .1); color: var(--hint); }
+.month-page .bar.from { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.month-page .bar.on { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.month-page .bar.rest { background: none; color: var(--dim); text-align: center; }
+/* 날짜 상자. */
+.day-sheet .rows + mark, .day-sheet .empty + mark { margin-top: 20px; }
+.day-sheet .empty { margin-top: 10px; }
+.day-sheet .asset-trades { margin-top: 18px; }
