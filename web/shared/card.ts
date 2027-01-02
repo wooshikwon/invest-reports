@@ -1,17 +1,14 @@
 // @ts-nocheck
-import { INDEX } from "./chrome";
 import { roll } from "./roll";
-import { key } from "./route";
 import { shape } from "./svg";
 // 폭 `W`인 그림 카드의 지수색 그라데이션 칠을 돌려준다. 그라데이션은 `--index-ink`와 같이 지수 옆 색상에서 지수색으로 100도 방향으로 넘어가고,
 // 카드 폭의 −25%와 85%에 두 색을 둔다. 카드마다 다시 그릴 때 그림을 비우므로 그라데이션은 문서에 한 번 둔다.
 export function indexInk(W) {
   if (!document.getElementById("index-ink")) {
-    const [hue, hueTo] = INDEX[key.split("-")[1]] || INDEX.nasdaq;
     const defs = document.body.appendChild(shape("svg", { width: 0, height: 0, "aria-hidden": "true", style: "position: absolute" }));
     const rise = Math.tan(10 * Math.PI / 180) * W;
     const ramp = defs.appendChild(shape("linearGradient", { id: "index-ink", gradientUnits: "userSpaceOnUse", x1: -0.25 * W, y1: -0.25 * rise, x2: 0.85 * W, y2: 0.85 * rise }));
-    ramp.append(shape("stop", { offset: 0, "stop-color": hueTo }), shape("stop", { offset: 1, "stop-color": hue }));
+    ramp.append(shape("stop", { offset: 0, style: "stop-color: var(--index-to)" }), shape("stop", { offset: 1, style: "stop-color: var(--index)" }));
   }
   return "url(#index-ink)";
 }

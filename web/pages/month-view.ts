@@ -1,7 +1,7 @@
 // @ts-nocheck
 import "./month-view.css";
 import { CHEVRON, assetText } from "./asset-view";
-import { PLUS, apart, dayOf, knownDays, later, longDay, rows, scheduleSheet, sender, seoulToday, soon, task, tick, weekOf, weeksOf } from "./home-view";
+import { PLUS, apart, dayOf, knownDays, labeled, later, longDay, rows, scheduleSheet, sender, seoulToday, soon, tasks, tick, weekOf, weeksOf } from "./home-view";
 import { life, returned, reveal } from "../shared/route";
 import { scroller } from "../shared/scroller";
 import { feelPress, feelSlide } from "../shared/telegram";
@@ -17,8 +17,8 @@ const monthsOf = (data, today) => {
   while (list.at(-1) < last) list.push(nextMonth(list.at(-1)));
   return list;
 };
-// 띠에 쓰는 이름. 칸이 좁으므로 제목 앞의 프로젝트 이름을 뺀다. 마감은 남긴다.
-const short = (title) => title.replace(/^\[(?!마감\])[^\]]+\] /, "");
+// 띠에 쓰는 이름. 칸이 좁으므로 목표의 이름을 뺀다. 마감은 남긴다.
+const short = (title) => { const { name, due } = labeled(title); return due ? `마감 ${name}` : name; };
 // 달력에 그릴 띠. 여러 날에 걸친 일정 하나(`schedules`의 번호가 같고 되풀이하지 않는 일정)는 이어진 날짜를 한 띠로 묶는다.
 const barsOf = ({ events, upcoming, schedules = [] }) => {
   const long = new Set(schedules.filter((one) => !one.cycle).map((one) => one.id)), open = new Map(), bars = [];
@@ -68,7 +68,7 @@ const daySheet = (day, held, act) => {
     const data = held(), plans = data.events.filter((e) => e.date === day).sort((a, b) => (a.time || "99").localeCompare(b.time || "99")), dues = data.upcoming.filter((u) => u.date === day);
     const add = data.schedules ? `<button type="button" class="write" data-add aria-label="일정 더하기">${PLUS}</button>` : "";
     sheet.innerHTML = `<div class="card"><h3>${longDay(day)}<button type="button" class="close" aria-label="닫기">✕</button></h3><div class="head"><mark>일정</mark>${add}</div>`
-      + (plans.length ? rows(plans.map((one) => task(data, "events", one))) : '<div class="empty">일정이 없어요</div>') + (dues.length ? `<mark>거래 예정</mark>${rows(dues.map((u) => soon(data, u)))}` : "")
+      + (plans.length ? tasks(data, "events", plans) : '<div class="empty">일정이 없어요</div>') + (dues.length ? `<mark>거래 예정</mark>${rows(dues.map((u) => soon(data, u)))}` : "")
       + `${weeksOf(data, seoulToday()).includes(weekOf(day)) ? `<button type="button" class="asset-trades">홈에서 이날 보기${CHEVRON}</button>` : ""}</div>`;
   };
   sheet.addEventListener("click", (event) => {

@@ -72,9 +72,9 @@ export const INDEX = { nasdaq: ["#8FBCE6", "#AFA6EC"], biotech: ["#AE9CE6", "#E0
 export const INDEX_NAME = { nasdaq: "나스닥", biotech: "바이오" };
 // 주가 카드의 이름 줄에 쓰는 지수 이름이다.
 export const INDEX_TITLE = { nasdaq: "나스닥 100", biotech: "나스닥 바이오테크" };
-export const paint = () => {
-  const tint = INDEX[key.split("-")[1]];
-  if (!tint) return;
+// 지수색은 `index` 지수의 색이다. 투자와 시장 페이지, 그 세부 화면은 보고 있는 리포트의 지수로, 나머지 화면은 나스닥으로 칠한다.
+export const paint = (index = "nasdaq") => {
+  const tint = INDEX[index];
   document.documentElement.style.setProperty("--index", tint[0]);
   document.documentElement.style.setProperty("--index-to", tint[1]);
 };

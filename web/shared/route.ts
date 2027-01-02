@@ -179,7 +179,7 @@ export function present() {
     screen = null;
     leave();
     document.documentElement.classList.toggle("issue", framed());
-    paint();
+    paint(trades || symbol || ["issue", "news"].some((name) => query.get(name)) ? key.split("-")[1] : undefined);
     if (depth > 0 && !framed()) backEdge();
   };
   const dated = /^\d{8}-[a-z]+$/.test(key);

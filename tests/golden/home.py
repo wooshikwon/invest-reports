@@ -929,6 +929,31 @@ def planned(server) -> None:
     fixtures.home_plan(server.home)
 
 
+def goal_tags(t: Bench) -> None:
+    """목표가 같은 일정은 홈과 월 달력의 날짜 상자에서 목표 스티커 하나 아래에 묶인다."""
+    plans = [("09:00", "[가족 여행] 숙소 고르기", "open"), ("10:00", "[이사] 짐 목록 쓰기", "open"), ("11:00", "[가족 여행] [마감] 환전하기", "open"), ("12:00", "점심 약속", ""), ("", "[마감] 서류 내기", "open")]
+    def setup(server):
+        planned(server)
+        server.home["events"] = [{"date": fixtures.TODAY, "time": time, "title": title, "place": "", "state": state, "id": None} for time, title, state in plans]
+    server, context, page = t.open(setup=setup)
+    seen = lambda box: page.evaluate("(box) => [...document.querySelectorAll(`${box} .goal-tag, ${box} .task:not([data-kind=checks], :has([data-kind=checks]))`)].map((n) => n.matches('.goal-tag') ? `# ${n.textContent}` : [n.querySelector('.due')?.textContent, n.querySelector('strong').textContent].filter(Boolean).join(' '))", box)
+    want = ["점심 약속", "마감 서류 내기", "# 가족 여행", "숙소 고르기", "마감 환전하기", "# 이사", "짐 목록 쓰기"]
+    t.check("목표 없는 일정을 먼저, 목표가 같은 일정은 그 아래에 스티커 하나로 묶는다", seen(".home-day") == want, seen(".home-day"))
+    t.check("일정에 꺽쇠가 없다", "[" not in page.locator(".home-day").inner_text(), page.locator(".home-day").inner_text())
+    page.evaluate("scroller.scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scroller.scrollTop - 90)")
+    t.shot(page, "goal-tags-390")
+    page.locator(".home-day .task", has_text="환전하기").click()
+    sent = lambda: [body for path, body in server.home_asked if path == "/act"]
+    t.check("묶인 일정을 체크하면 서버가 보낸 제목으로 적는다", soon(page, lambda: len(sent()) == 1) and sent()[0]["title"] == "[가족 여행] [마감] 환전하기", sent())
+    page.locator(".home-key .period").click()
+    page.wait_for_selector(".month-page .month")
+    capture.settle(page)
+    page.locator(f'.month-page [data-day="{fixtures.TODAY}"]').click()
+    t.check("월 달력의 날짜 상자도 똑같이 묶는다", seen(".day-sheet") == want, seen(".day-sheet"))
+    t.shot(page, "goal-tags-month-390")
+    context.close()
+
+
 def schedule(t: Bench) -> None:
     """고른 날짜에 일정을 더하고 고치고 지운다."""
     server, context, page = t.open(setup=planned)
@@ -951,7 +976,7 @@ def schedule(t: Bench) -> None:
 
     page.wait_for_selector(".home-day .task")
     layout = page.evaluate("[...document.querySelectorAll('.home-day .task')].map((n) => [n.querySelector('strong').textContent, [...n.children].map((c) => c.className || c.tagName).join()])")
-    t.check("고칠 수 있는 일은 글씨와 체크 표시를 나누고, 투자 업무는 누를 수 없다", layout == [["아침 운동", "edit,tick"], ["물 마시기", "edit,tick"], ["[investment] 정기 회의", "DIV"], ["그림 수업", "edit,tick"], ["저녁 모임", "edit,tick"], ["서류 준비", "edit,tick"]], layout)
+    t.check("고칠 수 있는 일은 글씨와 체크 표시를 나누고, 투자 업무는 누를 수 없다", layout == [["아침 운동", "edit,tick"], ["물 마시기", "edit,tick"], ["그림 수업", "edit,tick"], ["저녁 모임", "edit,tick"], ["서류 준비", "edit,tick"], ["정기 회의", "DIV"]], layout)
     page.evaluate("scroller.scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scroller.scrollTop - 90)")
     t.shot(page, "schedule-day-390")
     sides = page.evaluate("['.home-day .list .write', '.home-notes .write', '.home-day .tick'].map((name) => { const at = document.querySelector(name + ' svg').getBoundingClientRect(), box = document.querySelector(name).getBoundingClientRect(); return [Math.round(at.right), at.width, box.width, box.height]; })")
@@ -1449,6 +1474,32 @@ def header(t: Bench) -> None:
     page.evaluate("scroller.scrollTo(0, 400)")
     page.wait_for_timeout(300)
     t.check("투자 페이지는 지수 단추와 시세를 그대로 쓴다", held() == [True, True, True], held())
+    context.close()
+
+
+def index_tint(t: Bench) -> None:
+    """지수색은 투자와 시장 페이지, 그 세부 화면에서만 고른 지수를 따르고 나머지 화면에서는 나스닥 색이다."""
+    nasdaq, biotech, key = "#8FBCE6", "#AE9CE6", fixtures.BASE_KEY.replace("nasdaq", "biotech")
+    server, context, page = t.open(script="try { localStorage.setItem('index', '\"biotech\"'); } catch {}")
+    tint = lambda: page.evaluate("document.documentElement.style.getPropertyValue('--index')")
+    seen = {"홈": tint()}
+    for name in ("목표", "라이프", "투자", "시장", "홈"):
+        capture.turn(page, name)
+        seen[name] = tint()
+    t.check("바이오를 고르면 투자와 시장 페이지만 바이오 색이다", seen == {name: biotech if name in ("투자", "시장") else nasdaq for name in seen}, seen)
+    capture.turn(page, "투자")
+    page.locator(".alert-bell").click()
+    page.wait_for_selector("html.issue")
+    t.check("투자 페이지에서 연 알림 화면은 나스닥 색이다", tint() == nasdaq, tint())
+    page.go_back()
+    page.wait_for_selector("html:not(.issue) nav.jump")
+    t.check("투자 페이지로 돌아오면 다시 바이오 색이다", soon(page, lambda: tint() == biotech), tint())
+    views = {"trades=biotech": biotech, "stock=AMGN": biotech, "issue=1": biotech, "news=1": biotech, "alerts=1": nasdaq, "links=1": nasdaq, "chat=1": nasdaq, "ledger=2026-11": nasdaq, "month=2026-11": nasdaq, "workout=w0": nasdaq, "doc=11": nasdaq, "item=1": nasdaq, "file=1": nasdaq}
+    seen = {}
+    for view in views:
+        page.goto(f"{capture.APP}?r={key}&{view}", wait_until="networkidle")
+        seen[view] = tint()
+    t.check("세부 화면은 투자와 시장에서 여는 것만 바이오 색이다", seen == views, seen)
     context.close()
 
 
@@ -5067,7 +5118,7 @@ def device_again(t: Bench) -> None:
     context.close()
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_key, device_again, links, chat, chat_cards, chat_text, chat_side, side_out, chat_jobs, chat_now, chat_go, chat_back, chat_places, chat_dock, chat_photos, chat_stop, chat_maps, chat_fit, modal, hiding, calendar, month, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body)}
+TESTS = {test.__name__: test for test in (pages, header, index_tint, assets, holdings, failures, alerts, alert_ways, device, device_key, device_again, links, chat, chat_cards, chat_text, chat_side, side_out, chat_jobs, chat_now, chat_go, chat_back, chat_places, chat_dock, chat_photos, chat_stop, chat_maps, chat_fit, modal, hiding, calendar, month, weather, skies, drift, periods, checks, briefing, goal_tags, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body)}
 # 폭과 홈 값의 짝마다의 배치 시험. `layout360_tight`처럼 부른다.
 TESTS |= {f"layout{width}_{name}": lambda t, width=width, name=name: fit(t, width, name) for width in (360, 390) for name in ("owner", "tight", "busy")}
 

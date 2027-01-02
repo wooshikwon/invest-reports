@@ -10,7 +10,7 @@ import { indexMap } from "./market";
 import { marketTabs } from "./news";
 import { figures } from "./outlook";
 import { ASSET, GOAL, HOME, LIFE } from "../shared/account";
-import { indexPick, latest, masthead, pageName, stick } from "../shared/chrome";
+import { indexPick, latest, masthead, pageName, paint, stick } from "../shared/chrome";
 import { marketed, relist } from "../shared/data";
 import { MARKET, lay as layNav, pageIcon } from "../shared/dock";
 import { keep, kept } from "../shared/keep";
@@ -301,8 +301,10 @@ export function jump(pages, names) {
       if (page >= 0) wave(i);
       page = i;
       pageName.textContent = names[i];
-      // 홈과 목표, 라이프는 지수와 관계없는 페이지라 머리 상자에 지수 단추와 시세를 두지 않는다.
-      masthead.classList.toggle("plain", [HOME, GOAL, LIFE].includes(names[i]));
+      // 홈과 목표, 라이프는 지수와 관계없는 페이지라 머리 상자에 지수 단추와 시세를 두지 않고, 지수색도 나스닥으로 둔다.
+      const plain = [HOME, GOAL, LIFE].includes(names[i]);
+      masthead.classList.toggle("plain", plain);
+      paint(plain ? undefined : key.split("-")[1]);
       stick();
       history.replaceState({ ...history.state, page: names[i] }, "");
     }
