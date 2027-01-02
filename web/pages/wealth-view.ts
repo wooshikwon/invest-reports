@@ -165,7 +165,7 @@ export function assetPage(page) {
   const spending = ({ data, stock }) => {
     const today = seoulToday(), { from, to } = view, span = { kind: spanKind(view), from, to }, spent = data.entries.filter((e) => e.kind === "spend" && e.date >= from && e.date <= to);
     const row = `<button type="button" class="since period">${CALENDAR}<span>${spanName(view, today)}</span></button>` + (view.category ? `<button type="button" class="since on" data-open="ledger" data-category="${quoted(view.category)}">${assetText(view.category)} 거래 보기</button>` : "");
-    return { name: "money-charts", row, cards: [["항목별 지출", kindCard(spent, view)], [span.kind === "range" ? "앞 기간 비교" : "지난달 비교", paceCard(data, span, today)], ["총자산 변화", wealthCard(data, span, today, stock)]] };
+    return { name: "money-charts", row, cards: [["총자산 변화", wealthCard(data, span, today, stock)], ["항목별 지출", kindCard(spent, view)], [span.kind === "range" ? "앞 기간 비교" : "지난달 비교", paceCard(data, span, today)]] };
   };
   // 지수(`index`)의 수익률과 배율 그림 카드와 그 아래 줄의 기준일 단추.
   // 배율 카드의 현재 배율은 그 지수 종목의 평가액(Worker가 실시간 체결가로 다시 평가한 값)으로 셈한 섹터 배율(지수 노출 ÷ 평가액 합)이다. 종목마다 지수 대비 배수(`multiple`)는 계좌 요약에 있다.
