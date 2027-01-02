@@ -82,10 +82,8 @@
 .home .task.on circle { fill: var(--index); stroke: none; }
 .home .task.on path { opacity: 1; stroke: var(--bg); stroke-width: 1.6; }
 .home .task.on > :first-child strong { color: var(--hint); }
-/* 목표가 같은 일은 목표 이름의 보라 스티커 하나 아래에 묶고, 마감일의 일은 시각 앞에 주황 스티커를 붙인다. 모양과 색은 문서의 표식(`parts.css` `.mark`)과 같다. */
+/* 목표가 같은 일은 목표 이름의 보라 스티커 하나 아래에 묶는다. 모양과 색은 문서의 표식(`parts.css` `.mark`)과 같다. */
 .home .goal-tag { width: fit-content; max-width: 100%; box-sizing: border-box; margin: 14px 0 2px; padding: 3px 9px; overflow: hidden; border-radius: 8px; background: rgba(154, 134, 245, .18); color: #b9abfa; font-size: 13px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
-.home .task .due { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 6px; background: rgba(255, 159, 10, .16); color: #ffb340; font-size: 12px; font-style: normal; font-weight: 600; }
-.home .task.on .due { opacity: .6; }
 /* 나갈 시각은 일정의 시각과 장소 바로 아래에 같은 크기의 글씨로 쓰고, 오른쪽에 화면을 여는 꺽쇠를 둔다. */
 .home .leave { display: flex; align-items: center; gap: 2px; width: fit-content; margin-top: -10px; padding: 3px 0 12px; color: var(--hint); font-size: 13px; line-height: 1.35; letter-spacing: -.2px; font-variant-numeric: tabular-nums; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 .home .leave svg { flex: none; width: 13px; height: 13px; }

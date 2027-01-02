@@ -17,15 +17,13 @@ const monthsOf = (data, today) => {
   while (list.at(-1) < last) list.push(nextMonth(list.at(-1)));
   return list;
 };
-// 띠에 쓰는 이름. 칸이 좁으므로 목표의 이름을 뺀다. 마감은 남긴다.
-const short = (title) => { const { name, due } = labeled(title); return due ? `마감 ${name}` : name; };
-// 달력에 그릴 띠. 여러 날에 걸친 일정 하나(`schedules`의 번호가 같고 되풀이하지 않는 일정)는 이어진 날짜를 한 띠로 묶는다.
+// 달력에 그릴 띠. 칸이 좁으므로 목표의 이름을 뺀다. 여러 날에 걸친 일정 하나(`schedules`의 번호가 같고 되풀이하지 않는 일정)는 이어진 날짜를 한 띠로 묶는다.
 const barsOf = ({ events, upcoming, schedules = [] }) => {
   const long = new Set(schedules.filter((one) => !one.cycle).map((one) => one.id)), open = new Map(), bars = [];
   [...events].sort((a, b) => `${a.date} ${a.time || "99"}`.localeCompare(`${b.date} ${b.time || "99"}`)).forEach((e) => {
     const held = long.has(e.id) && open.get(e.id);
     if (held && later(held.to, 1) === e.date) return void (held.to = e.date);
-    const bar = { from: e.date, to: e.date, name: short(e.title), kind: e.state === "done" || e.state === "missed" ? "plan past" : "plan" };
+    const bar = { from: e.date, to: e.date, name: labeled(e.title).name, kind: e.state === "done" || e.state === "missed" ? "plan past" : "plan" };
     bars.push(bar);
     if (long.has(e.id)) open.set(e.id, bar);
   });

@@ -956,10 +956,10 @@ def goal_tags(t: Bench) -> None:
         planned(server)
         server.home["events"] = [{"date": fixtures.TODAY, "time": time, "title": title, "place": "", "state": state, "id": None} for time, title, state in plans]
     server, context, page = t.open(setup=setup)
-    seen = lambda box: page.evaluate("(box) => [...document.querySelectorAll(`${box} .goal-tag, ${box} .task:not([data-kind=checks], :has([data-kind=checks]))`)].map((n) => n.matches('.goal-tag') ? `# ${n.textContent}` : [n.querySelector('.due')?.textContent, n.querySelector('strong').textContent].filter(Boolean).join(' '))", box)
-    want = ["점심 약속", "마감 서류 내기", "# 가족 여행", "숙소 고르기", "마감 환전하기", "# 이사", "짐 목록 쓰기"]
+    seen = lambda box: page.evaluate("(box) => [...document.querySelectorAll(`${box} .goal-tag, ${box} .task:not([data-kind=checks], :has([data-kind=checks]))`)].map((n) => n.matches('.goal-tag') ? `# ${n.textContent}` : n.querySelector('strong').textContent)", box)
+    want = ["점심 약속", "서류 내기", "# 가족 여행", "숙소 고르기", "환전하기", "# 이사", "짐 목록 쓰기"]
     t.check("목표 없는 일정을 먼저, 목표가 같은 일정은 그 아래에 스티커 하나로 묶는다", seen(".home-day") == want, seen(".home-day"))
-    t.check("일정에 꺽쇠가 없다", "[" not in page.locator(".home-day").inner_text(), page.locator(".home-day").inner_text())
+    t.check("일정에 꺽쇠와 마감 표시가 없다", not any(mark in page.locator(".home-day").inner_text() for mark in ("[", "마감")), page.locator(".home-day").inner_text())
     page.evaluate("scroller.scrollTo(0, document.querySelector('.home-day').getBoundingClientRect().top + scroller.scrollTop - 90)")
     t.shot(page, "goal-tags-390")
     page.locator(".home-day .task", has_text="환전하기").click()

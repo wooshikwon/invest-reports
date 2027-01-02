@@ -457,20 +457,20 @@ const living = ({ heard, goal, sleep, move, meals, people }, today) => {
   return `<div class="tiles">${tile("어젯밤 수면", last == null ? none : hours(last), `<span class="nights">${nights.map((n) => `<i${n.date === today ? ' class="on"' : ""} style="--share: ${n.minutes / high}"></i>`).join("")}</span>`)}`
     + `${tile("이번 주 운동", `${minutes}분 <small>/ ${goal.move}분</small>`, `<span class="reach"><i style="--share: ${Math.min(1, minutes / goal.move)}"></i></span>`)}${drink}${soonest}</div>`;
 };
-// 서버는 달력의 제목을 `[목표] [마감] 이름`으로 보낸다. 목표(`goal`)와 마감일인지(`due`), 이름(`name`)으로 나눈다.
-const LABELS = /^(?:\[(?!마감\])([^\]]+)\] )?(\[마감\] )?/;
+// 서버는 달력의 제목을 `[목표] [마감] 이름`으로 보낸다. 목표(`goal`)와 이름(`name`)으로 나누고 마감 표시는 뺀다.
+const LABELS = /^(?:\[(?!마감\])([^\]]+)\] )?(?:\[마감\] )?/;
 export const labeled = (title) => {
-  const [front, goal = "", due] = LABELS.exec(title);
-  return { goal, due: !!due, name: title.slice(front.length) };
+  const [front, goal = ""] = LABELS.exec(title);
+  return { goal, name: title.slice(front.length) };
 };
-// 할 일 한 줄. 마감일의 일은 시각 앞에 마감 스티커를 붙인다. 시각과 장소는 이름 아래에 쓰고 오른쪽에는 체크 표시만 둔다. 누르면 체크를 적거나 지운다. 매일 하는 일의 체크는 그날의 일일 노트에, 일정의 체크는 일정을 적은 문서에 claude-svr이 적는다.
+// 할 일 한 줄. 시각과 장소는 이름 아래에 쓰고 오른쪽에는 체크 표시만 둔다. 누르면 체크를 적거나 지운다. 매일 하는 일의 체크는 그날의 일일 노트에, 일정의 체크는 일정을 적은 문서에 claude-svr이 적는다.
 // 고칠 수 있는 일(`schedules`에 있는 일)은 체크 표시를 눌러야 체크하고, 글씨를 누르면 일정 상자를 연다.
 // 체크를 적을 수 없는 일정(`state`가 빈 일정)은 체크 표시를 두지 않는다. 하지 않은 일로 적힌 일은 "안 했어요"로 쓴다.
 export const task = (data, kind, c) => {
-  const { name, due } = labeled(c.title), label = [due && "마감", name].filter(Boolean).join(", ");
-  const text = `<strong>${assetText(name)}</strong><small>${due ? '<i class="due">마감</i>' : ""}${join(c.time || "시각 미정", assetText(c.place || ""), c.state === "missed" && "안 했어요")}</small>`, on = c.state === "done" ? " on" : "";
+  const { name } = labeled(c.title);
+  const text = `<strong>${assetText(name)}</strong><small>${join(c.time || "시각 미정", assetText(c.place || ""), c.state === "missed" && "안 했어요")}</small>`, on = c.state === "done" ? " on" : "";
   const tick = `role="checkbox" tabindex="0" aria-checked="${!!on}" data-check="${data[kind].indexOf(c)}" data-kind="${kind}"`;
-  if (data.schedules?.some((one) => one.id === c.id)) return `<div class="asset-item task${on}"><button type="button" class="edit" data-edit="${c.id}">${text}</button>${c.state ? `<button type="button" class="tick" ${tick} aria-label="${assetText(label).replace(/"/g, "&quot;")}">${CHECK}</button>` : ""}</div>`;
+  if (data.schedules?.some((one) => one.id === c.id)) return `<div class="asset-item task${on}"><button type="button" class="edit" data-edit="${c.id}">${text}</button>${c.state ? `<button type="button" class="tick" ${tick} aria-label="${assetText(name).replace(/"/g, "&quot;")}">${CHECK}</button>` : ""}</div>`;
   return c.state ? `<div class="asset-item task${on}" ${tick}><div>${text}</div>${CHECK}</div>` : `<div class="asset-item task still"><div>${text}</div></div>`;
 };
 // 하루의 할 일 목록(`list`). 목표가 없는 일을 먼저 쓰고, 목표가 같은 일은 그 아래에 목표 이름의 스티커 하나로 묶는다. 묶음 안의 순서는 받은 그대로다. `tail`은 줄마다 그 아래에 덧붙일 내용이다.
