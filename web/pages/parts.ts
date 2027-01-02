@@ -40,6 +40,10 @@ const booked = (given, { task: id }) => {
   return !task ? "" : task.state === "done" ? '<span class="mark ok">예약함</span>' : `<span class="mark todo">${join("예약 전", task.date && `${dayText(task.date)}까지`)}</span>`;
 };
 const links = (one) => [one.at && ["길찾기", `https://www.google.com/maps/dir/?api=1&destination=${one.at}`], ...(one.links || []).map(({ label, url }) => [label, url])].filter(Boolean).map(([label, url]) => `<a href="${text(url)}">${text(label)}</a>`).join("");
+// 구글 지도 앱의 아이콘. 장소의 이름 오른쪽에 두고, 누르면 구글 지도에서 그곳을 연다.
+const GMAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5.5" fill="#fff"/><g transform="translate(5.9 3.25) scale(.1323)"><path fill="#1a73e8" d="M60.2 2.2C55.8.8 51 0 46.1 0 32 0 19.3 6.4 10.8 16.5l21.8 18.3L60.2 2.2z"/><path fill="#ea4335" d="M10.8 16.5C4.1 24.5 0 34.9 0 46.1c0 8.7 1.7 15.7 4.6 22l28-33.3-21.8-18.3z"/><path fill="#4285f4" d="M46.2 28.5c9.8 0 17.7 7.9 17.7 17.7 0 4.3-1.6 8.3-4.2 11.4 0 0 13.9-16.6 27.5-32.7-5.6-10.8-15.3-19-27-22.7L32.6 34.8c3.3-3.8 8.1-6.3 13.6-6.3"/><path fill="#fbbc04" d="M46.2 63.8c-9.8 0-17.7-7.9-17.7-17.7 0-4.3 1.5-8.3 4.1-11.3l-28 33.3c4.8 10.6 12.8 19.2 21 29.9l34.1-40.5c-3.3 3.9-8.1 6.3-13.5 6.3"/><path fill="#34a853" d="M59.1 109.2c15.4-24.1 33.3-35 33.3-63 0-7.7-1.9-14.9-5.2-21.3L25.6 98c2.6 3.4 5.3 7.3 7.9 11.3 9.4 14.5 6.8 23.1 12.8 23.1s3.4-8.7 12.8-23.2"/></g></svg>';
+const gmap = (one) => (one.map ? `<a class="gmap" href="${text(one.map)}" aria-label="구글 지도에서 ${text(one.name)} 열기">${GMAP}</a>` : "");
+const named = (one) => `<div class="name"><strong>${text(one.name)}</strong>${gmap(one)}</div>`;
 // 자리의 후보를 그 자리에서 펼쳐 견준다. 값은 지금 고른 곳과의 차이로 쓴다.
 const options = (given, slot) => {
   const { pick, spots } = given.slots[slot], now = given.spots[pick];
@@ -59,7 +63,7 @@ const placesOf = (part, given) => part.items.map((item) => ({ ...chosen(given, i
 // 번호가 지도의 핀과 같은 줄. 누르면 그 줄에 까닭과 비용, 링크를 펼친다. `before`는 고칠 곳의 이름 앞에 붙인다.
 const stopRows = (stops, before, given, view, acts) => `<div class="stops">${stops.map((one, n) => {
   const on = n === view.at, marks = `${booked(given, one)}${one.ask ? `<span class="mark todo">${text(one.ask)}</span>` : ""}${swapper(given, one.slot, view, acts)}`;
-  return `<div class="stop${on ? " on" : ""}" data-stop="${n}" data-block="${text(`${before}${one.name}`)}"><i>${n + 1}</i><div><button type="button" class="face" aria-expanded="${on}"><small>${text(join(one.time, one.go))}</small><strong>${text(one.name)}</strong>${one.order ? `<span>${text(one.order)}</span>` : ""}</button>${marks ? `<div class="marks">${marks}</div>` : ""}${one.slot != null && view.slot === one.slot ? options(given, one.slot) : ""}`
+  return `<div class="stop${on ? " on" : ""}" data-stop="${n}" data-block="${text(`${before}${one.name}`)}"><i>${n + 1}</i><div><div class="head"><button type="button" class="face" aria-expanded="${on}"><small>${text(join(one.time, one.go))}</small><strong>${text(one.name)}</strong>${one.order ? `<span>${text(one.order)}</span>` : ""}</button>${gmap(one)}</div>${marks ? `<div class="marks">${marks}</div>` : ""}${one.slot != null && view.slot === one.slot ? options(given, one.slot) : ""}`
     + `${on ? `<div class="inner">${[one.why, one.book, one.cost != null && `예상 비용은 ${money(one.cost, one.unit)}이에요`].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}<div class="links">${links(one)}</div></div>` : ""}</div></div>`;
 }).join("")}</div>`;
 const DRAW = {
@@ -74,7 +78,7 @@ const DRAW = {
       return [{ ...now, slot: item.slot }, ...(item.slot == null ? [] : given.slots[item.slot].spots.filter((id) => id !== now.id).map((id) => ({ id, ...given.spots[id], slot: item.slot, other: true })))];
     })]), flat = all.flatMap(([, list]) => list), left = unbooked(part, given), some = flat.some((one) => !one.other && booked(given, one));
     const tabs = [["all", "전체"], some && ["book", "예약할 곳"], flat.some((one) => one.other) && ["other", "대안"]].filter(Boolean), pass = { all: () => true, book: (one) => !one.other && booked(given, one), other: (one) => one.other }[view.only];
-    const card = (one) => `<div class="place${one.other ? " other" : ""}" data-spot="${one.id}" data-block="${text(one.name)}"><div class="top"><strong>${text(one.name)}</strong>${one.cost == null ? "" : `<b>${money(one.cost, one.unit)}</b>`}</div>${[join(one.kind, one.order), one.why, !one.other && one.book].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}`
+    const card = (one) => `<div class="place${one.other ? " other" : ""}" data-spot="${one.id}" data-block="${text(one.name)}"><div class="top">${named(one)}${one.cost == null ? "" : `<b>${money(one.cost, one.unit)}</b>`}</div>${[join(one.kind, one.order), one.why, !one.other && one.book].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}`
       + `${one.other ? "" : booked(given, one) + (one.ask ? `<span class="mark todo">${text(one.ask)}</span>` : "")}<div class="links">${links(one)}${one.other && acts.pick ? `<button type="button" data-pick="${one.slot}:${one.id}">이곳으로 바꾸기</button>` : ""}</div></div>`;
     return `${some ? lead(left.length ? `예약할 곳이 ${left.length}곳 남았어요` : "예약을 모두 마쳤어요", given) : given.meta ? `<p class="meta">${text(given.meta)}</p>` : ""}${tabs.length > 1 ? `<div class="tabs">${tabs.map(([id, name]) => `<button type="button" data-only="${id}"${view.only === id ? ' class="on"' : ""} aria-pressed="${view.only === id}">${name}</button>`).join("")}</div>` : ""}`
       + all.map(([name, list]) => [name, list.filter(pass)]).filter(([, list]) => list.length).map(([name, list]) => `<h3 class="group">${text(name)}</h3><div class="sheet-box">${list.map(card).join("")}</div>`).join("");
@@ -94,7 +98,7 @@ const DRAW = {
     const { pick, spots, name } = given.slots[part.slot];
     return `<h2>${text(part.title || name)}</h2><div class="sheet-box" data-block="${text(part.title || name)}">${spots.map((id) => {
       const one = { id, ...given.spots[id] }, on = id === pick;
-      return `<div class="place" data-spot="${id}"><div class="top"><strong>${text(one.name)}</strong>${on ? '<span class="mark ok">지금 고른 곳</span>' : one.cost == null ? "" : `<b>${money(one.cost, one.unit)}</b>`}</div>${[one.why, one.order, on && one.book].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}${on ? booked(given, one) : ""}<div class="links">${links(one)}${!on && acts.pick ? `<button type="button" data-pick="${part.slot}:${id}">이것으로 바꾸기</button>` : ""}</div></div>`;
+      return `<div class="place" data-spot="${id}"><div class="top">${named(one)}${on ? '<span class="mark ok">지금 고른 곳</span>' : one.cost == null ? "" : `<b>${money(one.cost, one.unit)}</b>`}</div>${[one.why, one.order, on && one.book].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}${on ? booked(given, one) : ""}<div class="links">${links(one)}${!on && acts.pick ? `<button type="button" data-pick="${part.slot}:${id}">이것으로 바꾸기</button>` : ""}</div></div>`;
     }).join("")}</div>`;
   },
   checks: (part, given, view, acts) => `${titled(part)}<div class="sheet-box" data-block="${text(part.title || "준비물")}">${part.items.map(({ name, done }, n) => { const tag = acts.tick ? "button" : "div"; return `<${tag}${acts.tick ? ` type="button" role="checkbox" aria-checked="${!!done}" data-check="${n}"` : ""} class="check-row${done ? " on" : ""}"><strong>${text(name)}</strong>${CHECK}</${tag}>`; }).join("")}</div>`,

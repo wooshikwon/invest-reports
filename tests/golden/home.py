@@ -115,7 +115,7 @@ def tight(server):
     goals = value["goals"]
     long = "이름이 아주 길어서 한 줄에 다 들어가지 않는 장소"
     for spot in goals[0]["spots"].values():
-        spot |= {"name": long, "order": "거기서 먹거나 할 것을 길게 적어 여러 줄로 이어지는 설명이에요", "cost": 123456}
+        spot |= {"name": long, "order": "거기서 먹거나 할 것을 길게 적어 여러 줄로 이어지는 설명이에요", "cost": 123456, "map": "https://www.google.com/maps/search/?api=1&query=Long"}
     goals[0]["pages"][2]["parts"][0]["trips"][0] |= {"from": "이름이 아주 긴 국제공항 제2터미널", "to": "이름이 아주 긴 국제공항 제1터미널"}
     goals[0]["pages"][2]["parts"][2]["items"][0] |= {"name": long, "value": "입장과 셔틀을 함께 사면 십이만 원"}
     for page in goals[0]["pages"]:
@@ -3662,6 +3662,9 @@ def docs(t: Bench) -> None:
     t.check("문서의 탭", page.locator(".doc-page .name-tabs button").all_inner_texts() == ["일정", "식당", "교통과 숙소", "식비", "준비물"] and page.locator(".doc-page .name-tabs .on").inner_text() == "식당")
     t.check("장소 문서는 남은 예약을 세고, 고른 곳과 대안을 함께 쓴다", flat(".lead") == ["예약할 곳이 1곳 남았어요"] and flat(".place strong") == ["바다 국숫집", "언덕 구이집", "시장"] and flat(".place .mark") == ["예약 전 · 11/16 (월)까지"], flat(".place"))
     t.shot(page, "doc-spots-390", True)
+    beside = page.evaluate("""() => [...document.querySelectorAll('.gmap')].map((one) => { const at = one.getBoundingClientRect(), name = one.closest('.place').querySelector('strong').getBoundingClientRect(), icon = one.firstChild.getBoundingClientRect();
+        return [at.width >= 40 && at.height >= 40, icon.left >= name.right && icon.left - name.right < 12, Math.abs((icon.top + icon.bottom - name.top - name.bottom) / 2) < 2]; })""")
+    t.check("지도 주소가 있는 장소만 이름 바로 오른쪽에 구글 지도 아이콘을 두고, 40px 넓이로 누른다", beside == [[True, True, True]], beside)
     page.locator(".doc-page .tabs button", has_text="대안").click()
     t.check("대안만 골라 본다", flat(".place strong") == ["언덕 구이집"], flat(".place strong"))
     page.locator(".place button", has_text="이곳으로 바꾸기").click()
@@ -3691,6 +3694,7 @@ def docs(t: Bench) -> None:
     glass = page.evaluate("['#issue-bar', '.doc-page .name-tabs'].map((name) => (({ backgroundColor, backdropFilter }) => [backgroundColor, backdropFilter])(getComputedStyle(document.querySelector(name))))")
     t.check("제목 띠와 문서 이름 탭은 같은 투명도와 흐림을 쓴다", glass[0] == glass[1] and "blur" in glass[0][1], glass)
     page.evaluate("window.open = (url) => { window.__opened = url; }; window.Telegram.WebApp.openLink = window.open")
+    t.check("일정에서도 구글 지도 아이콘을 누르면 펼친 줄은 그대로 두고 그 주소를 연다", page.locator(".stop .gmap").count() == 1 and (page.locator(".stop .gmap").click() or page.evaluate("window.__opened")) == "https://www.google.com/maps/search/?api=1&query=Sea+Noodle" and page.locator(".inner").count() == 1, page.evaluate("window.__opened"))
     page.locator(".inner a", has_text="길찾기").click()
     t.check("주소는 바깥 브라우저로 연다", page.evaluate("window.__opened") == "https://www.google.com/maps/dir/?api=1&destination=33.512,126.525", page.evaluate("window.__opened"))
     page.locator(".days-line button").nth(1).click()

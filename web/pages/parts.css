@@ -36,7 +36,8 @@
 .part:not(.map-part) .stop:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: 40px; bottom: -12px; width: 2px; background: var(--hair); }
 .part .stop > i { z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #3a3a3f; font-size: 13px; font-style: normal; font-weight: 700; }
 .part .stop.on > i { background: var(--goal); }
-.part .stop .face { display: block; width: 100%; }
+.part .stop .head { display: flex; align-items: center; gap: 10px; }
+.part .stop .face { display: block; flex: 1; min-width: 0; }
 .part .stop .face > * { display: block; }
 .part .stop small { color: var(--hint); font-size: 13px; }
 .part .stop strong { font-size: 15px; font-weight: 700; }
@@ -44,6 +45,9 @@
 .part .stop .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .part .stop .inner { margin-top: 10px; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); font-size: 15px; line-height: 1.55; }
 .part .stop .inner p + p { margin-top: 6px; }
+/* 구글 지도 아이콘. 보이는 크기는 22px이고, 둘레 9px까지 눌린다. */
+.part .gmap { flex: none; margin: -9px; padding: 9px; line-height: 0; -webkit-tap-highlight-color: transparent; }
+.part .gmap svg { width: 22px; height: 22px; }
 /* 자리의 후보. */
 .part .options { display: grid; gap: 8px; margin: 10px 0 4px; border-top: 0; }
 .part .cost + .options { margin: 0; padding-bottom: 12px; border-top: 0; }
@@ -56,7 +60,8 @@
 /* 장소 카드와 고를 자리. */
 .part .place { padding: 13px 0; }
 .part .place .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.part .place strong { font-size: 15px; font-weight: 700; }
+.part .place .name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.part .place strong { min-width: 0; font-size: 15px; font-weight: 700; }
 .part .place.other strong { font-weight: 500; }
 .part .place b { flex: none; font-size: 15px; }
 .part .place p { margin-top: 2px; color: var(--hint); font-size: 13px; line-height: 1.55; }

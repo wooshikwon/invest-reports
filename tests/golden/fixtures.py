@@ -789,7 +789,7 @@ def goal_docs() -> dict:
         return {"name": name, **({"at": at} if at else {}), **more}
     link = [{"label": "메뉴", "url": "https://example.com/menu"}]
     spots = {"21": spot("시험 선착장", [33.5, 126.5], order="배를 타고 들어가요"), "22": spot("시험 숙소", [33.51, 126.52], order="짐을 맡겨요", ask="숙소 미정", task=102),
-             "23": spot("바다 국숫집", [33.512, 126.525], kind="저녁", order="고기국수 두 그릇", why="숙소에서 가까워요", book="예약은 전화로만 받아요", cost=24, unit="USD", task=103, links=link),
+             "23": spot("바다 국숫집", [33.512, 126.525], kind="저녁", order="고기국수 두 그릇", why="숙소에서 가까워요", book="예약은 전화로만 받아요", cost=24, unit="USD", task=103, links=link, map="https://www.google.com/maps/search/?api=1&query=Sea+Noodle"),
              "24": spot("언덕 구이집", [33.515, 126.53], kind="저녁", order="모둠 구이", why="비가 오면 골라요", cost=61, unit="USD", links=link),
              "25": spot("전망대", [33.52, 126.54], order="해가 지기 전에 올라요"), "26": spot("시장", kind="점심", order="따뜻한 음식과 과일", cost=18, unit="USD")}
     slots = {"31": {"name": "첫날 저녁", "spots": [23, 24], "pick": 23}}
