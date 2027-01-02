@@ -2,6 +2,7 @@
 import { HOME_DENIED, assetFlagged, refused } from "./account";
 import { locked } from "./device";
 import { HELD, homeHeld } from "./homefeed";
+import { plain } from "./plain";
 import { descend, life, query } from "./route";
 import { feelPress } from "./telegram";
 import { tray } from "./tray";
@@ -98,7 +99,7 @@ const build = () => {
   talk = row.appendChild(make("div", "talk", { innerHTML: STAR }));
   shots = tray(() => ready());
   talk.append(shots.row);
-  area = talk.appendChild(make("textarea", "chat-input", { rows: 1, maxLength: LONGEST, placeholder: "무엇이든 말해 주세요" }));
+  area = talk.appendChild(plain(make("textarea", "chat-input", { rows: 1, maxLength: LONGEST, placeholder: "무엇이든 말해 주세요" })));
   talk.append(shots.plus, shots.file);
   chip = talk.appendChild(make("div", "chip", { hidden: true, innerHTML: '<span></span><button type="button" aria-label="이 대상 빼기">✕</button>' }));
   mic = talk.appendChild(make("button", "chat-mic", { type: "button", innerHTML: MIC, ariaLabel: "음성으로 대화하기" }));

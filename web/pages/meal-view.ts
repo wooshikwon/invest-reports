@@ -2,6 +2,7 @@
 import "./meal-view.css";
 import { assetRow, assetText } from "./asset-view";
 import { STEP, drinkWeek, more, recordSheet, rows, seoulToday, slashDay } from "./home-view";
+import { PLAIN } from "../shared/plain";
 import { feelPress } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
 // 라이프 페이지의 식사와 술 절(`mealPart`)과 식사 상자(`mealSheet`). 라이프 조각(`life-view.ts`)이 쓰고, 식사 한 줄(`mealLine`)과 상자는 홈의 고른 날짜(`home-view.ts`)도 쓴다.
@@ -19,8 +20,8 @@ const PEOPLE = 10, NAME = 20, POURS = 5;
 const chips = (name, list) => `<div class="tabs ${name}">${list.map(([value, label]) => `<button type="button" data-value="${value}">${label}</button>`).join("")}</div>`;
 const FORM = `<div class="facts">${chips("kinds", Object.entries(KINDS))}`
   + '<div class="line"><span>언제</span><label class="chip"><b></b><input type="date" aria-label="날짜"></label><label class="chip"><b></b><input type="time" aria-label="시각"></label></div>'
-  + `<label class="line"><span>음식</span><input name="food" maxlength="60" autocomplete="off"></label><label class="line"><span>가게</span><input name="place" maxlength="60" autocomplete="off"></label>`
-  + `<div class="line"><span>사람</span><input name="people" maxlength="240" autocomplete="off" aria-label="함께 먹은 사람" placeholder="쉼표로 나눠요">${chips("alone", [["alone", "혼자"]])}</div>`
+  + `<label class="line"><span>음식</span><input name="food" maxlength="60" ${PLAIN}></label><label class="line"><span>가게</span><input name="place" maxlength="60" ${PLAIN}></label>`
+  + `<div class="line"><span>사람</span><input name="people" maxlength="240" ${PLAIN} aria-label="함께 먹은 사람" placeholder="쉼표로 나눠요">${chips("alone", [["alone", "혼자"]])}</div>`
   + `<div class="line"><span>술</span>${chips("drank", [["true", "마심"], ["false", "안 마심"]])}</div><div class="tabs spirits"></div><div class="pours"></div></div>`;
 // 식사 상자. 식사(`meal`)를 고치거나, `meal`이 없으면 오늘의 식사를 새로 적는다. 종류를 골라야 저장한다. 고른 답을 다시 누르면 모름으로 돌아간다.
 export const mealSheet = (meal, act) => recordSheet({
@@ -32,7 +33,7 @@ export const mealSheet = (meal, act) => recordSheet({
     const spirits = [...new Set([...SPIRITS, ...drinks.map((one) => one.kind)])];
     node(".spirits").innerHTML = spirits.map((name, i) => `<button type="button" data-value="${i}">${assetText(name)}</button>`).join("");
     const pours = () => {
-      node(".pours").innerHTML = drinks.map((one, i) => `<label><span>${assetText(one.kind)}</span><input data-pour="${i}" maxlength="20" autocomplete="off" placeholder="양"></label>`).join("");
+      node(".pours").innerHTML = drinks.map((one, i) => `<label><span>${assetText(one.kind)}</span><input data-pour="${i}" maxlength="20" ${PLAIN} placeholder="양"></label>`).join("");
       node(".pours").querySelectorAll("input").forEach((input, i) => (input.value = drinks[i].amount));
     };
     const paint = () => {

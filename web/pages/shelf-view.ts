@@ -4,6 +4,7 @@ import { askSheet } from "./ask-sheet";
 import { assetText } from "./asset-view";
 import { more } from "./home-view";
 import { homeAsk } from "../shared/account";
+import { PLAIN } from "../shared/plain";
 // 목표 페이지의 모음. 모음은 나중에 다시 꺼내 볼 것을 쌓아 두는 곳이라 기한과 진행 막대가 없다. 모든 모음이 같은 줄(이름, 한 줄 설명, 꼬리표, 사진)을 쓰고, 항목 안쪽은 항목 화면(`item-view.ts`)이 모음의 형식대로 그린다.
 // 모음과 항목은 홈 값의 `shelves`에 있다. 넣고 고치는 일은 대화가 하고, 이 파일은 대화에 보낼 말을 적는 상자를 연다.
 export const MANY = 30;     // 한 번에 보이는 항목의 수
@@ -24,7 +25,7 @@ export const shelfPage = (shelf, picked) => {
   const { items, name } = shelf, count = new Map();
   items.forEach(({ tags = [] }) => tags.forEach((tag) => count.set(tag, (count.get(tag) ?? 0) + 1)));
   const tags = [...count].sort((a, b) => b[1] - a[1]).map(([tag]) => tag);
-  return `<div class="goal-sub"><span>최근에 넣은 순서</span><span>${items.length}개</span></div>${items.length >= SEARCH ? `<input class="shelf-find" type="search" enterkeyhint="search" placeholder="이름이나 내용으로 찾기" aria-label="${quoted(name)}에서 찾기" value="${quoted(picked.find ?? "")}">` : ""}`
+  return `<div class="goal-sub"><span>최근에 넣은 순서</span><span>${items.length}개</span></div>${items.length >= SEARCH ? `<input class="shelf-find" type="search" ${PLAIN} enterkeyhint="search" placeholder="이름이나 내용으로 찾기" aria-label="${quoted(name)}에서 찾기" value="${quoted(picked.find ?? "")}">` : ""}`
     + `${tags.length > 1 ? `<div class="shelf-tags">${["", ...tags].map((tag) => `<button type="button" data-tag="${quoted(tag)}" class="${tag === (picked.tag ?? "") ? "on" : ""}" aria-pressed="${tag === (picked.tag ?? "")}">${assetText(tag) || "전체"}</button>`).join("")}</div>` : ""}<div class="shelf-list">${shelfRows(shelf, picked)}</div>`;
 };
 // 목록에 쓰는 작은 사진의 번호와 data 주소. 사진의 내용은 바뀌지 않으므로 다시 받지 않는다.

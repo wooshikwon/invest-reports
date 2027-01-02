@@ -4,6 +4,7 @@ import { assetRow, assetText } from "./asset-view";
 import { PLUS, STEP, apart, confirming, more, rows, seoulToday, slashDay, until } from "./home-view";
 import { homeHeld } from "../shared/homefeed";
 import { toast } from "../shared/motion";
+import { PLAIN } from "../shared/plain";
 import { life } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 라이프 페이지의 사람 절(`peoplePart`)과 사람 상자(`personSheet`). 라이프 조각(`life-view.ts`)만 이 파일을 쓴다.
@@ -25,11 +26,11 @@ const options = (count, unit) => Array.from({ length: count }, (_, i) => `<optio
 const personSheet = (person, { list, others, friends }, act, saved) => {
   const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-note schedule-sheet person-sheet" }), { signal } = life, today = seoulToday(), able = !person && others.length + friends.length > 0;
   const paces = [...EVERY, ...(person?.every && !EVERY.some(([days]) => days === person.every) ? [[person.every, `${person.every}일`]] : [])].sort(([a], [b]) => a - b);
-  const line = (name, label, more = "") => `<div class="line"><span>${label}</span><input name="${name}" autocomplete="off" enterkeyhint="done" aria-label="${label}"${more}></div>`;
+  const line = (name, label, more = "") => `<div class="line"><span>${label}</span><input name="${name}" ${PLAIN} enterkeyhint="done" aria-label="${label}"${more}></div>`;
   const known = !person ? "" : `<div class="line"><span>만난 날</span><p>${person.met.slice(0, DATES).map((day, i) => `${dayText(day, today)}${i ? "" : ` ${lastText(day, today)}`}`).join(", ") || "아직 기록이 없어요"}</p></div>`
     + (person.next ? `<div class="line"><span>약속</span><p>${dayText(person.next.date, today)}${person.next.time && ` ${person.next.time}`} ${assetText(person.next.title)}</p></div>` : "");
   sheet.innerHTML = `<div class="card"><h3>${person ? "챙기는 사람" : "챙길 사람 더하기"}<button type="button" class="close" aria-label="닫기">✕</button></h3><fieldset>`
-    + `<div class="find" hidden><input name="find" maxlength="${NAME}" autocomplete="off" enterkeyhint="done" aria-label="이름 찾기" placeholder="이름을 찾거나 적어 주세요"><div class="found"></div></div>`
+    + `<div class="find" hidden><input name="find" maxlength="${NAME}" ${PLAIN} enterkeyhint="done" aria-label="이름 찾기" placeholder="이름을 찾거나 적어 주세요"><div class="found"></div></div>`
     + `<div class="facts">${known}${line("name", "이름", ` maxlength="${NAME}"`).replace("</div>", '<button type="button" class="wipe" aria-label="다른 사람 고르기">✕</button></div>')}${line("nicks", "별명", ' maxlength="240" placeholder="쉼표로 나눠요"')}${line("relation", "관계", ` maxlength="${RELATION}"`)}`
     + `<div class="line"><span>생일</span><label class="chip"><b></b><select name="month" aria-label="생일의 달"><option value="">없음</option>${options(12, "월")}</select></label><label class="chip"><b></b><select name="date" aria-label="생일의 날"></select></label><small>양력</small></div>`
     + `<p class="pace">만나고 싶은 간격</p><div class="tabs">${[["", "안 정함"], ...paces].map(([days, label]) => `<button type="button" data-every="${days}">${label}</button>`).join("")}</div></div><p role="status" hidden></p>`

@@ -170,6 +170,12 @@ class Bench:
             capture.settle(page)
         return server, context, page
 
+    def plain(self, page, box: str) -> None:
+        """`box` 안의 글 칸이 모두 iOS의 단어 추천과 자동 수정을 끄는 속성을 가졌는지 본다."""
+        seen = page.locator(f"{box} :is(textarea, input:not([type]), input[type=text], input[type=search])").evaluate_all(
+            "(list) => list.map((one) => ['autocomplete', 'autocorrect', 'autocapitalize', 'spellcheck'].map((name) => one.getAttribute(name)).join())")
+        self.check(f"{box}의 글 칸은 단어 추천을 끈다", seen and set(seen) == {"off,off,off,false"}, seen)
+
     def shot(self, page, name: str, whole: bool = False) -> None:
         """`whole`이면 문서 높이만큼 창을 늘려 홈 전체를 찍는다."""
         if not self.shots:
@@ -873,6 +879,7 @@ def schedule(t: Bench) -> None:
     t.check("처음에는 고른 날의 하루 일정이고, 제목을 적어야 저장한다", lines() == ["날짜 11월 20일 (금)", "시각 없음", "장소", "할 일 못 하면 다음 날로 넘어가요"] and save.is_disabled() and sheet.locator(".remove").count() == 0, lines())
     sheet.locator("[name=title]").fill("  치과 진료 ")
     fits("add")
+    t.plain(page, ".schedule-sheet")
     asked = len(server.home_asked)
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     capture.settle(page)
@@ -1125,6 +1132,7 @@ def notes(t: Bench) -> None:
     box.locator(".write").click()
     area, save, state = sheet.locator("textarea"), sheet.locator(".send"), sheet.locator("[role=status]")
     t.check("비어 있으면 저장할 수 없다", save.is_disabled() and "11월 18일 (수) 메모" in sheet.inner_text(), sheet.inner_text())
+    t.plain(page, ".home-note")
     area.fill("쓰던 글")
     server.home["notices"] = []
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
@@ -1998,6 +2006,7 @@ def chat_text(t: Bench) -> None:
     every = page.locator(".a2ui").last
     every.locator("input[type=text], input:not([type])").last.fill("바꾼 이름")
     t.check("입력을 고치면 같은 값을 쓰는 글이 바뀐다", "바꾼 이름" in every.inner_text(), every.inner_text())
+    t.plain(page, ".chat-page")
     t.shot(page, "text-every")
     server.chat.down = 4
     write("내일 비 와?")
@@ -2530,6 +2539,7 @@ def chat_dock(t: Bench) -> None:
     enter(page)
     t.check("입력 칸을 누르면 그 칸에 적던 채로 대화가 열린다", alone() and page.evaluate("document.activeElement === __area") and "chat=1" in page.url, page.url)
     t.shot(page, "dock-chat-390")
+    t.plain(page, ".dock")
     page.locator(".chat-input").fill("적다 만 말")
     page.locator("button.back").click()
     page.locator(".chat-page").wait_for(state="detached")
@@ -3010,6 +3020,7 @@ def questions(t: Bench) -> None:
     t.check("물음과 일정 제안, 거래 확인을 최근 것부터 함께 놓는다", [one.locator("b").first.inner_text() for one in box.locator("> .trade").all()] == ["식사 확인", "일정 제안", "일정 제안", "거래 확인", "장소 확인"], box.inner_text())
     t.check("고를 답은 단추로, 없으면 글을 적는 칸으로 답한다", cards.nth(0).locator(".act button").all_inner_texts() == ["만나서 술도 마셨어요", "만났고 술은 안 마셨어요", "만나지 않았어요"] and cards.nth(1).locator("input").count() == 1)
     t.shot(page, "asks-390")
+    t.plain(page, ".offers")
     context.route(f"{capture.HOME_URL}/act", lambda route: route.fulfill(status=503, body="", headers=capture.JSON_HEAD))
     cards.nth(0).locator("button").first.click()
     capture.settle(page)
@@ -3076,6 +3087,7 @@ def reviews(t: Bench) -> None:
     capture.settle(page)
     t.check("취소하거나 모달 바깥을 누르면 저장하지 않는다", asked.count() == 0 and box.count() == 1 and not [path for path, _ in server.home_asked[before:] if path == "/act"], server.home_asked[before:])
     t.check("메모가 비면 보내지 못한다", box.locator(".send").is_disabled())
+    t.plain(page, ".home-detail")
     box.locator("textarea").fill("청소기 먼지 봉투")
     box.locator(".send").click()
     page.wait_for_function("document.querySelector('.home-detail .answer').textContent.includes('읽고 있어요')", timeout=3000)
@@ -3568,6 +3580,7 @@ def docs_made(t: Bench) -> None:
     sheet.wait_for()
     t.check("건넨 말은 보내기 전에 보이고 고칠 수 있다", sheet.locator("textarea").input_value() == "강가 방과 비슷한 곳을 더 찾아 줘" and sheet.locator(".send").is_enabled())
     t.shot(page, "doc-made-say")
+    t.plain(page, ".ask-sheet")
     sheet.locator(".send").click()
     capture.settle(page)
     said = [body["text"] for path, body in server.home_asked if path == "/chat" and body["kind"] == "say"]
@@ -3878,6 +3891,7 @@ def shelves(t: Bench) -> None:
     page.locator('[data-shelf="1"] .shelf-find').press_sequentially("대 파")
     t.check("재료로 찾고, 적는 동안 글 칸을 지킨다", flat('[data-shelf="1"] .shelf-row strong') == ["음식 7"] and page.evaluate("document.activeElement.className") == "shelf-find" and page.evaluate("document.activeElement.value") == "대 파")
     t.shot(page, "shelf-find-390")
+    t.plain(page, '[data-shelf="1"]')
     page.locator('[data-shelf="1"] [data-tag="양식"]').click()
     t.check("찾는 말과 꼬리표를 함께 쓴다", "찾는 것이 없어요" in page.locator('[data-shelf="1"] .shelf-list').inner_text() and page.locator(".shelf-find").input_value() == "대 파")
     page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&item=99", wait_until="networkidle")
@@ -4085,6 +4099,7 @@ def meals(t: Bench) -> None:
     page.wait_for_function("[...document.querySelectorAll('.meal-sheet img')].filter((img) => img.naturalWidth).length === 2")
     t.check("상자는 적어 둔 값을 보인다", group("kinds") == ["술자리"] and group("drank") == ["마심"] and group("spirits") == ["막걸리", "매실주"] and sheet.locator(".chip b").all_inner_texts() == ["11/18", "시각"] and field("food").input_value() == "파전" and field("people").input_value() == "박세찬" and sheet.locator(".pours input").first.input_value() == "한 병", sheet.inner_text())
     t.shot(page, "meal-sheet-390")
+    t.plain(page, ".meal-sheet")
     sheet.locator(".photo img").first.click()
     t.check("사진을 누르면 크게 본다", page.locator(".viewer img").evaluate("(img) => img.naturalWidth") > 800)
     page.locator(".viewer").click()
@@ -4250,6 +4265,7 @@ def people(t: Bench) -> None:
     facts = [" ".join(text.split()) for text in sheet.locator(".line", has=page.locator("p")).all_inner_texts()]
     t.check("상자는 만난 날 세 번과 약속, 적어 둔 값을 보인다", facts == ["만난 날 11/16 (3일 전), 10/11, 08/02", "약속 11/28 18:00 저녁 하나(김하나)"] and [field(name).input_value() for name in ("name", "nicks", "relation")] == ["김하나", "하나", "대학 동기"] and chips() == ["12월", "3일"] and on() == ["두 달"], (facts, chips(), on()))
     fits("sheet-390")
+    t.plain(page, ".person-sheet")
     page.mouse.click(5, 5)
     t.check("바꾼 것이 없으면 묻지 않고 닫는다", sheet.count() == 0 and ask.count() == 0 and not acts())
     row("김하나").click()

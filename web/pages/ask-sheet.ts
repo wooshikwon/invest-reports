@@ -4,6 +4,7 @@ import { assetText } from "./asset-view";
 import { confirming } from "./home-view";
 import { homeAsk } from "../shared/account";
 import { hold, shrink } from "../shared/photo";
+import { PLAIN } from "../shared/plain";
 import { descend, life } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 문서와 모음을 고치거나 만들어 달라는 말을 적는 상자. 보내기를 누르면 대화 화면을 글 모드로 열어 `told(적은 글)`을 보낸다. 고치는 일은 대화가 한다.
@@ -11,7 +12,7 @@ import { feelPress } from "../shared/telegram";
 const LONG = 3900, MOST = 6;
 export const askSheet = ({ title, value = "", quote = "", placeholder, hints, photos = false, told }) => {
   const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-note ask-sheet" }), { signal } = life;
-  sheet.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="${title}"><h3>${title}<button type="button" class="close" aria-label="닫기">✕</button></h3>${quote ? `<p class="quote">${assetText(quote)}</p>` : ""}<textarea maxlength="${LONG}" placeholder="${placeholder}" aria-label="${title}"></textarea>`
+  sheet.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="${title}"><h3>${title}<button type="button" class="close" aria-label="닫기">✕</button></h3>${quote ? `<p class="quote">${assetText(quote)}</p>` : ""}<textarea maxlength="${LONG}" ${PLAIN} placeholder="${placeholder}" aria-label="${title}"></textarea>`
     + `<div class="hints">${hints.map((text) => `<button type="button" data-hint>${text}</button>`).join("")}</div>${photos ? '<div class="photos"><label class="add">사진 추가<input type="file" accept="image/*" multiple></label><div class="shots"></div></div><p role="status" hidden></p>' : ""}<div class="act one"><button type="button" class="send" disabled>보내기</button></div></div>`;
   const area = sheet.querySelector("textarea"), send = sheet.querySelector(".send"), state = sheet.querySelector("[role=status]"), ready = () => { send.disabled = busy || !area.value.trim() && !shots.length; };
   // 고른 사진의 번호와 data 주소(`shots`). 서버에 보낸 사진은 `sent`가 참이다.

@@ -3,6 +3,7 @@ import { CHECK } from "./asset-view";
 import { mapView } from "./map";
 import { partView } from "./parts";
 import { make } from "../shared/dock";
+import { plain } from "../shared/plain";
 import { feelPress, feelSlide, tg } from "../shared/telegram";
 // A2UI v1.0 화면 하나를 그린다. 서버가 검사한 기본 카탈로그의 요소와 `Sheet`, 지도(`Map`), 문서의 부품(`Part`)만 온다. 이 파일이 모르는 요소는 그리지 않는다. 글은 모두 `textContent`로 넣는다.
 // 값은 글자나 숫자, 참거짓이거나 데이터 모델의 자리(`{"@path": "/pick"}`)다. 입력 요소가 데이터를 바꾸면 같은 자리를 쓰는 요소를 다시 그린다.
@@ -195,7 +196,7 @@ export function surface(components, data, { edit, press, say }) {
       return node;
     },
     TextField: ({ label, value, placeholder = "", variant }) => {
-      const input = variant === "longText" ? el("textarea", "", { rows: 3 }) : el("input", "", { type: "text", ...(variant === "number" ? { inputMode: "decimal" } : {}) });
+      const input = plain(variant === "longText" ? el("textarea", "", { rows: 3 }) : el("input", "", { type: "text", ...(variant === "number" ? { inputMode: "decimal" } : {}) }));
       bind(placeholder, (text) => { input.placeholder = text; });
       return field(label, typing(value, input));
     },
@@ -229,7 +230,7 @@ export function surface(components, data, { edit, press, say }) {
       }));
       const node = field(label, list, "div");
       if (filterable) {
-        const find = el("input", "", { type: "search", placeholder: "찾기" });
+        const find = plain(el("input", "", { type: "search", placeholder: "찾기" }));
         find.addEventListener("input", () => picks.forEach((pick) => (pick.hidden = !pick.textContent.toLowerCase().includes(find.value.trim().toLowerCase()))));
         list.before(find);
       }

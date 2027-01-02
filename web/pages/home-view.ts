@@ -11,6 +11,7 @@ import { homeHeld } from "../shared/homefeed";
 import { beat } from "../shared/live";
 import { slider, tabLine, toast } from "../shared/motion";
 import { develop, forget, shrink } from "../shared/photo";
+import { PLAIN } from "../shared/plain";
 import { roll } from "../shared/roll";
 import { descend, follow, key, life, taken, visit } from "../shared/route";
 import { scroller } from "../shared/scroller";
@@ -105,7 +106,7 @@ let opened = null;
 const detail = (given, { id, group, ids }, act) => {
   const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-detail" }), send = sender(act), { signal } = life;
   sheet.innerHTML = '<div class="card"><h3><span></span><button type="button" class="close" aria-label="닫기">✕</button></h3><div class="offer"></div><div class="list"></div><div class="sorts"></div>'
-    + `<div${group ? "" : " hidden"}><mark>메모</mark><textarea rows="2" maxlength="${MEMO}" placeholder="무슨 돈인지 적어 주면 읽고 반영해요"></textarea><div class="act one"><button type="button" class="send" disabled>메모 보내기</button></div><div class="answer"></div></div></div>`;
+    + `<div${group ? "" : " hidden"}><mark>메모</mark><textarea rows="2" maxlength="${MEMO}" ${PLAIN} placeholder="무슨 돈인지 적어 주면 읽고 반영해요"></textarea><div class="act one"><button type="button" class="send" disabled>메모 보내기</button></div><div class="answer"></div></div></div>`;
   const at = (name) => sheet.querySelector(name), area = at("textarea");
   let data = given, count = SOME, busy = false, quit = () => {};
   const shut = () => {
@@ -262,7 +263,7 @@ export const recordSheet = ({ action, name, word, title, body, record, settled =
 const NOTE = 5000;
 const noteSheet = (day, note, act) => recordSheet({
   action: "note", name: "home-note", word: "메모를", title: `${longDay(day)} 메모`, record: note,
-  body: `<textarea maxlength="${NOTE}" aria-label="메모" placeholder="글을 쓰거나 사진만 올려도 돼요"></textarea>`,
+  body: `<textarea maxlength="${NOTE}" ${PLAIN} aria-label="메모" placeholder="글을 쓰거나 사진만 올려도 돼요"></textarea>`,
   open: (sheet, ready) => {
     const area = sheet.querySelector("textarea"), text = () => area.value.trim();
     area.value = note ? note.text.trim() : "";
@@ -289,11 +290,11 @@ const scheduleSheet = (day, one, act) => {
   const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-note schedule-sheet" }), { signal } = life, today = seoulToday(), begun = !!one?.cycle && one.first < today;
   const chip = (name, label, type) => `<label class="chip"><b></b><input type="${type}" name="${name}" aria-label="${label}"></label>`, wipe = (name, label) => `<button type="button" class="wipe" data-wipe="${name}" aria-label="${label} 지우기">✕</button>`;
   const choose = (name, label, list) => `<label class="chip"><b></b><select name="${name}" aria-label="${label}">${list.map((word) => `<option>${word}</option>`).join("")}</select></label>`;
-  sheet.innerHTML = `<div class="card"><h3>${one ? "일정 고치기" : "새 일정"}<button type="button" class="close" aria-label="닫기">✕</button></h3><fieldset><div class="facts"><input name="title" maxlength="200" autocomplete="off" enterkeyhint="done" aria-label="제목" placeholder="제목">`
+  sheet.innerHTML = `<div class="card"><h3>${one ? "일정 고치기" : "새 일정"}<button type="button" class="close" aria-label="닫기">✕</button></h3><fieldset><div class="facts"><input name="title" maxlength="200" ${PLAIN} enterkeyhint="done" aria-label="제목" placeholder="제목">`
     + (one?.cycle ? "" : `<div class="tabs">${Object.keys(KINDS).filter((kind) => !one || kind !== "rule").map((kind) => `<button type="button" data-kind="${kind}">${KINDS[kind]}</button>`).join("")}</div>`)
     + `<div class="line" data-line="cycle"><span>되풀이</span>${choose("pace", "주기", PACES)}${choose("weekday", "요일", WEEKDAYS)}${choose("month", "달", MONTHS)}${choose("date", "날", DATES)}</div>`
     + `<div class="line" data-line="first"><span></span>${chip("first", "시작하는 날", "date")}</div><div class="line" data-line="last"><span></span>${chip("last", "끝나는 날", "date")}${wipe("last", "끝나는 날")}</div>`
-    + `<div class="line"><span>시각</span>${chip("time", "시각", "time")}${wipe("time", "시각")}</div><label class="line"><span>장소</span><input name="place" maxlength="200" autocomplete="off" enterkeyhint="done"></label>`
+    + `<div class="line"><span>시각</span>${chip("time", "시각", "time")}${wipe("time", "시각")}</div><label class="line"><span>장소</span><input name="place" maxlength="200" ${PLAIN} enterkeyhint="done"></label>`
     + `<button type="button" class="line task" role="checkbox"><span>할 일</span><small></small>${CHECK}</button></div>${begun ? '<p class="rule">오늘부터 바뀌고 지난날은 그대로예요.</p>' : ""}<p role="status" hidden></p>`
     + `<div class="act${one ? "" : " one"}">${one ? '<button type="button" class="remove">지우기</button>' : ""}<button type="button" class="send">저장</button></div></fieldset></div>`;
   const at = (name) => sheet.querySelector(name), field = (name) => at(`[name="${name}"]`), get = (name) => field(name).value.trim(), line = (name) => at(`[data-line="${name}"]`);
@@ -874,7 +875,7 @@ export function offersPage(page, feed, tell) {
     latest(reviews);
     const list = latest([...questions.map((q) => ({ at: q.at, html: card("orange", ASKED[q.kind], [slashDay(q.date), q.time].filter(Boolean).join(" "), q.text, q.choices.length
       ? `<div class="act picks">${q.choices.map((choice) => `<button type="button" data-choice>${assetText(choice)}</button>`).join("")}</div>`
-      : `<form class="act reply"><input maxlength="${ANSWER}" autocomplete="off" enterkeyhint="send" aria-label="${ASKED[q.kind]}" placeholder="${q.kind === "stay" ? "장소 이름" : "답"}"><button>보내기</button></form>`).replace('"trade gate"', mine(q.id, "ask")) })),
+      : `<form class="act reply"><input maxlength="${ANSWER}" ${PLAIN} enterkeyhint="send" aria-label="${ASKED[q.kind]}" placeholder="${q.kind === "stay" ? "장소 이름" : "답"}"><button>보내기</button></form>`).replace('"trade gate"', mine(q.id, "ask")) })),
     ...plans.map((p) => ({ at: p.at, html: card("orange", "일정 제안", ...planWords(p), DECIDE).replace('"trade gate"', mine(p.id, "plan")) })), ...(reviews.length ? [{ at: reviews[0].at, html: reviewCard() }] : [])]);
     const html = list.map((one) => one.html).join("") || '<div class="empty">답할 제안이 없어요</div>', now = JSON.stringify([html, reviews.map((one) => one.id)]);
     if (drawn === now) return;
