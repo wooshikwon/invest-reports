@@ -318,12 +318,12 @@ def life(run):
 
 def asset(run):
     page = run.open()
-    turn(page, "투자")
+    turn(page, "자산")
     return page
 
 
 def trades(run):
-    return run.open(f"?r={fixtures.BASE_KEY}&trades=nasdaq")
+    return run.open(f"?r={fixtures.BASE_KEY}&trades=1")
 
 
 def glossary(run):

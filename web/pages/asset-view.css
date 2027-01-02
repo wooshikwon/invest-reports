@@ -1,8 +1,6 @@
-/* 투자 페이지의 첫 절 내 투자는 제목 오른쪽에 달러·원화 표시 단추를 두고, 그 아래 고른 지수의 평가금 합계를 요약 절 그림 카드의 값과 같은 크기로 크게 쓰고, 총자산 대비 비중을 잇는다.
-   홈의 내 자산 절은 같은 모양에 총자산을 쓰고, 제목 오른쪽에 카드 사용액 빼기 단추를 더하고, 큰 값 아래에 은행 잔고, 출금 전 카드 사용액, 증권 평가액, 증권 현금을 이름과 합계로 쓴다. 항목마다 왼쪽에 세부 이름, 오른쪽에 세부 금액을 작은 글씨로 쓴다.
-   큰 값을 누르면 그 절의 금액을 가리고(`veil`) 그 자리에 같은 크기의 회색 글씨로 "평가 금액 보기"를 쓰고, 다시 누르면 보인다. 큰 값 아래 줄은 자리를 남긴 채 글씨만 숨겨, 가려도 절의 높이가 같다. 그 아래 배율·누적 수익률·초과 수익률 그림 카드 세 장을
-   넘기는 묶음을 둔다.
-   둘째 절 상세 보유 종목은 종목마다 이름과 수량, 평가금과 수익·수익률을 쓰고, 종목 줄 아래 24px 띄워 거래 내역 화면을 여는 긴 단추를 둔다. 종목 줄은 둘째 줄이 한쪽에만 있어도 양쪽 첫 줄의 위를 맞춘다. 표시 단추는 옅은 바탕에 고른 칸을 밝게 칠한다. 손익과 매수는 빨간색, 손실과 매도는 파란색으로 쓴다.
+/* 자산 페이지의 내 자산은 제목 오른쪽에 카드 사용액 빼기 단추와 달러·원화 표시 단추를 두고, 그 아래 총자산을 시장 페이지 그림 카드의 값과 같은 크기로 크게 쓰고, 큰 값 아래에 은행 잔고, 출금 전 카드 사용액, 증권 평가액, 증권 현금을 이름과 합계로 쓴다. 항목마다 왼쪽에 세부 이름, 오른쪽에 세부 금액을 작은 글씨로 쓴다.
+   큰 값을 누르면 내 자산의 금액을 가리고(`veil`) 그 자리에 같은 크기의 회색 글씨로 "평가 금액 보기"를 쓰고, 다시 누르면 보인다. 큰 값 아래 줄은 자리를 남긴 채 글씨만 숨겨, 가려도 절의 높이가 같다.
+   상세 보유 종목은 종목마다 이름과 수량, 평가금과 수익·수익률을 쓰고, 종목 줄 아래 24px 띄워 투자 거래 내역과 거래 상세 내역 화면을 여는 긴 단추를 둔다. 종목 줄은 둘째 줄이 한쪽에만 있어도 양쪽 첫 줄의 위를 맞춘다. 표시 단추는 옅은 바탕에 고른 칸을 밝게 칠한다. 손익과 매수는 빨간색, 손실과 매도는 파란색으로 쓴다.
    글씨는 다른 페이지와 같은 위계로 쓴다. 합계는 그림 카드의 값과 같은 30px 굵은 글씨, 거래 블록의 날짜는 그림 카드 이름과 같은 15.5px 굵은 글씨,
    수익·수익률 줄과 종목 줄의 이름·값은 본문과 같은 15px, 종목 줄의 둘째 줄은 13px 회색으로 쓴다. 종목 줄의 값은 이름보다 굵게 쓴다.
    표시 단추는 세션 단추 묶음과 같은 크기로, 칸마다 가로 34px, 세로 22px에 12px 글씨를 쓴다. */
@@ -41,9 +39,6 @@ h2.asset-head { display: flex; justify-content: space-between; align-items: cent
 :is(.trade, .pick, .links-page) .lamp.green { background: #30d158; box-shadow: 0 0 8px rgba(48, 209, 88, .55); }
 :is(.trade, .pick, .links-page) .lamp.orange { background: #ff9f0a; box-shadow: 0 0 8px rgba(255, 159, 10, .55); }
 :is(.trade, .pick, .links-page) .lamp.red { background: #ff453a; box-shadow: 0 0 8px rgba(255, 69, 58, .55); }
-/* 그림 카드의 이름 탭 줄은 절 사이 띠 없이 위 내용에서 32px 띄운다. */
-#report > .page > h2.asset-tabs { margin-top: 32px; }
-#report > .page > h2.asset-tabs::before { content: none; }
 .asset-item { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; }
 .asset-item strong { display: block; font-size: 15px; font-weight: 500; color: var(--text); }
 .asset-item small { display: block; margin-top: 2px; font-size: 13px; color: var(--dim); }
@@ -162,7 +157,7 @@ h2.asset-head { display: flex; justify-content: space-between; align-items: cent
 :is(.trade, .home-detail, .home-note, .home-confirm) .act button.on { background: var(--index-ink); color: var(--bg); }
 :is(.trade, .home-detail, .home-note, .home-confirm) .act button:disabled { opacity: .4; cursor: default; }
 :is(.trade, .home-detail, .home-note, .home-confirm) .act button.on:disabled { opacity: 1; }
-/* 내 투자 큰 값 아래의 비중 줄은 회색으로 쓴다. */
+/* 내 자산의 합계를 셈하지 못한 까닭은 회색으로 쓴다. */
 .asset-sum .share { color: var(--hint); }
 /* 그림 카드 아래 가운데의 기준일 단추. 바탕 없이 달력 아이콘과 기준일만 쓰고, 기준일을 고른 동안 글씨를 밝힌다. 배율 카드에서는 자리만 남긴다(`off`). */
 .since-row { display: flex; justify-content: center; margin-top: 6px; }

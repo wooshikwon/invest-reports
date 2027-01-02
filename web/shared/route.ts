@@ -32,16 +32,15 @@ export let query = new URLSearchParams(location.search);
 // 주소에 `issue`가 있으면 리포트 대신 그 번호의 이슈 하나를 보이는 이슈 화면을 그리고, `at`이 있으면 히스토리에서 그 날짜 항목을 고른다.
 // 주소에 `stock`이 있으면 이슈 화면과 같은 틀에 그 티커의 종목 상세를 그린다.
 // 주소에 `news`가 있으면 같은 틀에 그 ID의 종목 뉴스 기사를 그린다. `ticker`가 있으면 종목 상세에서 연 기사이고, 이전·다음 기사를 그 종목의 기사 목록에서 고른다.
-// 주소에 `trades`가 있거나 집행 알림의 단추가 `start_param`으로 `trades-{지수}`를 주면 같은 틀에 그 지수의 거래 내역 화면을 그린다.
-// 알림 단추로 연 화면은 그 지수의 최신 리포트 키를 `r`에, 지수를 `trades`에 적은 주소로 기록을 바꾼다.
+// 주소에 `trades`가 있거나 집행 알림의 단추가 `start_param`으로 `trades-{지수}`를 주면 같은 틀에 두 지수의 투자 거래 내역 화면을 그린다.
+// 알림 단추로 연 화면은 최신 리포트 키를 `r`에 적고 `trades`를 더한 주소로 기록을 바꾼다.
 // 봇 대화창 알림의 단추가 `start_param`으로 지수 키(`nasdaq`, `biotech`)를 주면 그 지수의 가장 늦은 리포트를 연다. 종목 뉴스 알림의 `news-{지수}`는 같은 리포트를 시장 페이지의 뉴스 탭으로 연다.
 // 주소에 `alerts`가 있으면 같은 틀에 알림 화면을 그린다. 값이 `offers`면 제안 탭부터 보인다.
 // 주소에 `links`가 있으면 같은 틀에 연결된 서버 화면을, `chat`이 있으면 대화 화면을 그린다.
-// 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 자산 상세 내역 화면을, `workout`이 있으면 그 번호의 운동 상세 화면을, `doc`이 있으면 그 번호의 목표 문서 화면을, `item`이 있으면 그 번호의 모음 항목 화면을, `file`이 있으면 문서에 붙인 그 번호의 파일 화면을 그린다.
+// 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 거래 상세 내역 화면을, `workout`이 있으면 그 번호의 운동 상세 화면을, `doc`이 있으면 그 번호의 목표 문서 화면을, `item`이 있으면 그 번호의 모음 항목 화면을, `file`이 있으면 문서에 붙인 그 번호의 파일 화면을 그린다.
 const started = query.get("tgWebAppStartParam") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
 export const opened = started.replace(/^news-/, ""), news = opened !== started;
-const INDEXES = ["nasdaq", "biotech"];
-export let trades = INDEXES.find((index) => query.get("trades") === index || (!query.get("r") && opened === `trades-${index}`)) || "";
+export let trades = query.has("trades") || (!query.get("r") && opened.startsWith("trades-"));
 export let key = query.get("r") || (trades ? "" : opened);
 export const report = document.getElementById("report");
 // 세부 화면을 여는 주소의 이름.
@@ -61,7 +60,7 @@ export function initHistory() {
 // 옮기기 직전의 화면 위치(`y`)도 자기 기록에 적는다. 브라우저는 리포트를 받아 그리기 전에 화면 위치를 되돌리려다 실패하므로, 되돌리기는 페이지가 맡는다.
   history.scrollRestoration = "manual";
 }
-// 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 화면(`alerts`), 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 월 달력 화면(`month`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`), 모음 항목 화면(`item`), 파일 화면(`file`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
+// 이슈 화면(`issue`, `at`)과 종목 상세(`stock`, `session`), 거래 내역 화면(`trades`), 뉴스 상세(`news`, `ticker`), 알림 화면(`alerts`), 연결된 서버 화면(`links`), 대화 화면(`chat`), 거래 상세 내역 화면(`ledger`), 월 달력 화면(`month`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`), 모음 항목 화면(`item`), 파일 화면(`file`)은 `more`로 줄 때만 주소에 적고, 다른 리포트로 옮길 때는 지운다.
 const address = (target, more) => {
   const params = new URLSearchParams(location.search);
   ["issue", "at", "stock", "session", "trades", "news", "ticker", "page", "alerts", "links", "chat", "talk", "ledger", "month", "workout", "doc", "item", "file"].forEach((name) => params.delete(name));
@@ -76,7 +75,7 @@ export const visit = (target, more = {}) => {
   sessionStorage.setItem("from", (query.get("issue") || query.get("news") || trades) && !more.stock ? "" : key);
   location.search = address(target, more);
 };
-// 알림 화면(`alerts`)과 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 월 달력 화면(`month`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`), 모음 항목 화면(`item`), 파일 화면(`file`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
+// 알림 화면(`alerts`)과 연결된 서버 화면(`links`), 대화 화면(`chat`), 거래 상세 내역 화면(`ledger`), 월 달력 화면(`month`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`), 모음 항목 화면(`item`), 파일 화면(`file`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
 // 대화는 그 화면을 연 곳(`place`)을 함께 적어, 서버가 그곳에서 하던 대화를 이어 연다. 처음 보일 페이지(`page`), 문서에서 펼칠 장소(`spot`), 대화를 열자마자 보낼 말(`ask`)은 `state`로 기록에 적는다.
 // 지금 보는 화면. `key`는 종류와 대상의 번호(`doc:7`)이고, 대상이 없는 화면은 종류(`home`)만 쓴다. `label`은 대화 목록에 쓰는 이름이다.
 // 주소만으로 대상이나 이름을 알 수 없는 화면(목표와 모음의 쪽, 문서, 모음 항목)은 보이는 대상을 `stand`로 알린다.
@@ -152,7 +151,7 @@ export const reshow = (back) => {
   returned = back;
   query = new URLSearchParams(location.search);
   key = query.get("r") || opened;
-  trades = INDEXES.find((index) => query.get("trades") === index) || "";
+  trades = query.has("trades");
   symbol = query.get("stock");
   ({ depth = 0, from = "" } = history.state || {});
   present();
@@ -167,7 +166,7 @@ const mount = (next, ctx) => {
 // 본인만 보는 화면은 로그인하지 않은 홈 화면 앱에서는 로그인 상자로 그린다.
 const personal = (next, title, ctx = {}) => (locked() ? mount(doorScreen, { title }) : mount(next, ctx));
 // 리포트 화면이 아닌 화면은 머리 상자 대신 제목 띠를 쓰는 틀(`issue`)에 그린다.
-const framed = () => !!(DEEP.some((name) => query.get(name)) || trades);
+const framed = () => DEEP.some((name) => query.get(name)) || trades;
 // 마지막으로 그린 리포트 화면의 값. 그 자리에서 다시 열면 `HOLD` 안에는 서버에 다시 묻지 않고 바로 그린다. 목록을 새로 받았으면(`relist`) 쓰지 않는다.
 const HOLD = 10 * 60 * 1000;
 let drawn = null;
@@ -179,11 +178,11 @@ export function present() {
     screen = null;
     leave();
     document.documentElement.classList.toggle("issue", framed());
-    paint(trades || symbol || ["issue", "news"].some((name) => query.get(name)) ? key.split("-")[1] : undefined);
+    paint(symbol || ["issue", "news"].some((name) => query.get(name)) ? key.split("-")[1] : null);
     if (depth > 0 && !framed()) backEdge();
   };
   const dated = /^\d{8}-[a-z]+$/.test(key);
-  const index = trades || (dated ? key.split("-")[1] : INDEX[key] ? key : INDEX[kept("index")] ? kept("index") : "nasdaq");
+  const index = dated ? key.split("-")[1] : INDEX[key] ? key : INDEX[kept("index")] ? kept("index") : "nasdaq";
   (dated && query.get("issue") ? Promise.resolve(key) : listed.then((listing) => latest(listing, index))).then((found) => {
     if (!found) throw new Error("no report");
     // 주소의 `r`이 가장 늦은 리포트가 아니었으면 기록의 주소도 그 키로 바꿔, 다시 연 화면과 뒤로 가기가 같은 리포트를 연다.
@@ -194,14 +193,14 @@ export function present() {
     key = found;
     if (trades) {
       arrive();
-      if (!query.get("trades")) history.replaceState(history.state, "", `?r=${key}&trades=${trades}`);
+      if (!query.has("trades")) history.replaceState(history.state, "", `?r=${key}&trades=1`);
       backward(["trades"], ASSET);
-      return personal(tradesScreen, "거래 내역", { index: trades });
+      return personal(tradesScreen, "투자 거래 내역");
     }
     if (ledger) {
       arrive();
-      backward(["ledger"], HOME);
-      return personal(ledgerScreen, "자산 상세 내역", { month: ledger });
+      backward(["ledger"], ASSET);
+      return personal(ledgerScreen, "거래 상세 내역", { month: ledger });
     }
     if (query.get("month")) {
       arrive();

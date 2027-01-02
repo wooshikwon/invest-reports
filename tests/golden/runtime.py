@@ -9,7 +9,7 @@
 
 `beat`는 가짜 시계(`clock.install`)를 `fixtures.NOW` 30초 뒤에 두고 가장 늦은 리포트를 연 뒤, `--minutes`분 동안 `invest-live GET /` 요청 시각을 적는다.
 이어서 화면을 숨긴 채 같은 시간을 보내 요청이 없는지 보고, 다시 보이게 해 바로 한 번 받는지 본다. 앱의 `LIVE_EVERY`가 `--every`와 같아야 한다.
-같은 방법으로 투자 페이지의 `invest-account` 요청 시각과, 분석 중인 리포트의 단계 표시가 회차마다 진척률을 다시 쓰는지 본다.
+같은 방법으로 자산 페이지의 `invest-account` 요청 시각과, 분석 중인 리포트의 단계 표시가 회차마다 진척률을 다시 쓰는지 본다.
 """
 import argparse
 import datetime as dt
@@ -80,7 +80,7 @@ SCREENS = {
     "home": ("", f"?r={fixtures.BASE_KEY}", OTHER, "홈", 1, "base"),
     "goals": ("", f"?r={fixtures.BASE_KEY}", OTHER, "목표", 1, "base"),
     "life": ("", f"?r={fixtures.BASE_KEY}", OTHER, "라이프", 1, "base"),
-    "asset": ("", f"?r={fixtures.BASE_KEY}", OTHER, "투자", 1, "base"),
+    "asset": ("", f"?r={fixtures.BASE_KEY}", OTHER, "자산", 1, "base"),
     "ledger": (f"?r={fixtures.BASE_KEY}&ledger=2026-11", f"?r={fixtures.BASE_KEY}&ledger=2026-11", f"?r={fixtures.BASE_KEY}&ledger=2026-10", None, 1, "base"),
     "month": (f"?r={fixtures.BASE_KEY}&month=2026-11", f"?r={fixtures.BASE_KEY}&month=2026-11", f"?r={fixtures.BASE_KEY}&ledger=2026-11", None, 1, "base"),
     "alerts": (f"?r={fixtures.BASE_KEY}&alerts=1", f"?r={fixtures.BASE_KEY}&alerts=1", OTHER, None, 1, "base"),
@@ -90,7 +90,7 @@ SCREENS = {
     "file": (f"?r={fixtures.BASE_KEY}&file={fixtures.FILE}", f"?r={fixtures.BASE_KEY}&file={fixtures.FILE}", OTHER, None, 1, "base"),
     "chat": (f"?r={fixtures.BASE_KEY}&chat=1", f"?r={fixtures.BASE_KEY}&chat=1", OTHER, None, 1, "base"),
     "stock": (f"?r={fixtures.BASE_KEY}&stock=NVDA", f"?r={fixtures.BASE_KEY}&stock=NVDA", f"?r={fixtures.BASE_KEY}&stock=NVDA", None, 1, "base"),
-    "trades": (f"?r={fixtures.BASE_KEY}&trades=nasdaq", f"?r={fixtures.BASE_KEY}&trades=nasdaq", f"?r={fixtures.BASE_KEY}&trades=nasdaq", None, 1, "base"),
+    "trades": (f"?r={fixtures.BASE_KEY}&trades=1", f"?r={fixtures.BASE_KEY}&trades=1", f"?r={fixtures.BASE_KEY}&trades=1", None, 1, "base"),
     "news": (f"?r={fixtures.BASE_KEY}&news={fixtures.news()[0]['id']}", f"?r={fixtures.BASE_KEY}&news={fixtures.news()[0]['id']}",
              f"?r={fixtures.BASE_KEY}&news={fixtures.news()[2]['id']}", None, 1, "base"),
     "nonowner": ("", f"?r={fixtures.BASE_KEY}", OTHER, None, 2, "base"),
@@ -199,20 +199,20 @@ def beat(browser, server, every: int, minutes: int) -> bool:
     print(f"invest-live 다시 보임: 바로 {len(back)}번, 그 뒤 {[stamp(t) for t in after]} {'통과' if good else '실패'}")
     page_context.close()
 
-    # 투자 페이지는 보이는 동안 1분마다 정시 3초 뒤에 받고, 다른 페이지로 넘기면 받지 않는다.
+    # 자산 페이지는 보이는 동안 1분마다 정시 3초 뒤에 받고, 다른 페이지로 넘기면 받지 않는다.
     page_context = context(browser, server, 1, "base", clock=start)
     page_context.add_init_script(VISIBLE)
     page = page_context.new_page()
     page.goto(capture.APP, wait_until="networkidle")
     page.wait_for_timeout(300)
-    page.locator("nav.jump button", has_text="투자").first.click()
+    page.locator("nav.jump button", has_text="자산").first.click()
     page.wait_for_timeout(300)
     seen = len(calls(page, capture.ASSET_URL, "POST"))
     advance(page, 180)
     polled = calls(page, capture.ASSET_URL, "POST", seen)
     good = 3 <= len(polled) <= 4 and on_beat(polled, 1)
     ok &= good
-    print(f"invest-account 투자 3분: {len(polled)}번 {[stamp(t) for t in polled]} {'통과' if good else '실패'}")
+    print(f"invest-account 자산 3분: {len(polled)}번 {[stamp(t) for t in polled]} {'통과' if good else '실패'}")
     page.locator("nav.jump button", has_text="시장").first.click()
     page.wait_for_timeout(300)
     seen = len(calls(page, capture.ASSET_URL, "POST"))

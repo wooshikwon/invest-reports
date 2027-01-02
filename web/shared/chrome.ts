@@ -10,11 +10,11 @@ import { feelPress, tg } from "./telegram";
 // 붙었는지는 머리 상자 바로 위의 빈 띠(`#berth`)의 아래 끝이 머리 상자가 붙는 높이보다 위로 올라갔는지로 정한다. iOS는 코드가 화면을 옮긴 직후 붙는 상자의 위치를 옮기기 전 화면 기준으로 알려 주므로 머리 상자의 위치로 정하지 않는다.
 export const masthead = document.getElementById("masthead");
 export const ticker = document.getElementById("ticker");
-// 머리 상자 왼쪽 끝의 페이지 이름. 바로가기 알약에서 연 페이지의 이름(홈, 목표, 라이프, 투자, 시장)을 쓴다.
+// 머리 상자 왼쪽 끝의 페이지 이름. 바로가기 알약에서 연 페이지의 이름(홈, 목표, 라이프, 자산, 시장)을 쓴다.
 export const pageName = document.getElementById("page-name");
 export const berth = document.getElementById("berth");
 export const topGlass = document.getElementById("top-glass");
-// 홈과 목표, 라이프의 머리 상자(`plain`)는 본문과 함께 지나가므로 붙지 않는다.
+// 홈과 목표, 라이프, 자산의 머리 상자(`plain`)는 본문과 함께 지나가므로 붙지 않는다.
 export const stick = () => topGlass.classList.toggle("off", masthead.classList.toggle("stuck", !masthead.classList.contains("plain") && scroller.scrollTop > 0 && berth.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(masthead).top) + .5));
 // 붙어 있는 머리 상자에서 단추와 지수 메뉴 밖을 누르면 문서 맨 위로 올라간다.
 const onMast = (event) => {
@@ -72,9 +72,9 @@ export const INDEX = { nasdaq: ["#8FBCE6", "#AFA6EC"], biotech: ["#AE9CE6", "#E0
 export const INDEX_NAME = { nasdaq: "나스닥", biotech: "바이오" };
 // 주가 카드의 이름 줄에 쓰는 지수 이름이다.
 export const INDEX_TITLE = { nasdaq: "나스닥 100", biotech: "나스닥 바이오테크" };
-// 지수색은 `index` 지수의 색이다. 투자와 시장 페이지, 그 세부 화면은 보고 있는 리포트의 지수로, 나머지 화면은 나스닥으로 칠한다.
-export const paint = (index = "nasdaq") => {
-  const tint = INDEX[index];
+// 지수색은 `index` 지수의 색이고, `index`가 지수가 아니면 나스닥의 색이다. 시장 페이지와 그 세부 화면은 보고 있는 리포트의 지수로, 자산 페이지는 그림의 범위로 고른 지수로, 나머지 화면은 나스닥으로 칠한다.
+export const paint = (index) => {
+  const tint = INDEX[index] || INDEX.nasdaq;
   document.documentElement.style.setProperty("--index", tint[0]);
   document.documentElement.style.setProperty("--index-to", tint[1]);
 };

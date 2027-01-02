@@ -1,22 +1,18 @@
 // @ts-nocheck
 import "./asset-view.css";
-import { briefText, briefs } from "./brief";
-import { ASSET, ASSET_URL } from "../shared/account";
+import { ASSET_URL } from "../shared/account";
 import { gaugeCard, indexInk } from "../shared/card";
 import { INDEX_NAME, INDEX_TITLE } from "../shared/chrome";
 import { figure, signed, tone, weekday } from "../shared/format";
-import { slider, tabLine } from "../shared/motion";
 import { roll } from "../shared/roll";
 import { SESSION_NAME, closeAt, closedTag, sessionAt, sessionTag, stale } from "../shared/session";
 import { READ, keep, kept } from "../shared/keep";
-import { homeHeld } from "../shared/homefeed";
-import { key, life, visit } from "../shared/route";
 import { DIMS, PRICE, nearest, nowMark, onTap, shape } from "../shared/svg";
 import { pass } from "../shared/device";
 import { feelPress, feelSlide } from "../shared/telegram";
-// 투자 조각. 투자 페이지와 거래 내역 화면의 글씨와 그림은 모두 이 파일에 있고, 공개 화면(`asset.ts`, `trades.ts`)은 Worker가 계좌 요약을 건넨 뒤에만
+// 투자 조각. 거래 내역 화면의 글씨와 단추, 자산 페이지의 수익률과 배율 그림은 이 파일에 있고, 공개 화면(`trades.ts`)은 Worker가 계좌 요약을 건넨 뒤에만
 // 이 파일을 `import()`로 불러온다. 빌드는 이 파일과 `asset-view.css`를 `assets/asset-view-*.js`·`assets/asset-view-*.css`로 따로 낸다.
-// 투자 페이지와 거래 내역 화면이 함께 쓰는 글씨. 달러는 `$`와 소수 둘째 자리까지, 원화는 원 단위 정수로 쓰고, `bare`면 원화 뒤 "원"을 뺀다.
+// 자산 페이지와 거래 내역 화면이 함께 쓰는 글씨. 달러는 `$`와 소수 둘째 자리까지, 원화는 원 단위 정수로 쓰고, `bare`면 원화 뒤 "원"을 뺀다.
 export const assetSign = (v) => (v > 0 ? "+" : v < 0 ? "−" : "");
 export const assetMoney = (v, currency, bare) => currency === "USD" ? `$${figure(Math.abs(v))}` : `${Math.round(Math.abs(v)).toLocaleString("ko-KR")}${bare ? "" : "원"}`;
 export const assetText = (value) => Object.assign(document.createElement("span"), { textContent: value }).innerHTML;
@@ -28,33 +24,28 @@ export const CHEVRON = '<svg width="18" height="18" viewBox="0 0 16 16" aria-hid
 // 켜고 끄는 단추와 할 일 줄의 체크 표시.
 export const CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6"/><path d="M5.2 8.2l1.9 1.9 3.7-3.9"/></svg>';
 export const assetDay = (date) => `${+date.slice(5, 7)}.${+date.slice(8, 10)}`;
-// 투자 페이지, 거래 내역 화면, 홈의 고른 상태. 금액 단위(`unit`), 총자산에서 카드 사용액을 빼는지(`minus`), 평가 금액을 가린 자리(`hide`), 판단 선을 보이는지(`judge`), 수익률 카드를 금액가중으로 그리는지(`money`),
-// 수익률 카드의 기준일(`since`, 첫날이면 `null`), 거래 내역의 출처 필터(`filter`)와 조회 기간(`period`, 최근 3개월이면 `null`)을 기기의 `asset-view`에 남긴다(`keep.ts`). 세 화면은 같은 금액 단위를 쓴다.
+// 자산 페이지와 거래 내역 화면의 고른 상태. 금액 단위(`unit`), 총자산에서 카드 사용액을 빼는지(`minus`), 평가 금액을 가린 자리(`hide`), 그림의 범위(`scope`), 판단 선을 보이는지(`judge`), 수익률 카드를 금액가중으로 그리는지(`money`),
+// 수익률 카드의 기준일(`since`, 첫날이면 `null`), 거래 내역의 출처 필터(`filter`)와 조회 기간(`period`, 최근 3개월이면 `null`)을 기기의 `asset-view`에 남긴다(`keep.ts`). 두 화면은 같은 금액 단위를 쓴다.
 // 상태를 바꾼 화면은 바꾼 값(`change`)만 넘기고, 남기는 쪽이 기기에 적힌 값을 다시 읽어 그 값만 바꿔 적는다.
 const hidden = () => { const hide = kept("asset-view")?.hide; return Array.isArray(hide) ? hide : []; };
 export const assetView = () => {
   const saved = kept("asset-view") || {};
-  return { unit: saved.unit === "USD" ? "USD" : "KRW", minus: saved.minus === true, hide: hidden(), judge: saved.judge !== false, money: saved.money === true,
+  return { unit: saved.unit === "USD" ? "USD" : "KRW", minus: saved.minus === true, hide: hidden(), scope: INDEX_NAME[saved.scope] ? saved.scope : "whole", judge: saved.judge !== false, money: saved.money === true,
            since: /^\d{4}-\d{2}-\d{2}$/.test(saved.since) ? saved.since : null,
            filter: TRADE_SOURCE[saved.filter] ? saved.filter : "all", period: saved.period?.start && saved.period?.end ? saved.period : null };
 };
-// 홈과 투자 페이지는 한 문서에 함께 있으므로, 남긴 뒤에 `ASSET_LOOK` 이벤트로 다른 페이지에 알린다.
-export const ASSET_LOOK = "asset-look";
-export const assetRemember = (change) => { keep("asset-view", { ...assetView(), ...change }); document.dispatchEvent(new Event(ASSET_LOOK)); };
+export const assetRemember = (change) => keep("asset-view", { ...assetView(), ...change });
 // 원화로 쓴 총자산. 은행 잔고(홈 값 `home`)와 증권 평가액, 증권 현금(계좌 요약 `stock`)의 합이고, 달러는 요약을 만든 시각의 환율로 바꾼다.
 export const assetWhole = (home, stock) => {
   const krw = (v, currency) => (currency === "USD" ? v * stock.rate : v), add = (list, value) => list.reduce((sum, one) => sum + value(one), 0);
   return add(home.accounts, (a) => a.balance) + add(stock.items, (it) => krw(it.value, it.currency)) + add(Object.entries(stock.accounts), ([currency, held]) => krw(held.cash, currency));
 };
-// 평가 금액을 가린 자리. 자리는 홈(`home`)과 투자 페이지의 지수(`nasdaq`, `biotech`)이고, 자리마다 따로 가린다. 평가 금액을 누르면 그 자리만 가리고 다시 누르면 보인다. 바꾼 상태를 기기에 남겨, 미니 앱을 다시 열어도 가린 자리는 가린 채로 시작한다.
-const veiled = new Set(hidden());
-// 내 투자 절과 내 자산 절의 큰 값. 가렸을 때 쓸 글씨와 값의 글씨(`figures`)를 함께 두고, `hush`가 누른 큰 값(`box`)을 가리거나 보인다.
-export const assetSum = (place, figures) => `<div class="asset-sum${veiled.has(place) ? " veil" : ""}" data-place="${place}" role="button" tabindex="0"><b class="veiled">평가 금액 보기</b>${figures}</div>`;
+// 평가 금액을 누르면 내 자산의 금액을 가리고 다시 누르면 보인다. 바꾼 상태를 기기의 `hide`에 자리 이름(`home`)으로 남겨, 미니 앱을 다시 열어도 가린 채로 시작한다.
+// 내 자산의 큰 값. 가렸을 때 쓸 글씨와 값의 글씨(`figures`)를 함께 두고, `hush`가 큰 값(`box`)을 가리거나 보인다.
+export const assetSum = (figures) => `<div class="asset-sum${hidden().includes("home") ? " veil" : ""}" role="button" tabindex="0"><b class="veiled">평가 금액 보기</b>${figures}</div>`;
 export const hush = (box) => {
-  const { place } = box.dataset;
   feelPress();
-  if (box.classList.toggle("veil")) veiled.add(place); else veiled.delete(place);
-  keep("asset-view", { ...assetView(), hide: [...veiled] });
+  assetRemember({ hide: box.classList.toggle("veil") ? ["home"] : [] });
 };
 // 금액 단위 단추. 칸마다 `data-unit`에 통화를 적고, 고른 칸을 밝게 칠한다.
 export const assetUnits = (unit) => '<div class="seg">' + [["USD", "$"], ["KRW", "원"]].map(([currency, label]) =>
@@ -132,7 +123,7 @@ const stamp = (time, futures) => {
   if (stale(time, kind)) return closedTag();
   return sessionTag(kind, sessionAt(SESSION_NAME[kind], time));
 };
-// 투자 페이지의 그림 카드. 값(`perf`)은 계좌 요약의 `performance.sectors.{지수}`이고, 값이 없는 카드는 뺀다. 지수(`index`)는 이름 줄과 큰 값을 굴리는 자리 이름에 쓴다.
+// 수익률과 배율의 그림 카드. 값(`perf`)은 계좌 요약의 `performance.sectors.{지수}`이고, 값이 없는 카드는 뺀다. 지수(`index`)는 이름 줄과 큰 값을 굴리는 자리 이름에 쓴다.
 // `times`는 최신 날짜 점과 현재 배율을 셈한 체결가의 시각(`live`)과, 그 체결가가 선물 시간대의 주간거래 값이면 그 체결가로 대신한 애프터장의 세션 날짜(`futures`),
 // 계좌 요약의 원/달러 환율(`rate`)이다.
 // 실시간 체결가가 없으면 Worker가 최신 날짜 점을 요약의 가격으로 셈하므로, 그때 `live`는 요약 시각이다. 카드 이름과 상자 목록(`cards`)과 다시 그리는 함수(`show`)를 돌려준다.
@@ -155,7 +146,7 @@ const stamp = (time, futures) => {
 // 최신 날짜 점의 고정 배율·판단 값은 기준 배율과 목표 배율을 그대로 들고 있다고 본 값이다. Worker가 판단 값을 셈하지 못하면 판단 선은 마지막 정산일에서 끝난다.
 // 최신 날짜 점의 값이 정규장이 아닌 세션(애프터마켓, 주간거래, 프리마켓)의 체결가로 셈한 값이면, 주가 카드처럼 마지막 정산일에서 그 점까지를 점선으로 잇고 그 점의 '현재' 표시를 그 세션 색으로 찍는다.
 // 수익률 카드의 기준 시각은 최신 날짜 점이 있으면 체결가 시각, 없으면 마지막 거래일의 정규장 종가 시각이다.
-// 배율 카드는 이름 줄에 목표 배율을 지수색 글씨로, 큰 값에 현재 배율을 흰 글씨로 쓴다. 현재 배율(`leverage.current`)은 투자 페이지가 Worker가 실시간 체결가로 다시 평가한
+// 배율 카드는 이름 줄에 목표 배율을 지수색 글씨로, 큰 값에 현재 배율을 흰 글씨로 쓴다. 현재 배율(`leverage.current`)은 자산 페이지가 Worker가 실시간 체결가로 다시 평가한
 // 그 지수 종목의 평가액으로 셈한 값이므로, 기준 시각은 수익률 카드의 최신 날짜 점과 같은 체결가 시각이다. 그림에는 오늘 가격 경로들의 배율 분포(지수색 면)와 이슈가 없을 때의 분포(회색 면)를
 // 배율 축에 그리고, 기준 배율에 회색 점선, 목표 배율에 지수색 실선, 현재 배율에 흰 실선을 긋는다. 현재 배율 선과 수익률 카드의 집행 선은 다른 페이지의 가격 선과 같은 흰색(`PRICE`)이다.
 // 누적 수익률·초과 수익률 카드는 그림을 누르면 누른 가로 자리에서 가장 가까운 날짜 점으로 '현재' 표시(`nowMark`)를 옮기고, 큰 값을 그 점의 값으로,
@@ -324,117 +315,14 @@ export function assetCards(perf, index, times = {}, pin = { day: null }, view = 
   return cards;
 }
 
-// 투자 페이지(`page`)를 그리는 함수를 돌려준다. 공개 화면 `asset.ts`가 Worker가 건넨 계좌 요약(`data`)마다 이 함수를 부른다.
-export function assetPage(page) {
-  // 보고 있는 그림 카드(`card`)는 기기에 남기지 않고, 페이지를 1분마다 다시 그리는 동안만 쓴다. 처음 항목으로 돌리는 규칙은 `motion.ts` `homing`이 정한다.
-  const view = { ...assetView(), card: 0 }, remember = () => assetRemember({ unit: view.unit, judge: view.judge, money: view.money, since: view.since });
-  let last = null;
-  const brief = briefs(page, ASSET, () => fill(...last));
-  // 홈 값에 보고 있는 지수의 요약(`digests`)이 있으면 맨 위에 요약 카드를 둔다.
-  // 첫 절 내 투자는 보고 있는 리포트 지수의 종목(`sector`)만 모아 평가금 합계를 쓰고, 그 아래 회색 글씨로 그 합계가 총자산(`assetWhole`)에서 차지하는 비중을 쓴다. 홈 값이 없으면 비중 자리에 그 사실을 쓴다. `lost`는 홈 값을 받지 못했는지다.
-  // 그 아래에는 그림 카드를 둔다. 금액은 제목 오른쪽 단위 단추로 고른 단위로 쓰고, 계좌 요약과 홈 값을 새로 받을 때마다 다시 쓴다. 총자산의 항목은 자산 상세 내역 화면(`home-view.ts` `holding`)에 있다.
-  // 둘째 절 상세 보유 종목은 같은 지수의 종목을 쓰고, 그 아래 거래 내역 단추를 둔다.
-  // 어느 지수에도 들지 않는 종목(`sector`가 없는 종목)은 나스닥 화면의 종목 줄 끝에만 보이고, 그림 카드의 배율과 수익률에 넣지 않는다.
-  // 그림 카드에서 고른 날짜는 화면을 닫을 때까지 기억해, 새 계좌 요약을 받아 다시 그려도 그 날짜로 그린다.
-  const pin = { day: null };
-  const fill = (data, lost = false) => {
-    last = [data, lost];
-    const index = key.split("-")[1], { rate } = data, unit = view.unit;
-    // 금액은 고른 단위로 바꿔 쓴다. 다른 통화 금액은 요약을 만든 시각의 환율로 바꾼다.
-    const into = (v, currency) => (currency === unit ? v : unit === "KRW" ? v * rate : v / rate);
-    const change = (v, r) => `<span class="${tone(v)}">${assetSign(v)}${assetMoney(v, unit, true)} (${Math.abs(r * 100).toFixed(1)}%)</span>`;
-    // 원화 단위에서 원화 취득가(`purchaseKrw`, 매수일 환율로 쌓은 값)가 있는 달러 종목은 평가액 − 원화 취득가로 환차손익을 넣은 손익과 손익률을 쓴다.
-    const held = data.items.map((item) => {
-      const value = into(item.value, item.currency);
-      if (unit === "KRW" && item.currency === "USD" && item.purchaseKrw > 0) return { ...item, value, profit: value - item.purchaseKrw, rate: value / item.purchaseKrw - 1 };
-      return { ...item, value, profit: into(item.profit, item.currency) };
-    });
-    const mine = held.filter((item) => item.sector === index), apart = index === "nasdaq" ? held.filter((item) => !item.sector) : [];
-    const home = homeHeld(), whole = home ? assetWhole(home, data) : 0, value = mine.reduce((sum, it) => sum + it.value, 0);
-    const share = home ? `총자산 대비 ${+(whole > 0 ? value / into(whole, "KRW") * 100 : 0).toFixed(1)}%` : lost ? "은행 값을 받지 못해 비중을 셈하지 못했다" : "은행 값을 불러오는 중이다";
-    const item = (it, sub) => assetRow(assetText(it.name), sub, assetMoney(it.value, unit), change(it.profit, it.rate));
-    const told = home?.digests?.[index];
-    page.innerHTML = brief(told && { name: `invest-${index}`, title: "투자 요약", at: told.at, lead: told.lead, more: briefText(told.text) }) + `<h2 class="asset-head">내 투자${assetUnits(unit)}</h2>${assetSum(index, `<b>${assetMoney(value, unit)}</b><span class="share">${share}</span>`)}<h2>상세 보유 종목</h2>`
-      + (mine.length ? mine.map((it) => item(it, assetShares(it.quantity))).join("") : `<p class="status">${INDEX_NAME[index]} 종목을 들고 있지 않다.</p>`)
-      + apart.map((it) => item(it, `${assetShares(it.quantity)} · 배율 계산 제외`)).join("")
-      + `<button type="button" class="asset-trades">거래 내역${CHEVRON}</button>`;
-    roll(page.querySelector(".asset-sum b:not(.veiled)"), `${index}-sum-${unit}`);
-    // 배율 카드의 현재 배율은 그 지수 종목의 평가액(Worker가 실시간 체결가로 다시 평가한 값)으로 셈한 섹터 배율(지수 노출 ÷ 평가액 합)이다. 종목마다 지수 대비 배수(`multiple`)는 계좌 요약에 있다.
-    const sector = data.items.filter((item) => item.sector === index), capital = sector.reduce((sum, item) => sum + item.value, 0);
-    const current = capital > 0 && sector.every((item) => Number.isFinite(item.multiple)) ? sector.reduce((sum, item) => sum + item.value * item.multiple, 0) / capital : null;
-    const base = data.performance?.sectors?.[index], perf = base?.leverage ? { ...base, leverage: { ...base.leverage, current } } : base;
-    const cards = assetCards(perf, index, { live: data.live?.time || data.time, futures: data.live?.futures, rate }, pin, view, remember);
-    const above = page.querySelector(".asset-sum");
-    if (!cards.length) return above.insertAdjacentHTML("afterend", '<p class="status">그림 값이 아직 없다.</p>');
-    // 그림 카드 위에는 카드 이름 탭 줄을 둔다(`tabLine`). 탭을 누르면 그 카드로 넘기고, 넘기면 보고 있는 카드의 탭을 고른 탭으로 쓴다.
-    // 카드마다의 맥락 글씨(세션 이름과 기준 시각)는 카드에서 빼 탭 줄 아래 줄(`meta`)에 모으고, 보고 있는 카드의 글씨만 보인다.
-    const head = Object.assign(document.createElement("h2"), { className: "asset-tabs" });
-    const mark = tabLine(head, cards.map(([label]) => label), (i) => box.go(i));
-    const meta = Object.assign(document.createElement("p"), { className: "issue-asof meta" });
-    const stamps = cards.map(([, card]) => {
-      const top = card.querySelector(".top:not(.title)"), ctx = top.querySelector(".ctx");
-      top.remove();
-      return meta.appendChild(ctx);
-    });
-    above.after(head, meta);
-    let drawn = false;
-    // 그림 카드 아래 가운데의 기준일 단추는 수익률 카드의 기준일을 고르는 달력 상자(`dateSheet`)를 띄운다. 첫날부터 마지막 정산일까지의 거래일만 고를 수 있고,
-    // 고른 기준일은 기기에 남아 두 지수 화면이 함께 쓰고, 다음에 열어도 이어진다. 기준점 메뉴의 최고점·최저점은 기준일을 첫날 뒤 지수(`returns.index`, 기초 ETF 1배
-    // 누적 수익률)의 종가가 가장 높은 날과 가장 낮은 날로, 시작점은 첫날로 옮긴다. 지수 값이 없으면 메뉴에 시작점만 둔다.
-    // 배율 카드를 보는 동안에는 단추를 감추고 그 자리 높이만 남긴다.
-    const days = perf?.returns?.days || [], row = Object.assign(document.createElement("div"), { className: "since-row" });
-    if (days.length > 1) {
-      const base = view.since ? days.filter((day) => day <= view.since).at(-1) || days[0] : days[0];
-      const since = Object.assign(document.createElement("button"), { type: "button", className: `since${view.since ? " on" : ""}`, innerHTML: `${CALENDAR}<span>${assetDay(base)}</span>` });
-      since.setAttribute("aria-label", "수익률 기준일 바꾸기");
-      since.addEventListener("click", () => {
-        feelPress();
-        const index = perf.returns.index || [], extreme = (better) => {
-          const at = index.reduce((best, value, i) => (better(value, index[best]) ? i : best), 0);
-          return () => ({ start: days[at], end: days[at] });
-        };
-        dateSheet({ title: "수익률 기준일", first: days[0], start: base, single: true, can: (day) => days.includes(day),
-                    menu: "기준점", resets: [...(index.length === days.length ? [["최고점", extreme((a, b) => a > b)], ["최저점", extreme((a, b) => a < b)]] : []),
-                                             ["시작점", () => ({ start: days[0], end: days[0] })]],
-                    done: ({ start }) => { view.since = start === days[0] ? null : start; pin.day = null; remember(); fill(...last); } }, life.signal);
-      });
-      row.append(since);
-    }
-    const pick = (i) => {
-      mark(i, drawn);
-      drawn = true;
-      stamps.forEach((ctx, j) => { ctx.hidden = i !== j; });
-      row.classList.toggle("off", cards[i][0] === "배율");
-      view.card = i;
-    };
-    const box = slider(cards.map(([, card]) => [card]), meta, { start: Math.min(view.card, cards.length - 1), change: pick, name: "asset-cards", feel: true, home: 0 });
-    if (row.children.length) box.append(row);
-  };
-  page.addEventListener("click", (event) => {
-    const unit = event.target.closest("[data-unit]");
-    if (unit && unit.dataset.unit !== view.unit) { feelSlide(); view.unit = unit.dataset.unit; remember(); fill(...last); }
-    if (event.target.closest(".asset-trades")) { feelPress(); visit(key, { trades: key.split("-")[1] }); }
-    const total = event.target.closest(".asset-sum");
-    if (total) hush(total);
-  });
-  // 홈에서 금액 단위를 바꾸면 같은 단위로 다시 쓴다.
-  document.addEventListener(ASSET_LOOK, () => {
-    const { unit } = assetView();
-    if (unit === view.unit) return;
-    view.unit = unit;
-    if (last) fill(...last);
-  }, { signal: life.signal });
-  return fill;
-}
-
-// 거래 내역 화면의 주문 요청 절과 거래 내역 절. 주문 요청 절은 맨 위에 그 지수의 집행 신호등 카드를 주황이나 빨강일 때만 두고, 그 아래에 요청 블록을 둔다.
+// 거래 내역 화면의 주문 요청 절과 거래 내역 절. 주문 요청 절은 지수마다 집행 신호등 카드를 주황이나 빨강일 때만 두고, 그 아래에 요청 블록을 둔다.
 // 주문 요청 절의 카드는 모두 같은 머리(신호등, 제목, 오른쪽 날짜)와 같은 설명 상자를 쓴다. 블록의 출처(`source`)마다 카드 오른쪽 위 스티커 글씨를 두고, 출처가 없는 옛 블록은 스티커를 두지 않는다.
 // 새 출처는 이 표와 서버의 출처 판정(`trades.py`)에만 더한다. 필터는 "전체"와 이 표의 출처 순서다.
 export const TRADE_SOURCE = { llm: "LLM 매수", manual: "일반 매수" };
 // 거래 내역 절 제목 오른쪽에 출처 필터 드롭다운과 금액 단위 단추를 둔다. 드롭다운은 고른 필터 이름과 아래 꺽쇠를 쓰고, 누르면 그 아래에 필터 목록을 펼친다.
 // 목록에서 필터를 고르거나 목록 밖을 누르면 목록을 접는다. 체결 금액은 달러로만 받으므로, 원 단위에서는 계좌 요약을 만든 시각의 환율로 바꿔 쓴다.
-// 거래 내역은 조회 기간 안의 블록만 쓰고, 기간 투자액도 그 블록만 더한다. 조회 기간은 처음에 오늘(서울 날짜)까지 최근 3개월이다.
-// 달력 아이콘. 거래 내역과 자산 상세 내역의 기간 단추, 투자 그림 카드의 기준일 단추가 쓴다.
+// 거래 내역은 두 지수의 블록을 최근 날짜부터 함께 쓰고, 블록마다 날짜 옆에 지수 이름을 쓴다. 조회 기간 안의 블록만 쓰고, 기간 투자액도 그 블록만 더한다. 조회 기간은 처음에 오늘(서울 날짜)까지 최근 3개월이다.
+// 달력 아이콘. 거래 내역과 거래 상세 내역의 기간 단추, 투자 그림 카드의 기준일 단추가 쓴다.
 export const CALENDAR = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/>'
   + '<path d="M2 6.5h12M5.5 1.8v2.6M10.5 1.8v2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 const WEEK = "일월화수목금토";
@@ -541,7 +429,7 @@ export function dateSheet({ title, first, start, end = null, single = false, one
 }
 
 // 기간 투자액 아래 줄 오른쪽 끝의 기간 단추를 누르면 조회 기간을 고르는 달력 상자(`dateSheet`)를 띄운다. 최근 3개월 단추는 고른 기간을 최근 3개월로 바꾼다.
-export function tradesView(page, index) {
+export function tradesView(page) {
   const clock = (runAt) => runAt.slice(11, 16), due = (runAt) => Date.parse(`${runAt}:00+09:00`);
   const side = (value) => (value === "BUY" ? '<span class="side up">매수</span>' : '<span class="side down">매도</span>');
   const view = assetView(), filters = { all: "전체", ...TRADE_SOURCE }, closer = new AbortController();
@@ -549,6 +437,7 @@ export function tradesView(page, index) {
     const [y, m, d] = today.split("-").map(Number), end = new Date(Date.UTC(y, m - 3, 0)).getUTCDate();
     return { start: new Date(Date.UTC(y, m - 4, Math.min(d, end))).toISOString().slice(0, 10), end: today };
   };
+  const names = Object.keys(INDEX_NAME), blocksOf = (data) => names.flatMap((index) => data?.trades?.sectors?.[index] || []);
   let last = null, timer = null, filter = view.filter, period = view.period || recent();
   // 최근 3개월과 같은 조회 기간은 `null`로 적어 다음에 열 때 그날의 최근 3개월을 쓴다.
   const rememberTrades = () => {
@@ -558,8 +447,7 @@ export function tradesView(page, index) {
   const span = ({ start, end }) => `${start.slice(0, 4) === end.slice(0, 4) ? "" : `${start.slice(2, 4)}.`}${assetDay(start)} ~ ${assetDay(end)}`;
   // 달력은 가장 오래된 거래가 있는 달, 조회 시작 달, 최근 3개월의 시작 달 가운데 가장 이른 달부터 연다.
   const calendar = () => {
-    const blocks = last?.trades?.sectors?.[index] || [];
-    dateSheet({ title: "조회 기간", first: [period.start, recent().start, ...blocks.map((b) => b.date)].sort()[0], start: period.start, end: period.end,
+    dateSheet({ title: "조회 기간", first: [period.start, recent().start, ...blocksOf(last).map((b) => b.date)].sort()[0], start: period.start, end: period.end,
                 hint: ({ start, end }) => (end ? span({ start, end }) : "끝 날짜를 눌러요"), resets: [["최근 3개월", recent]],
                 done: (picked) => { period = picked; rememberTrades(); render(last); } }, closer.signal);
   };
@@ -574,33 +462,28 @@ export function tradesView(page, index) {
     const unit = view.unit, money = (usd) => assetMoney(unit === "USD" ? usd : usd * data.rate, unit);
     const trades = data.trades, request = trades?.request, now = Date.now();
     const asking = (key) => request && (request.sectors?.[key]?.order_count || 0) > 0 && now < due(request.run_at);
-    const forcedKey = `forced-${index}`;
-    const asked = asking(index) || asking("instructed") || asking(forcedKey) ? request : null;
+    const asked = names.some((index) => asking(index) || asking(`forced-${index}`)) || asking("instructed") ? request : null;
     const decided = (key) => (data.decisions?.date === request?.date ? data.decisions.sectors?.[key]?.decision : null);
     const stateOf = (key) => ({ approve: "approved", cancel: "rejected" }[decided(key)] || asked.sectors[key].status);
-    const blocks = trades?.sectors?.[index] || [];
-    const open = asking(index) && blocks.find((block) => block.date === asked.date && block.source !== "manual");
-    // 사용자가 SGOV 투입을 지시한 날의 수기 요청 블록. 두 지수의 화면에 같은 블록을 두고, 결정은 지수의 리밸런싱과 따로 받는다.
+    const blocks = blocksOf(data), opens = names.filter(asking).map((index) => blocks.find((block) => block.sector === index && block.date === asked.date && block.source !== "manual")).filter(Boolean);
+    // 사용자가 SGOV 투입을 지시한 날의 수기 요청 블록. 두 지수의 요청 블록 아래에 하나만 두고, 결정은 지수의 리밸런싱과 따로 받는다.
     const instructed = asking("instructed") && trades.instructed ? { date: asked.date, source: "instructed", orders: trades.instructed.orders,
       reason: instructedText(data, unit) } : null;
-    // 게이트에 막힌 지수의 수기 리밸런싱 요청서. 아침 배치가 미리 산출해 두고, 사용자가 [수기 요청]을 눌러 승인하면 요청 블록으로 연다.
-    const offer = asking(forcedKey) && trades.forced?.[index], pressed = offer && stateOf(forcedKey) === "approved";
-    const forced = pressed ? { date: asked.date, source: "forced", orders: trades.forced[index].orders, reason: forcedText(data, index) } : null;
     const day = (date) => `${assetDay(date)} (${WEEK[new Date(`${date}T12:00:00Z`).getUTCDay()]})`;
     const head = (date, color, name) => `<div class="top ask"><span><i class="lamp ${color}"></i><b>${name}</b></span><span class="day">${day(date)}</span></div>`;
-    // 주문 요청 절 맨 위의 집행 신호등 카드. 신호등이 주황이나 빨강일 때만 두고, 요청 블록과 같은 머리와 설명 상자를 쓴다. 초록이면 요청 블록이 그날 집행을 알린다.
+    // 지수의 요청 블록 위에 두는 집행 신호등 카드. 신호등이 주황이나 빨강일 때만 두고, 요청 블록과 같은 머리와 설명 상자를 쓴다. 초록이면 요청 블록이 그날 집행을 알린다.
     // 그 지수의 수기 리밸런싱 요청서가 있고 아직 누르지 않았으면 카드 아래에 [수기 요청] 단추를 둔다. 누르면 그 요청을 승인으로 적고 이 카드 대신 요청 블록을 연다.
     // 요청 블록에서 취소하면 이 카드와 단추가 다시 선다. 승인한 요청을 집행 시각에 보낸 뒤에는 다음 판정 전까지 이 카드를 두지 않는다.
-    const gateCard = () => {
+    const gateCard = (index, offer, pressed) => {
       const gate = assetGate(trades?.signal, index);
       if (!gate || gate.color === "green" || pressed || overruled(data, index)) return "";
       const ask = offer && !pressed ? '<p class="note">게이트와 관계없이 목표 배율로 옮기는 요청서를 연다. 누르기 전에는 집행하지 않는다.</p>'
         + '<div class="act one"><button type="button" data-decision="approve">수기 요청</button></div>' : "";
-      return `<div class="trade gate"${ask ? ` data-date="${asked.date}" data-sector="${forcedKey}"` : ""}>${head(trades.signal.date, gate.color, gate.name)}`
+      return `<div class="trade gate"${ask ? ` data-date="${asked.date}" data-sector="forced-${index}"` : ""}>${head(trades.signal.date, gate.color, `${INDEX_NAME[index]} ${gate.name}`)}`
         + `<p class="why">${assetText(gate.reason)}</p>${ask}</div>`;
     };
     const block = (b, live) => {
-      const key = { instructed: "instructed", forced: forcedKey }[b.source] ?? index;
+      const key = { instructed: "instructed", forced: `forced-${b.sector}` }[b.source] ?? b.sector;
       const state = live ? stateOf(key) : b.state;
       const rows = b.executions?.length
         ? b.executions.map((e) => assetRow(`${e.symbol}${side(e.side)}`, e.quantity != null ? assetShares(e.quantity) : "", e.amount != null ? money(e.amount) : "",
@@ -614,26 +497,30 @@ export function tradesView(page, index) {
           || `${clock(asked.run_at)}까지 취소하지 않으면 그대로 집행한다.`}</p>`
         + `<div class="act"><button type="button" data-decision="cancel"${state === "rejected" ? ' class="on" disabled' : ""}>${state === "rejected" ? "취소함" : "취소"}</button>`
         + `<button type="button" data-decision="approve"${state === "approved" ? ' class="on" disabled' : ""}>${state === "approved" ? "승인함" : "승인"}</button></div>` : "";
-      // 주문 요청 절의 블록은 집행 신호등 카드와 같은 머리(신호등과 "23:30 리밸런싱 주문 요청" 같은 제목, 오른쪽 날짜)를 쓰고, 지난 블록은 날짜와 출처 스티커를 쓴다.
-      const top = live ? head(b.date, "green", `${clock(asked.run_at)} ${{ instructed: "수기", forced: "수기 리밸런싱" }[b.source] ?? "리밸런싱"} 주문 요청`)
-        : `<div class="top"><b>${day(b.date)}</b>` + (TRADE_SOURCE[b.source] ? `<span class="badge ${b.source}">${TRADE_SOURCE[b.source]}</span>` : "") + "</div>";
+      // 주문 요청 절의 블록은 집행 신호등 카드와 같은 머리(신호등과 "나스닥 리밸런싱 주문 요청" 같은 제목, 오른쪽 날짜)를 쓰고, 지난 블록은 날짜와 지수 이름, 출처 스티커를 쓴다.
+      const top = live ? head(b.date, "green", `${{ instructed: "수기", forced: `${INDEX_NAME[b.sector]} 수기 리밸런싱` }[b.source] ?? `${INDEX_NAME[b.sector]} 리밸런싱`} 주문 요청`)
+        : `<div class="top"><b>${day(b.date)} · ${INDEX_NAME[b.sector]}</b>` + (TRADE_SOURCE[b.source] ? `<span class="badge ${b.source}">${TRADE_SOURCE[b.source]}</span>` : "") + "</div>";
       return `<div class="trade" data-date="${b.date}" data-sector="${key}">${top}`
         + (b.reason ? `<p class="why">${assetText(b.reason)}</p>` : "") + (rows.length ? `<div class="rows">${rows.join("")}</div>` : "") + act + "</div>";
     };
-    const past = blocks.filter((b) => b !== open && (filter === "all" || b.source === filter) && b.date >= period.start && b.date <= period.end);
+    const past = blocks.filter((b) => !opens.includes(b) && (filter === "all" || b.source === filter) && b.date >= period.start && b.date <= period.end).sort((a, b) => b.date.localeCompare(a.date));
     // 기간 투자액은 체결한 행만 센다. 체결하지 못한 주문은 금액이 있어도 돈이 나가지 않았다.
     const invested = past.reduce((sum, b) => sum + (b.executions || []).reduce((inner, e) => inner + (e.filled && e.amount != null ? (e.side === "BUY" ? e.amount : -e.amount) : 0), 0), 0);
-    const gate = gateCard();
-    page.innerHTML = (gate || open || forced || instructed
-      ? `<h2>주문 요청</h2>${gate}${open ? block(open, true) : ""}${forced ? block(forced, true) : ""}${instructed ? block(instructed, true) : ""}` : "")
+    // 지수마다 신호등 카드와 요청 블록을 잇는다. 게이트에 막힌 지수의 수기 리밸런싱 요청서(`offer`)는 아침 배치가 미리 산출해 두고, 사용자가 [수기 요청]을 눌러 승인하면(`pressed`) 요청 블록으로 연다.
+    const asks = names.map((index) => {
+      const offer = asking(`forced-${index}`) && trades.forced?.[index], pressed = offer && stateOf(`forced-${index}`) === "approved", open = opens.find((b) => b.sector === index);
+      return gateCard(index, offer, pressed) + (open ? block(open, true) : "")
+        + (pressed ? block({ date: asked.date, sector: index, source: "forced", orders: offer.orders, reason: forcedText(data, index) }, true) : "");
+    }).join("") + (instructed ? block(instructed, true) : "");
+    page.innerHTML = (asks ? `<h2>주문 요청</h2>${asks}` : "")
       + `<h2 class="trade-head">거래 내역<div class="tools"><div class="pick"><button type="button" aria-haspopup="listbox" aria-expanded="false">${filters[filter]}${CARET}</button>`
       + `<div class="menu" role="listbox">` + Object.entries(filters).map(([name, label]) =>
         `<button type="button" role="option" data-filter="${name}"${name === filter ? ' class="on" aria-selected="true"' : ""}>${label}</button>`).join("") + "</div></div>"
       + `${assetUnits(unit)}</div></h2><div class="asset-sum trade-sum"><b>${assetSign(invested)}${money(invested)}</b>`
       + `<button type="button" class="period" aria-label="조회 기간 바꾸기">${CALENDAR}${span(period)}</button></div>`
       + (past.length ? past.map((b) => block(b)).join("") : '<p class="status">거래 내역이 없다.</p>');
-    roll(page.querySelector(".trade-sum b"), `${index}-trade-${filter}-${unit}-${period.start}-${period.end}`);
-    if (open || offer || instructed) timer = setTimeout(() => render(last), due(asked.run_at) - now + 1000);
+    roll(page.querySelector(".trade-sum b"), `trade-${filter}-${unit}-${period.start}-${period.end}`);
+    if (asked) timer = setTimeout(() => render(last), due(asked.run_at) - now + 1000);
   };
   page.addEventListener("click", async (event) => {
     if (event.target.closest(".pick > button")) {

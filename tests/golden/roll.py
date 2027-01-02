@@ -67,7 +67,9 @@ def asset(browser, server):
     account = asset_tab.sample()
     ret = account["performance"]["sectors"]["nasdaq"]["returns"]
     context, page = open_page(browser, server, account, "no-preference")
-    capture.turn(page, "투자")
+    capture.turn(page, "자산")
+    page.locator(".asset-charts [data-scope=nasdaq]").click()
+    capture.settle(page)
     asset_tab.tab(page, 0)
     rolls(page)
     cum = f"{CARDS} .slide:nth-child(1) .val b"
@@ -93,13 +95,13 @@ def asset(browser, server):
     item["value"] += 1234
     refresh(page)
     got = rolls(page)
-    check("R3 평가 금액과 홈의 총자산 숫자를 굴린다", any("asset-sum" in r["at"] for r in got) and any(r["at"] == "home" for r in got), got[:2])
+    check("R3 총자산 숫자를 굴린다", any("asset-sum" in r["at"] for r in got), got[:2])
     page.wait_for_timeout(900)
 
-    page.locator("#report > .page:not(.home) .asset-head [data-unit]:not(.on)").click()
+    page.locator(".asset-head [data-unit]:not(.on)").click()
     page.wait_for_timeout(120)
     check("R4 금액 단위를 바꾸면 굴리지 않는다", not rolls(page))
-    page.locator("#report > .page:not(.home) .asset-head [data-unit]:not(.on)").click()
+    page.locator(".asset-head [data-unit]:not(.on)").click()
     page.wait_for_timeout(120)
     rolls(page)
     asset_tab.tap_at(page, 0, 0.4)
@@ -113,7 +115,7 @@ def trades(browser, server):
     execution = {"symbol": "QQQ", "side": "BUY", "quantity": 1, "amount": 500.0, "at": f"{block['date']}T23:31:00", "filled": True}
     block["executions"] = [execution]
     context, page = open_page(browser, server, account, "no-preference")
-    page.goto(capture.APP + "?trades=nasdaq", wait_until="networkidle")
+    page.goto(capture.APP + "?trades=1", wait_until="networkidle")
     capture.settle(page)
     rolls(page)
     before = text(page, ".trade-sum b")
@@ -173,7 +175,9 @@ def outlook(browser, server):
 def reduced(browser, server):
     account = asset_tab.sample()
     context, page = open_page(browser, server, account, "reduce")
-    capture.turn(page, "투자")
+    capture.turn(page, "자산")
+    page.locator(".asset-charts [data-scope=nasdaq]").click()
+    capture.settle(page)
     asset_tab.tab(page, 0)
     rolls(page)
     cum = f"{CARDS} .slide:nth-child(1) .val b"

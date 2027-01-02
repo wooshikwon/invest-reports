@@ -1,4 +1,4 @@
-"""내 투자 그림(U3)의 동작 시험. 단추 순서, 그림을 눌러 날짜를 골랐을 때의 '현재' 점, 1분 값이 큰 값과 마지막 점을 바꾸는지 연다.
+"""자산 페이지의 수익률과 배율 그림(U3)의 동작 시험. 단추 순서, 그림을 눌러 날짜를 골랐을 때의 '현재' 점, 1분 값이 큰 값과 마지막 점을 바꾸는지 연다.
 
     python3 tests/golden/asset_tab.py --shots /tmp/at-u3
 
@@ -86,14 +86,9 @@ def main():
         page.on("console", lambda m: m.type == "error" and server.errors.append(f"console: {m.text[:300]}"))
         page.goto(capture.APP, wait_until="networkidle")
         capture.settle(page)
-        capture.turn(page, "투자")
-
-        # 내 투자: 고른 지수 종목의 평가액을 원화로 더한 값을 쓴다.
-        sum_text = lambda: page.locator(".page:not(.home) .asset-sum b:not(.veiled)").first.text_content()
-        rate = account["rate"]
-        won = lambda v, c: v * rate if c == "USD" else v
-        expected = sum(won(it["value"], it["currency"]) for it in account["items"] if it["sector"] == "nasdaq")
-        check("A1 내 투자는 고른 지수 종목의 평가액 합계", abs(int(sum_text().replace(",", "").replace("원", "")) - round(expected)) <= 1, [sum_text(), round(expected)])
+        capture.turn(page, "자산")
+        page.locator(".asset-charts [data-scope=nasdaq]").click()
+        capture.settle(page)
 
         # 판단 보기 단추: 두 수익률 카드의 판단 선(지수색)을 함께 감추고 보이며, 상태를 기기에 남긴다.
         judged = lambda: page.evaluate("""(cards) => [...document.querySelectorAll(cards + ' .slide')].slice(0, 2)
@@ -112,12 +107,12 @@ def main():
         on = lambda: page.evaluate("(cards) => [...document.querySelectorAll('h2.asset-tabs .tabline > button')].findIndex((b) => b.classList.contains('on'))", CARDS)
         tab(page, 2)
         capture.turn(page, "시장")
-        capture.turn(page, "투자")
+        capture.turn(page, "자산")
         check("A2 바로가기 탭을 옮기고 돌아오면 누적 수익률 카드로 돌아간다", on() == 0, on())
         tab(page, 2)
         page.reload(wait_until="networkidle")
         capture.settle(page)
-        capture.turn(page, "투자")
+        capture.turn(page, "자산")
         check("A2 다시 열면 누적 수익률 카드로 연다", on() == 0 and "card" not in page.evaluate("JSON.parse(localStorage.getItem('asset-view'))"), on())
 
         tab(page, 0)

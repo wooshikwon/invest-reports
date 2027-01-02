@@ -79,7 +79,7 @@ def open_page(p, data: Path, kept: dict, unit="USD"):
     page = context.new_page()
     page.on("pageerror", lambda e: server.errors.append(f"pageerror: {str(e)[:300]}"))
     page.on("console", lambda m: m.type == "error" and server.errors.append(f"console: {m.text[:300]}"))
-    page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&trades=nasdaq", wait_until="networkidle")
+    page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&trades=1", wait_until="networkidle")
     page.wait_for_selector(".trade-sum", timeout=15000)
     capture.settle(page)
     return server, browser, page

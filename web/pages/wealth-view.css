@@ -1,0 +1,26 @@
+/* 자산 페이지의 내 자산, 상세 보유 종목, 수익률과 배율 그림은 투자 조각의 모양(`asset-view.css`)을 쓴다. 은행·카드 알림은 내 자산의 항목 아래에 둔다. */
+/* 투자 요약의 한 줄 요약은 지수마다 줄을 바꿔 쓴다. */
+.asset .brief p { white-space: pre-line; }
+.asset .notices { margin-top: 18px; }
+/* 그림 묶음은 맨 위에 그림의 범위를 고르는 단추 세 칸을 같은 폭으로 두고, 그 아래에 카드 이름 탭 줄과 그림 카드를 둔다. */
+.asset-charts { margin-top: 28px; }
+.asset-charts .scope { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, .06); }
+.asset-charts .scope button { height: 34px; padding: 0; border: 0; border-radius: 9px; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--hint); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.asset-charts .scope button.on { background: rgba(255, 255, 255, .16); color: #fff; font-weight: 700; }
+.asset-charts h2.asset-tabs { margin-top: 20px; }
+.asset .since-row { gap: 8px; }
+.asset .asset-trades + .asset-trades { margin-top: 10px; }
+.money-charts { margin-top: 14px; }
+.money-charts .gauge .foot { display: none; }
+.money-charts .gauge.summary { padding-bottom: 14px; }
+/* 항목별 지출은 항목마다 폭 24px의 세로 막대를 세우고, 화면을 넘는 항목은 옆으로 밀어 본다. 항목을 고르면 나머지 막대를 흐리게 한다. */
+.money-charts .bars { display: flex; height: 200px; margin: 0 calc(var(--inset) - 18px); padding: 0 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.money-charts .bars::-webkit-scrollbar { display: none; }
+.money-charts .bars .empty { flex: 1; align-self: center; }
+.money-charts .bars button { flex: 0 0 58px; display: flex; flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.money-charts .bars .column { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 0; border-bottom: 1px solid rgba(255, 255, 255, .12); }
+.money-charts .bars .column small { flex: none; margin-bottom: 4px; font-size: 11px; line-height: 16px; color: var(--hint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.money-charts .bars .column i { flex: none; width: 24px; height: calc((100% - 20px) * var(--share)); min-height: 2px; border-radius: 4px 4px 0 0; background: var(--index); }
+.money-charts .bars .label { height: 34px; margin-top: 6px; padding: 0 2px; overflow: hidden; font-size: 11.5px; line-height: 16px; color: var(--hint); text-align: center; word-break: keep-all; }
+.money-charts .bars.picked button:not(.on) i { opacity: .35; }
+.money-charts .bars button.on :is(small, .label) { color: var(--text); font-weight: 700; }

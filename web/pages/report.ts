@@ -176,7 +176,7 @@ function gather() {
   report.append(page);
   return { page, outlook, glance };
 }
-// 본인 계정이면 시장 페이지(`market`) 앞에 홈, 목표, 라이프, 투자 페이지를 이 순서로 더하고, `place`로 묶어 `name` 페이지를 연다. 열 페이지가 정해지지 않았으면 맨 앞 페이지를 연다.
+// 본인 계정이면 시장 페이지(`market`) 앞에 홈, 목표, 라이프, 자산 페이지를 이 순서로 더하고, `place`로 묶어 `name` 페이지를 연다. 열 페이지가 정해지지 않았으면 맨 앞 페이지를 연다.
 // 페이지마다 본인 계정인지는 그 페이지의 Worker가 판정하므로, 페이지를 만드는 쪽(`homes`, `goals`, `lives`, `assets`)이 `show(page, on)`으로 자기 페이지를 넣고 뺀다.
 // 이미 연 화면에 페이지를 넣거나 뺄 때는 보던 페이지와 화면 위치를 그대로 둔다. 보던 페이지를 빼면 첫 페이지를 맨 위부터 연다.
 const OWN = [[HOME, homes], [GOAL, goals], [LIFE, lives], [ASSET, assets]];
@@ -222,7 +222,7 @@ export const ICON_MOTIONS = {
     { transform: "none" }, { transform: "scale(1.16)", offset: .18, easing: "ease-in" }, { transform: "scale(.96)", offset: .4, easing: "ease-out" },
     { transform: "scale(1.1)", offset: .58, easing: "ease-in" }, { transform: "none" },
   ], { duration: 800 })],
-  투자: (svg) => [svg.querySelector(".clasp").animate([
+  자산: (svg) => [svg.querySelector(".clasp").animate([
     { transform: "none" }, { transform: "scaleX(-1)", offset: .32, easing: "cubic-bezier(.2, .8, .3, 1)" },
     { transform: "scaleX(-1)", offset: .55, easing: "cubic-bezier(.55, 0, .4, 1)" }, { transform: "scaleX(1.15)", offset: .8, easing: "ease-out" }, { transform: "none" },
   ], { duration: 1000 })],
@@ -301,10 +301,9 @@ export function jump(pages, names) {
       if (page >= 0) wave(i);
       page = i;
       pageName.textContent = names[i];
-      // 홈과 목표, 라이프는 지수와 관계없는 페이지라 머리 상자에 지수 단추와 시세를 두지 않고, 지수색도 나스닥으로 둔다.
-      const plain = [HOME, GOAL, LIFE].includes(names[i]);
-      masthead.classList.toggle("plain", plain);
-      paint(plain ? undefined : key.split("-")[1]);
+      // 지수 단추와 시세는 시장 페이지의 머리 상자에만 둔다.
+      masthead.classList.toggle("plain", names[i] !== MARKET);
+      paint(names[i] === MARKET ? key.split("-")[1] : names[i] === ASSET ? kept("asset-view")?.scope : null);
       stick();
       history.replaceState({ ...history.state, page: names[i] }, "");
     }

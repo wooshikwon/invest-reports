@@ -10,8 +10,8 @@ import { life } from "../shared/route";
 import { doorway } from "./door";
 import { feelPress } from "../shared/telegram";
 // 홈 페이지를 만들고 본인 계정이면 `show(page, true)`로 리포트 화면에 넣는다(`report.ts` `owned`). 머리 상자의 연결, 알림, 대화 목록 단추와 화면 아래 대화의 입력 칸도 홈과 함께 달고 뗀다.
-// 투자 페이지의 표시(`ASSET_FLAG`)가 있는 기기는 리포트 화면을 열자마자 홈을 넣고, 표시가 없는 기기는 invest-home Worker가 본인으로 확인한 뒤에 넣는다. Worker가 403을 답하면 홈을 빼고 받아 둔 값을 지운다.
-// 리포트 화면을 열 때와 미니 앱으로 돌아올 때, 홈이 보이는 동안 1분마다 홈 값과, 내 자산과 알림 단추가 쓰는 계좌 요약을 새로 받는다.
+// 자산 페이지의 표시(`ASSET_FLAG`)가 있는 기기는 리포트 화면을 열자마자 홈을 넣고, 표시가 없는 기기는 invest-home Worker가 본인으로 확인한 뒤에 넣는다. Worker가 403을 답하면 홈을 빼고 받아 둔 값을 지운다.
+// 리포트 화면을 열 때와 미니 앱으로 돌아올 때, 홈이 보이는 동안 1분마다 홈 값과, 알림 단추가 쓰는 계좌 요약을 새로 받는다.
 export function homes(show) {
   const { signal } = life;
   const page = Object.assign(document.createElement("div"), { className: "page home" });
@@ -39,12 +39,12 @@ export function homes(show) {
       return;
     }
     // 홈 값의 `time`은 받을 때마다 바뀌므로, 보이는 값이 같은지 가릴 때는 뺀다.
-    const now = JSON.stringify([{ ...last, time: "" }, stock === undefined ? "" : stock]);
+    const now = JSON.stringify({ ...last, time: "" });
     if (now === seen) return;
     seen = now;
     (paint ||= import("./home-view").then((chunk) => signal.aborted || chunk.homePage(page, feed))).then((view) => {
       if (signal.aborted || !homeHeld()) return;
-      const fill = () => view({ data: homeHeld(), stock });
+      const fill = () => view({ data: homeHeld() });
       if (roll) rolled(fill); else fill();
     });
   };
@@ -72,8 +72,6 @@ export function homes(show) {
     account().catch(() => null).then((data) => {
       if (signal.aborted) return;
       stock = data ?? stock ?? null;
-      if (!homeHeld()) return;
-      draw(true);
       ring();
     });
     return feed.load();

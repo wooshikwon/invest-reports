@@ -256,7 +256,7 @@ def main():
 
         moved = move_all()
         check("f 묶음마다 다른 항목을 고른다", *moved)
-        capture.turn(page, "투자")
+        capture.turn(page, "자산")
         capture.turn(page, "시장")
         check("f 바로가기 탭을 옮기고 돌아오면 처음 항목으로 돌아가고 시장 페이지의 탭은 고른 탭 그대로다", *returned(moved))
         moved = move_all()

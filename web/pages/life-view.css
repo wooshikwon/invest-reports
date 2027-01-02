@@ -1,4 +1,4 @@
-/* 라이프 페이지는 라이프 요약 카드와 몸 상태, 수면, 운동, 식사와 술(`meal-view.css`), 사람(`people-view.css`) 절을 둔다. 상태를 설명하는 글과 제안은 맨 위의 요약 카드에만 둔다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 투자 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
+/* 라이프 페이지는 라이프 요약 카드와 몸 상태, 수면, 운동, 식사와 술(`meal-view.css`), 사람(`people-view.css`) 절을 둔다. 상태를 설명하는 글과 제안은 맨 위의 요약 카드에만 둔다. 큰 값은 내 자산의 총자산과, 운동 기록 줄은 자산 페이지의 종목 줄과 같은 글씨다(`asset-view.css`).
    그림의 색(`--sleep`, `--move`, `--drink`)은 홈의 라이프 절과 함께 쓴다(`home-view.css`). */
 .life-sum { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .life-sum b { font-size: 30px; font-weight: 800; letter-spacing: -.5px; color: var(--accent); }

@@ -216,7 +216,7 @@ def main() -> int:
         page.evaluate("""() => { const line = document.querySelector('.news-box .day-line'), at = line.getBoundingClientRect().top + scroller.scrollTop;
           line.getBoundingClientRect = () => new DOMRect(0, at - scroller.scrollTop, innerWidth, 0); }""")
         page.emulate_media(reduced_motion="no-preference")
-        capture.turn(page, "투자")
+        capture.turn(page, "자산")
         capture.settle(page, 800)
         capture.turn(page, "시장")
         capture.settle(page, 800)
@@ -337,7 +337,7 @@ def main() -> int:
         # 화면 좌우 끝에서 밀면 바로가기 탭을 넘기고, 절 안의 탭은 넘기지 않는다
         swipe(page, 160, 8)
         on = page.evaluate(ON)
-        check("왼쪽 끝에서 오른쪽으로 밀면 앞 바로가기 탭(투자)을 연다", on == "투자" and page.evaluate(BAR)["tab"] == "이슈", on)
+        check("왼쪽 끝에서 오른쪽으로 밀면 앞 바로가기 탭(자산)을 연다", on == "자산" and page.evaluate(BAR)["tab"] == "이슈", on)
         swipe(page, -160, 382, 400)
         on = page.evaluate(ON)
         check("오른쪽 끝에서 왼쪽으로 밀면 다음 바로가기 탭(시장)으로 돌아온다", on == "시장" and page.evaluate(BAR)["tab"] == "이슈", on)
@@ -352,7 +352,7 @@ def main() -> int:
         check("남긴 탭이 없으면 가장 늦은 리포트도 최근 회차 시각과 관계없이 지수 탭으로 연다", page.evaluate(BAR)["tab"] == "지수", str(page.evaluate(BAR)))
         page.locator("h2[data-title=시장] .tabline > button", has_text="뉴스").click()
         capture.settle(page, 600)
-        capture.turn(page, "투자")
+        capture.turn(page, "자산")
         capture.settle(page, 400)
         capture.turn(page, "시장")
         capture.settle(page, 600)
