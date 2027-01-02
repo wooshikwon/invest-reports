@@ -2,9 +2,11 @@
 import { changed, el, rich, sources } from "./chat-screen";
 import { fill, ready, unfocus } from "../shared/dock";
 import { motion } from "../shared/motion";
+import { develop, forget } from "../shared/photo";
 import { feelPress } from "../shared/telegram";
+import { viewer } from "../shared/viewer";
 // 글 모드. 아래가 최신이고, 내 말은 오른쪽 말풍선에, 답은 왼쪽에 쓴다. 화면이 없는 먼저 보낸 제안은 옅은 상자에 담는다. 날이 바뀌는 곳에 날짜를 쓴다.
-// 말마다 글, A2UI 화면, 바뀐 것, 출처를 차례로 둔다. 같은 화면이 여러 말에 있으면 마지막 말에만 둔다.
+// 말마다 붙인 사진, 글, A2UI 화면, 바뀐 것, 출처를 차례로 둔다. 같은 화면이 여러 말에 있으면 마지막 말에만 둔다.
 // 위쪽 끝에서 `NEAR`만큼 안에 들어오면 앞의 말을 받고, 아래쪽 끝에서 `NEAR`만큼 안에 있으면 새 말을 따라 내려간다. 그보다 위를 보고 있으면 마지막 말로 내려가는 단추(`down`)를 입력 칸 위에 둔다.
 const NEAR = 120, BRIEF = 7000;
 const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/></svg>';
@@ -18,6 +20,18 @@ export function textMode(core, signal) {
   brief.setAttribute("role", "status");
   box.append(list);
 
+  // 내 말의 사진과 글. 사진은 누르면 크게 보인다.
+  const told = ({ text, photos }) => {
+    const shots = el("div", "shots"), words = el("div", "said", { textContent: text });
+    shots.append(...photos.map((id) => {
+      const box = el("button", "shot", { type: "button", innerHTML: '<img alt="">', ariaLabel: "사진 크게 보기" });
+      box.dataset.photo = id;
+      box.addEventListener("click", () => { feelPress(); if (box.classList.contains("lost")) develop(box); else if (box.firstChild.src) viewer(box.firstChild); });
+      develop(box);
+      return box;
+    }));
+    return [...(photos.length ? [shots] : []), ...(text ? [words] : [])];
+  };
   // 말 하나의 마디. 새 `rev`로 다시 온 말만 다시 만든다.
   const made = new Map();
   const said = (one) => {
@@ -27,14 +41,14 @@ export function textMode(core, signal) {
     node ||= Object.assign(el("div"), { seat: el("div", "seat") });
     node.mark = mark;
     node.className = `turn ${one.who} ${one.kind}`;
-    const words = el("div", "said");
-    if (one.who === "user") words.textContent = one.text; else words.append(...rich(one.text));
+    const words = one.who === "user" ? told(one) : [el("div", "said")];
+    if (one.who !== "user") words[0].append(...rich(one.text));
     const more = [];
     if (one.changes.length) more.push(changed(one.changes, () => core.undo(one.request), core.go, note));
     else if (note) more.push(el("p", "note", { textContent: note }));
     if (one.links.length) more.push(sources(one.links, core.screens.get(one.screen)?.node));
     [...node.children].forEach((child) => child === node.seat || child.remove());
-    if (node.seat.isConnected) { node.seat.before(words); node.seat.after(...more); } else node.append(words, node.seat, ...more);
+    if (node.seat.isConnected) { node.seat.before(...words); node.seat.after(...more); } else node.append(...words, node.seat, ...more);
     made.set(one.id, node);
     return node;
   };
@@ -44,7 +58,6 @@ export function textMode(core, signal) {
   // 보내고 아직 받지 못한 내 말과, 답을 기다리는 줄.
   const mine = el("div", "turn user"), wait = el("div", "turn agent wait", { innerHTML: "<i></i><span></span>" }), lost = el("div", "turn agent lost");
   const jobs = new Map();     // 맡겨서 하고 있는 일의 번호 → 진행을 보이는 줄. 누르면 그 작업을 연다
-  mine.append(el("div", "said"));
   let on = false, pinned = true, gliding = false, timer = 0;
   // 끝을 넘겨 민 화면은 스스로 튕겨 돌아오므로 건드리지 않는다.
   const sink = () => { if (box.scrollHeight - box.scrollTop - box.clientHeight > 1) box.scrollTop = box.scrollHeight; };
@@ -60,8 +73,8 @@ export function textMode(core, signal) {
       want.push(node);
     }
     const here = run ? turns.filter(({ request }) => request === run.id) : [];
-    if (run?.text && (!run.done || run.lost) && !here.some(({ who }) => who === "user")) {
-      mine.firstChild.textContent = run.text;
+    if ((run?.text || run?.photos.length) && (!run.done || run.lost) && !here.some(({ who }) => who === "user")) {
+      if (mine.run !== run) { mine.run = run; mine.replaceChildren(...told(run)); }
       want.push(mine);
     }
     if (run && !run.done && !run.lost && run.kind !== "open" && !here.some(({ who }) => who === "agent")) {
@@ -117,7 +130,7 @@ export function textMode(core, signal) {
     if (on && pinned) sink();
   });
   [box, list].forEach((node) => watch.observe(node, { box: "border-box" }));
-  signal.addEventListener("abort", () => watch.disconnect(), { once: true });
+  signal.addEventListener("abort", () => { watch.disconnect(); forget(); }, { once: true });
 
   // 말로 남지 않은 답(`reply`)은 잠깐 보인다.
   const tell = (text) => {
@@ -128,7 +141,7 @@ export function textMode(core, signal) {
   };
   return {
     voice: false, nodes: [box, brief, down], tools: null, draw, fill, spare: () => true,
-    send: (text) => { pinned = true; core.send({ kind: "say", text, screen: core.edited() }, { text }); },
+    send: (text, photos = []) => { pinned = true; core.send({ kind: "say", text, photos, screen: core.edited() }, { text, photos }); },
     enter: () => { on = true; pinned = down.hidden = true; tell(""); },
     leave: () => { on = false; unfocus(); clearTimeout(timer); },
     hide: () => {},

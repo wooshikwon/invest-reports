@@ -3,11 +3,11 @@ import "./ask-sheet.css";
 import { assetText } from "./asset-view";
 import { confirming } from "./home-view";
 import { homeAsk } from "../shared/account";
-import { shrink } from "../shared/photo";
+import { hold, shrink } from "../shared/photo";
 import { descend, life } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 문서와 모음을 고치거나 만들어 달라는 말을 적는 상자. 보내기를 누르면 대화 화면을 글 모드로 열어 `told(적은 글)`을 보낸다. 고치는 일은 대화가 한다.
-// `quote`는 고를 부분의 이름이고, `hints`는 누르면 글 칸에 넣는 말이다. `value`는 글 칸에 미리 적는 말이다. `photos`가 참이면 사진도 고를 수 있다. 사진은 서버에 먼저 보내고, 보낸 사진의 수를 `told`에 함께 넘긴다.
+// `quote`는 고를 부분의 이름이고, `hints`는 누르면 글 칸에 넣는 말이다. `value`는 글 칸에 미리 적는 말이다. `photos`가 참이면 사진도 고를 수 있다. 사진은 서버에 먼저 보내고, 대화에 보내는 말에 붙인다.
 const LONG = 3900, MOST = 6;
 export const askSheet = ({ title, value = "", quote = "", placeholder, hints, photos = false, told }) => {
   const sheet = Object.assign(document.createElement("div"), { className: "help-card home home-note ask-sheet" }), { signal } = life;
@@ -60,9 +60,10 @@ export const askSheet = ({ title, value = "", quote = "", placeholder, hints, ph
     ready();
     deliver().then(() => {
       if (!sheet.isConnected) return;
-      const text = told(area.value.trim().replace(/\s+/g, " "), shots.length);
+      const text = told(area.value.trim().replace(/\s+/g, " "));
+      shots.forEach(({ id, src }) => hold(id, src));
       shut();
-      descend({ chat: 1 }, { ask: text });
+      descend({ chat: 1 }, { ask: text, photos: shots.map(({ id }) => id) });
     }, () => { busy = false; ready(); tell("사진을 보내지 못했어요. 다시 눌러 주세요."); });
   });
   sheet.addEventListener("change", ({ target }) => {

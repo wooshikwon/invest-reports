@@ -9,7 +9,7 @@ const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const late = () => pause(LATE).then(() => { throw new Error(504); });
 
 // `view()`는 지금 모드다. 모드는 요청을 시작할 때 `begin(run)`, 소리가 올 때 `sound(run, sounds)`, 상태가 바뀔 때 `draw()`, 끝났을 때 `end(run)`을 받는다. `voice`가 참인 모드의 요청에만 소리가 온다.
-// `run`은 마지막 요청이다. `state`는 받은 상태, `text`는 미리 그릴 내 말, `lost`는 답을 받지 못한 이유, `again`은 다시 보내는 함수다.
+// `run`은 마지막 요청이다. `state`는 받은 상태, `text`와 `photos`는 미리 그릴 내 말과 붙인 사진, `lost`는 답을 받지 못한 이유, `again`은 다시 보내는 함수다.
 // 말과 화면은 보고 있는 대화(`talk`) 하나의 것만 갖는다. `talk`이 `null`이면 서버가 열 대화를 고르고, 0이면 첫 말을 보낼 때 새 대화가 생긴다. 대화를 바꾸면 `age`가 늘어, 앞 대화에서 늦게 온 답을 버린다.
 export function conversation({ signal, feed, view, deny }) {
   const turns = new Map(), screens = new Map();
@@ -87,8 +87,8 @@ export function conversation({ signal, feed, view, deny }) {
       }
     }
   };
-  core.send = async (body, { text = "", id = crypto.randomUUID(), state = null } = {}) => {
-    const run = { id, kind: body.kind, text, voice: view().voice, got: 0, state: null, undone: [], lost: "", again: null, done: false };
+  core.send = async (body, { text = "", photos = [], id = crypto.randomUUID(), state = null } = {}) => {
+    const run = { id, kind: body.kind, text, photos, voice: view().voice, got: 0, state: null, undone: [], lost: "", again: null, done: false };
     const was = age;
     core.run = run;
     view().begin(run);

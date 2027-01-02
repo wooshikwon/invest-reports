@@ -4,10 +4,19 @@ export const tg = window.Telegram && window.Telegram.WebApp;
 // 당겨 새로고침은 새로 받기를 시작할 때 가벼운 충격 진동을, 다시 연 리포트를 다 그렸을 때 성공 알림 진동을 낸다.
 // 접기, 목록으로 돌아가기는 진동하지 않는다. 지수 탭에서 보는 카드와 날짜 레버로 고른 날짜, 이벤트 캘린더에서 보는 날짜,
 // 미국 거시 지표에서 보는 지표, 이슈 그림에서 보는 그림이 바뀔 때마다 선택 변경 진동을 낸다.
-// 브라우저에서는 진동하지 않는다.
+// 브라우저에서는 `tickable`을 단 단추만 진동한다.
 export const haptic = (tg && tg.initData && tg.HapticFeedback) || null;
 export const feelPress = () => haptic?.impactOccurred("light");
 export const feelSlide = () => haptic?.selectionChanged();
+// 단추(`button`)를 누르면 아이폰의 브라우저와 홈 화면 앱에서도 가볍게 진동하게 한다. 아이폰은 웹에 진동 기능을 주지 않지만, 손가락이 스위치를 직접 누르면 스스로 진동한다.
+// 그래서 보이지 않는 스위치를 단추의 안에 단추만큼 깔아 둔다. 스위치를 누른 것은 단추를 누른 것으로 이어진다. 단추는 `position`이 `static`이 아니어야 한다.
+export const tickable = (button) => {
+  if (haptic || !("switch" in HTMLInputElement.prototype)) return;
+  const buzz = Object.assign(document.createElement("input"), { type: "checkbox", className: "buzz", tabIndex: -1 });
+  buzz.setAttribute("switch", "");
+  buzz.setAttribute("aria-hidden", "true");
+  button.append(buzz);
+};
 export function initTelegram() {
   if (tg && tg.initData) {
     tg.ready();

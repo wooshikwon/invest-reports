@@ -56,9 +56,7 @@ export function initHistory() {
   from = history.state?.from ?? (sessionStorage.getItem("from") || "");
   sessionStorage.removeItem("depth");
   sessionStorage.removeItem("from");
-  const sunk = history.state?.sunk !== undefined ? history.state.sunk : JSON.parse(sessionStorage.getItem("sunk") ?? (framed() ? "null" : "0"));
-  sessionStorage.removeItem("sunk");
-  history.replaceState({ ...history.state, depth, from, sunk }, "");
+  history.replaceState({ ...history.state, depth, from }, "");
 // 옮기기 직전의 화면 위치(`y`)도 자기 기록에 적는다. 브라우저는 리포트를 받아 그리기 전에 화면 위치를 되돌리려다 실패하므로, 되돌리기는 페이지가 맡는다.
   history.scrollRestoration = "manual";
 }
@@ -71,16 +69,9 @@ const address = (target, more) => {
 };
 // 바로가기 단추로 페이지를 열고 화면 위치를 옮긴 뒤 문서에 내는 이벤트 이름.
 export const TURNED = "page-turned";
-// 리포트 화면에서 몇 번 들어왔는지(`sunk`)도 기록에 적는다. 리포트 화면은 0이고, 주소로 바로 연 세부 화면과 거기에서 들어간 화면은 `null`이다.
-const under = (more) => {
-  if (!DEEP.some((name) => name in more)) return 0;
-  const { sunk = 0 } = history.state || {};
-  return sunk === null ? null : sunk + 1;
-};
 export const visit = (target, more = {}) => {
   history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
   sessionStorage.setItem("depth", depth + 1);
-  sessionStorage.setItem("sunk", JSON.stringify(under(more)));
   sessionStorage.setItem("from", (query.get("issue") || query.get("news") || trades) && !more.stock ? "" : key);
   location.search = address(target, more);
 };
@@ -88,15 +79,8 @@ export const visit = (target, more = {}) => {
 // 처음 보일 페이지(`page`), 문서에서 펼칠 장소(`spot`), 대화를 열자마자 보낼 말(`ask`)은 `state`로 기록에 적는다.
 export const descend = (more, state = {}) => {
   history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
-  history.pushState({ depth: depth + 1, from: key, sunk: under(more), ...state }, "", `?${address(key, more)}`);
+  history.pushState({ depth: depth + 1, from: key, ...state }, "", `?${address(key, more)}`);
   reshow(false);
-};
-// 세부 화면에서 아이콘 줄의 페이지(`page`)를 연다. 들어온 만큼 뒤로 가서 기록이 쌓이지 않게 하고, 그 리포트 화면을 `page`로 연다(`land`). 주소로 바로 연 화면이면 기록을 하나 더한다. 그 리포트 화면의 지수는 바꾸지 않는다(`*`).
-export const rise = (page) => {
-  const { sunk } = history.state || {};
-  if (!sunk) return descend({}, { page });
-  sessionStorage.setItem("land", `* ${page}`);
-  history.go(-sunk);
 };
 // 앞 화면이 기록에 적은 것 하나를 읽고 지운다. 뒤로 가기로 돌아왔을 때 다시 쓰지 않는다.
 export const taken = (name) => {
@@ -120,7 +104,6 @@ export const follow = (view) => {
   history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
   sessionStorage.setItem("depth", depth + 1);
   sessionStorage.setItem("from", key);
-  sessionStorage.setItem("sunk", JSON.stringify(under(more)));
   location.search = view;
 };
 export const fail = (message) => { report.innerHTML = `<p class="status">${message}</p>`; };

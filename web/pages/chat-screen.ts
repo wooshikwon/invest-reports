@@ -17,15 +17,16 @@ export const open = (url) => {
 // 띄어 쓰지 않은 긴 글자는 여덟 자마다 줄을 바꿀 수 있게 한다.
 const loose = (text) => String(text).replace(/\S{18,}/g, (word) => word.replace(/.{8}/gu, "$&\u200b"));
 const inline = (text) => loose(text).split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? el("strong", "", { textContent: part }) : part)).filter(Boolean);
-// 줄바꿈, `**굵게**`, 줄 첫머리의 `# `, `## `, `- `를 그린 마디들.
+// 줄바꿈, `**굵게**`, 줄 첫머리의 `# `, `## `, `- `, `1. `을 그린 마디들. 번호 앞에 `- `를 붙인 줄은 번호만 쓴다.
 export const rich = (text) => {
   const out = [];
   let list = null;
   for (const line of String(text).split("\n")) {
-    const [, mark, rest] = /^(##? |- )?(.*)$/.exec(line);
-    if (mark === "- ") {
-      if (!list) out.push(list = el("ul"));
-      list.append(el("li"));
+    const [, mark, number, rest] = /^(##? |(?:- )?(\d{1,3})\. |- )?(.*)$/.exec(line);
+    if (number || mark === "- ") {
+      const kind = number ? "OL" : "UL";
+      if (list?.tagName !== kind) out.push(list = el(kind));
+      list.append(el("li", "", number ? { value: +number } : {}));
       list.lastChild.append(...inline(rest));
       continue;
     }

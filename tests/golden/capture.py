@@ -30,10 +30,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error, sync_playwright
 
 import compare
 import fixtures
@@ -216,10 +217,44 @@ class Run:
             self.context = None
 
 
+# 화면이 멈췄는지 보는 값. 문서가 바뀌거나 스크롤할 때마다 `__stirs`가 늘고, 끝이 있는 움직임이 돌고 있거나 받고 있는 요청(`ASKING`)이 있으면 -1이다.
+STIRS = """() => {
+  if (window.__stirs === undefined) {
+    window.__stirs = 0;
+    const stir = () => { window.__stirs += 1; };
+    new MutationObserver(stir).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+    document.addEventListener("scroll", stir, { capture: true, passive: true });
+  }
+  if (window.__asking) return -1;
+  return document.getAnimations().some((one) => one.playState === "running" && one.effect?.getComputedTiming().endTime !== Infinity) ? -1 : window.__stirs;
+}"""
+# 받고 있는 요청의 수를 `__asking`에 센다.
+ASKING = """(() => { const ask = window.fetch; window.__asking = 0;
+  window.fetch = (...given) => { window.__asking += 1; return ask(...given).finally(() => setTimeout(() => { window.__asking -= 1; })); }; })();"""
+# 화면이 이만큼(ms) 그대로면 멈춘 것으로 본다.
+STILL = 240
+
+
 def settle(page, wait: int = SETTLE):
+    """화면이 멈출 때까지 기다린다. 계속 움직이는 화면은 `wait`까지만 기다린다."""
     page.wait_for_load_state("networkidle")
     page.evaluate("document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))")
-    page.wait_for_timeout(wait)
+    end, last, since = time.monotonic() + wait / 1000, None, 0
+    while (now := time.monotonic()) < end:
+        try:
+            seen = page.evaluate(STIRS)
+        except Error as error:
+            # 기다리는 동안 문서를 다시 열었으면 새 문서가 멈추기를 기다린다.
+            if "navigation" not in str(error):
+                raise
+            page.wait_for_load_state("networkidle")
+            last, end = None, time.monotonic() + wait / 1000
+            continue
+        if seen < 0 or seen != last:
+            last, since = seen, now
+        elif now - since >= STILL / 1000:
+            return
+        page.wait_for_timeout(40)
 
 
 def top(page, locator, below: int = 90):

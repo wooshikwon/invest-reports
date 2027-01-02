@@ -3,7 +3,7 @@ import { deepen } from "./dock";
 import { keep } from "./keep";
 import { depth, from, key, life } from "./route";
 import { feelPress, feelSlide } from "./telegram";
-// 세부 화면의 제목 띠(`#issue-bar`) 왼쪽 끝에 동그란 뒤로가기 단추를 둔다. 제목을 바꿔 써도 지워지지 않도록 띠 밖에 두고 그 위에 겹친다. 본인 화면에는 화면 아래의 두 줄도 함께 둔다(`dock.ts` `deepen`).
+// 세부 화면의 제목 띠(`#issue-bar`) 왼쪽 끝에 동그란 뒤로가기 단추를 둔다. 제목을 바꿔 써도 지워지지 않도록 띠 밖에 두고 그 위에 겹친다. 본인 화면에는 화면 아래의 입력 칸도 함께 둔다(`dock.ts` `deepen`).
 // 주소로 바로 연 화면의 단추는 주소에서 `names`를 지우고 리포트 화면의 `page` 페이지를 맨 위부터 연다. `tab`은 시장 페이지에서 열 탭의 이름이다.
 export function backward(names, page, tab = null) {
   const { signal } = life;
@@ -40,7 +40,7 @@ export function backward(names, page, tab = null) {
     swipe = null;
     if (dx > 60 && dx > 1.5 * Math.abs(dy)) back.click();
   }, { passive: true, signal });
-  deepen(page);
+  deepen();
 }
 
 // 미니 앱 안에서 다른 리포트로 옮겨 온 리포트 화면(`depth`가 0보다 크면)은 화면 왼쪽 끝 18px 띠에서 오른쪽으로 밀어 앞 화면으로 돌아간다.

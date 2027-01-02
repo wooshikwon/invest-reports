@@ -40,5 +40,5 @@ export const thumbs = (node) => {
     homeAsk("/act", { action: "shelf", do: "thumbs", ids }).then((found) => found && Object.entries(found.photos).forEach(([id, data]) => held.set(id, `data:image/jpeg;base64,${data}`)), () => {}).finally(() => { ids.forEach((id) => asked.delete(id)); fill(); });
   }
 };
-export const putIn = ({ name }) => askSheet({ title: `${assetText(name)}에 넣기`, placeholder: "링크나 글을 붙여 넣어 주세요", hints: [], photos: true, told: (text, count) => `${name} 모음에 넣어 줘${text ? `: ${text}` : ""}${count ? ` (사진 ${count}장)` : ""}` });
+export const putIn = ({ name }) => askSheet({ title: `${assetText(name)}에 넣기`, placeholder: "링크나 글을 붙여 넣어 주세요", hints: [], photos: true, told: (text) => `${name} 모음에 넣어 줘${text ? `: ${text}` : ""}` });
 export const newShelf = () => askSheet({ title: "무엇을 모을까요?", placeholder: "예: 읽고 싶은 책", hints: ["읽고 싶은 책", "선물 아이디어", "마셔 본 와인"], told: (text) => `새 모음을 만들어 줘: ${text}` });

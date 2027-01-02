@@ -4,8 +4,8 @@
              padding: calc(var(--top-inset) + var(--issue-bar)) 0 var(--low); background: var(--bg); animation: chat-in .2s ease-out; }
 .chat-page[data-mode="text"] { padding: 0; }
 :root.issue:has(.chat-page) #issue-bar { overflow: visible; padding-right: calc(var(--gutter) + 46px); border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-:root.issue:has(.chat-page) #issue-bar::before { content: ""; position: absolute; inset: 0 0 -20px; z-index: -1; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--bg) 86%, transparent) 60%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%); -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); }
+:root.issue:has(.chat-page) #issue-bar::before { content: ""; position: absolute; inset: 0 0 -20px; z-index: -1; pointer-events: none; background: linear-gradient(var(--bg) calc(100% - 44px), transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%); -webkit-mask: linear-gradient(#000 calc(100% - 30px), transparent); mask: linear-gradient(#000 calc(100% - 30px), transparent); }
 @keyframes chat-in { from { opacity: 0; } }
 /* 음성 모드에서는 입력 칸 자리에 원(`.chat-orb`)과 글 모드 단추를 둔다. 원은 이 화면에 있으므로 그 줄은 손길을 받지 않고, 줄의 단추만 받는다. */
 :root:has(.chat-page[data-mode="voice"]) .dock::before { content: none; }
@@ -39,6 +39,7 @@
 .chat-side .talks [data-state="wait"] { background: #ff9f0a; }
 .chat-side .talks [data-state="work"] { background: #30d158; animation: talk-work 1.2s ease-in-out infinite alternate; }
 @keyframes talk-work { to { opacity: .2; } }
+.chat-side .held > [data-talk] { flex: 1; min-width: 0; }
 .chat-side .held { display: flex; align-items: center; margin: 0 -12px; padding: 0 0 0 12px; border-radius: 14px; background: rgba(255, 255, 255, .09); }
 .chat-side .talks .drop { flex: none; justify-content: center; width: 48px; color: var(--text); animation: drop-in .16s ease-out; }
 .chat-side .drop svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
@@ -150,6 +151,14 @@
 .chat-list .turn.user + .turn.agent { margin-top: 12px; }
 .chat-list .user { align-self: flex-end; max-width: 84%; }
 .chat-list .user .said { padding: 9px 14px; border-radius: 18px 18px 5px; background: rgba(255, 255, 255, .11); white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; }
+/* 말에 붙인 사진은 말풍선 위에 오른쪽부터 둔다. 한 장이면 크게 보인다. */
+.chat-list .shots { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.chat-list .shots + .said { width: fit-content; margin: 6px 0 0 auto; }
+.chat-list .shot { position: relative; width: 92px; height: 92px; padding: 0; overflow: hidden; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .07); color: var(--hint); font: inherit; }
+.chat-list .shot:only-child { width: 190px; height: 190px; border-radius: 18px; }
+.chat-list .shot img { display: block; width: 100%; height: 100%; margin: 0; border-radius: 0; background: none; object-fit: cover; }
+.chat-list .shot img:not([src]) { visibility: hidden; }
+.chat-list .shot.lost::after { content: "다시 받기"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; }
 .chat-list .said > * { margin: 0; }
 .chat-list .proposal:not(:has(.a2ui)) { padding: 13px 15px 14px; border-radius: 5px 18px 18px; background: rgba(255, 255, 255, .05); }
 .chat-list .agent:not(.wait) > :not(:first-child, :empty) { margin-top: 12px; }
@@ -185,7 +194,8 @@
 .a2ui .text h3 { font-size: 17px; }
 .a2ui .text h4 { font-size: 15.5px; }
 .a2ui .text strong { font-weight: 700; }
-.a2ui .text :is(ul, li), .chat-list .said ul { margin: 0; }
+.a2ui .text :is(ul, ol, li), .chat-list .said :is(ul, ol) { margin: 0; }
+:is(.a2ui .text, .chat-list .said) ol { padding-left: 1.6em; }
 .a2ui .text li + li, .chat-list .said li { margin: 3px 0 0; }
 .chat-list .said > .apart { margin-bottom: .7em; }
 .a2ui .caption { color: var(--hint); font-size: 13px; }

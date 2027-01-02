@@ -1,16 +1,16 @@
 // @ts-nocheck
-import { ASSET, GOAL, HOME, HOME_DENIED, LIFE, assetFlagged, refused } from "./account";
+import { HOME_DENIED, assetFlagged, refused } from "./account";
 import { locked } from "./device";
 import { HELD, homeHeld } from "./homefeed";
-import { descend, life, query, rise } from "./route";
+import { descend, life, query } from "./route";
 import { feelPress } from "./telegram";
+import { tray } from "./tray";
 import { wake } from "./voice";
-// 본인 화면의 아래에 늘 두는 두 줄(`.dock`). 윗줄(`.chat-row`)에는 대화의 입력 칸을, 아랫줄에는 페이지마다의 아이콘(`nav.jump`)을 둔다.
+// 본인 화면의 아래에 늘 두는 상자(`.dock`). 윗줄(`.chat-row`)에는 대화의 입력 칸을 두고, 리포트 화면에서는 아랫줄에 페이지마다의 아이콘(`nav.jump`)을 둔다.
 // 화면을 바꿔도 이 마디와 입력 칸은 그대로 남는다. 입력 칸을 누르면 그 자리에서 대화 화면을 열고, 자판과 적던 글이 이어진다.
-// 대화 화면에서는 아이콘 줄을 감추고, 입력 칸은 글 아래에 꼬리표와 단추의 줄이 있는 상자로 커진다(`styles.css`).
-// 본인이 아닌 화면에는 만들지 않는다. 두 줄이 가리는 높이는 뿌리의 `--low`에 적고, 본문의 끝과 떠 있는 단추는 그만큼 위에 둔다.
+// 대화 화면에서 입력 칸은 글 위에 붙인 사진의 줄이, 글 아래에 사진 단추와 꼬리표, 음성과 보내기 단추의 줄이 있는 상자로 커진다(`styles.css`).
+// 본인이 아닌 화면에는 만들지 않는다. 상자가 가리는 높이는 뿌리의 `--low`에 적고, 본문의 끝과 떠 있는 단추는 그만큼 위에 둔다.
 export const MARKET = "시장";
-const PAGES = [HOME, GOAL, LIFE, ASSET, MARKET];
 // 페이지마다의 아이콘이다. 홈은 모서리와 지붕 꼭대기가 둥글고 아래 가운데에 문이 파인 채운 집이고, 나머지는 선 아이콘이다. 목표는 비스듬히 선 과녁에 화살이 꽂힌 그림이다. 라이프는 아래 끝이 뾰족한 하트다. 투자는 오른쪽 변에 여밈 단추가 붙은 지갑이다. 시장은 고리를 두른 행성이다. 행성은 앞쪽 고리 둘레를 마스크로 비워 고리가 행성 앞을 지나게 그리고, 뒤쪽 고리는 행성 원판 자리를 비운 마스크로 가려 행성 뒤를 지나게 그린다.
 // 과녁은 맨 위와 맨 아래를 집의 지붕 꼭대기, 바닥과 같은 높이에 두고, 화살만 24칸 밖으로 나가게 한다. 행성은 다른 아이콘보다 작아 보여 1.05배로 키우고, 선 굵기는 다른 아이콘과 같게 둔다.
 const PAGE_ICONS = {
@@ -32,22 +32,22 @@ const DOES = { send: [SEND, "보내기"], stop: [STOP, "멈추기"] };
 export const LONGEST = 1000;
 
 const make = (tag, className = "", more = {}) => Object.assign(document.createElement(tag), { className, ...more });
-// `dock`은 두 줄의 마디, `talk`은 입력 칸(`area`), 무엇에 관한 말인지 쓰는 꼬리표(`chip`), 음성 모드를 여는 단추(`mic`), 보내거나 멈추는 단추(`tool`)가 든 상자다.
-// `chat`은 열려 있는 대화 화면이 입력 칸에서 받는 일이다. `topic`은 보고 있는 화면이 정한 대상, `about`은 적는 말이 가리키는 대상이고, 대상은 꼬리표에 쓰는 이름(`label`)과 서버에 보내는 말(`words`)이다. `last`는 마지막에 본 페이지다.
-let dock = null, talk, area, mic, tool, chip, chat = null, topic = null, about = null, last = "";
+// `dock`은 아래 상자의 마디, `talk`은 입력 칸(`area`), 무엇에 관한 말인지 쓰는 꼬리표(`chip`), 음성 모드를 여는 단추(`mic`), 보내거나 멈추는 단추(`tool`)가 든 상자다. `shots`는 말에 붙일 사진(`tray.ts`)이다.
+// `chat`은 열려 있는 대화 화면이 입력 칸에서 받는 일이다. `topic`은 보고 있는 화면이 정한 대상, `about`은 적는 말이 가리키는 대상이고, 대상은 꼬리표에 쓰는 이름(`label`)과 서버에 보내는 말(`words`)이다.
+let dock = null, talk, area, mic, tool, chip, shots, chat = null, topic = null, about = null;
 const bar = () => dock?.querySelector("nav.jump");
 
-// `tool`은 대화 화면에서 적은 글이 있으면 보내고, 답을 처리하는 동안에는 적는 글과 상관없이 그 일을 멈춘다. 할 일이 없으면 감춘다.
+// `tool`은 대화 화면에서 적은 글이나 붙인 사진이 있으면 보내고, 답을 처리하는 동안에는 적는 글과 상관없이 그 일을 멈춘다. 할 일이 없으면 감춘다.
 export const ready = () => {
   if (!dock) return;
-  const working = chat?.working(), does = working ? "stop" : chat && area.value.trim() ? "send" : "";
+  const working = chat?.working(), does = working ? "stop" : chat && (area.value.trim() || shots.count()) ? "send" : "";
   tool.hidden = !does;
   if (does && tool.dataset.does !== does) {
     tool.dataset.does = does;
     tool.innerHTML = DOES[does][0];
     tool.setAttribute("aria-label", DOES[does][1]);
   }
-  tool.disabled = working === "stopping" || does === "send" && !!chat?.busy();
+  tool.disabled = working === "stopping" || does === "send" && (!!chat?.busy() || !shots.ready());
   area.style.height = "auto";
   area.style.height = `${area.scrollHeight}px`;
 };
@@ -70,12 +70,15 @@ const open = (voice) => {
 };
 const send = () => {
   const text = area.value.trim();
-  if (!text || !chat || chat.busy()) return;
+  if (!text && !shots.count() || !shots.ready() || !chat || chat.busy()) return;
   area.value = "";
-  chat.send(pointed() + text);
+  chat.send(pointed() + text, shots.take());
   ready();
 };
+// 높이는 바로 적고, 화면을 그릴 때 한 번 더 적는다. 대화 화면의 마디는 이 상자를 둔 뒤에 붙어 상자의 높이를 바꾼다. 이미 지켜보는 마디를 다시 `observe`하면 크기가 그대로여도 한 번 알린다.
 const measure = () => { if (dock.isConnected) document.documentElement.style.setProperty("--low", `${dock.offsetHeight}px`); };
+const watch = new ResizeObserver(measure);
+const track = () => { measure(); watch.observe(dock, { box: "border-box" }); };
 // 자판이 올라온 동안(`typing`)에는 아이콘 줄을 감추고 입력 칸을 자판의 위 끝에 붙인다. 다른 입력 칸의 자판에는 따라 올라가지 않는다. 대화 화면은 통째로 자판 위의 높이에 맞추므로 늘 함께 올라간다.
 // 홈 화면에 둔 앱에서는 자판이 올라오면 `innerHeight`도 함께 줄므로, 같은 폭에서 글을 적기 시작하기 전의 높이와 견준다.
 let wide = 0, tall = 0;
@@ -93,7 +96,10 @@ const build = () => {
   dock = make("div", "dock");
   const row = dock.appendChild(make("div", "chat-row"));
   talk = row.appendChild(make("div", "talk", { innerHTML: STAR }));
+  shots = tray(() => ready());
+  talk.append(shots.row);
   area = talk.appendChild(make("textarea", "chat-input", { rows: 1, maxLength: LONGEST, placeholder: "무엇이든 말해 주세요" }));
+  talk.append(shots.plus, shots.file);
   chip = talk.appendChild(make("div", "chip", { hidden: true, innerHTML: '<span></span><button type="button" aria-label="이 대상 빼기">✕</button>' }));
   mic = talk.appendChild(make("button", "chat-mic", { type: "button", innerHTML: MIC, ariaLabel: "음성으로 대화하기" }));
   tool = talk.appendChild(make("button", "chat-tool", { type: "button" }));
@@ -107,7 +113,7 @@ const build = () => {
   });
   // 상자의 어디를 눌러도 입력 칸을 누른 것과 같다. 자판이 올라온 동안 단추를 눌러도 자판은 그대로 둔다.
   talk.addEventListener("pointerdown", (event) => { if (event.target !== area && document.activeElement === area) event.preventDefault(); });
-  talk.addEventListener("click", ({ target }) => { if (!target.closest("button, textarea")) area.focus(); });
+  talk.addEventListener("click", ({ target }) => { if (!target.closest("button, textarea, input, .chat-tray")) area.focus(); });
   tool.addEventListener("click", () => {
     feelPress();
     if (tool.dataset.does === "stop") chat.stop(); else send();
@@ -116,7 +122,6 @@ const build = () => {
   chip.lastChild.addEventListener("click", () => { feelPress(); point(null); });
   ["resize", "scroll"].forEach((type) => visualViewport.addEventListener(type, lift));
   area.addEventListener("blur", lift);
-  new ResizeObserver(measure).observe(dock);
 };
 const show = (on) => {
   if (on === !!dock?.isConnected) return;
@@ -124,7 +129,6 @@ const show = (on) => {
     if (!dock) build();
     document.body.append(dock);
     ready();
-    measure();
   } else {
     dock.remove();
     document.documentElement.style.removeProperty("--low");
@@ -136,6 +140,7 @@ export const own = (on) => {
   if (on) show(true);
   dock?.classList.toggle("mine", on);
   if (dock && !on && !bar()) show(false);
+  if (dock?.isConnected) track();
 };
 // 리포트 화면의 아이콘 줄을 둔다(`report.ts` `jump`). `null`이면 걷는다.
 export const lay = (nav) => {
@@ -143,26 +148,12 @@ export const lay = (nav) => {
   if (!nav) return own(!!dock?.classList.contains("mine"));
   show(true);
   dock.append(nav);
-  measure();
+  track();
 };
-// 리포트 화면에서 보고 있는 페이지를 적어 둔다.
-export const seen = (page) => { last = page; };
-// 세부 화면의 두 줄. 아이콘을 누르면 그 페이지로 돌아간다. 마지막에 본 페이지의 아이콘을 밝게 두고, 주소로 바로 연 화면이면 `page`의 아이콘을 밝게 둔다.
-// 본인을 확인하기 전이면 확인한 뒤에 둔다.
-export const deepen = (page) => {
+// 세부 화면에는 입력 칸만 둔다. 본인을 확인하기 전이면 확인한 뒤에 둔다.
+export const deepen = () => {
   const { signal } = life;
-  const settle = () => {
-    if (signal.aborted || !mine() || bar()) return;
-    own(true);
-    const nav = make("nav", "jump"), lever = nav.appendChild(make("i", "lever"));
-    PAGES.forEach((name) => {
-      const on = name === (last || page), button = nav.appendChild(make("button", on ? "on" : "", { type: "button", innerHTML: pageIcon(name) }));
-      button.addEventListener("click", () => { feelPress(); rise(name); });
-    });
-    lay(nav);
-    const on = nav.querySelector(".on");
-    Object.assign(lever.style, { width: `${on.offsetWidth}px`, transform: `translateX(${on.offsetLeft}px)` });
-  };
+  const settle = () => { if (!signal.aborted && mine()) own(true); };
   settle();
   document.addEventListener(HELD, settle, { signal });
 };

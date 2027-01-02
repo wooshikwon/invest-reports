@@ -150,9 +150,10 @@ class Bench:
         server = capture.Server(self.code, self.data)
         if setup:
             setup(server)
-        context = self.browser.new_context(**{"viewport": {"width": width, "height": 800}, "device_scale_factor": 2, "reduced_motion": "reduce", "locale": "ko-KR", "timezone_id": "Asia/Seoul", **more})
+        context = self.browser.new_context(**{"viewport": {"width": width, "height": 800}, "device_scale_factor": 2 if self.shots else 1, "reduced_motion": "reduce", "locale": "ko-KR", "timezone_id": "Asia/Seoul", **more})
         context.clock.install(time=clock) if clock else context.clock.set_fixed_time(fixtures.NOW)
         context.add_init_script(capture.mock(uid))
+        context.add_init_script(capture.ASKING)
         if script:
             context.add_init_script(script)
         if uid == 1 and flag:
@@ -523,7 +524,7 @@ def weather(t: Bench) -> None:
 def skies(t: Bench) -> None:
     """날씨 블록의 폭과 글씨 대비."""
     for width in (360, 390):
-        server, context, page = t.open(width=width, setup=lambda server: server.home["weather"]["now"].update(temp=-12.3))
+        server, context, page = t.open(width=width, device_scale_factor=2, setup=lambda server: server.home["weather"]["now"].update(temp=-12.3))
         found = []
         for day in server.home["weather"]["days"]:
             day.update(low=-18.2, high=-10.4, chance=100, humidity=100)
@@ -545,7 +546,7 @@ def skies(t: Bench) -> None:
         low = contrast(page, [f"noon {kind} ahead" for kind in KINDS])
         t.check(f"{width}px 예보의 글씨 대비는 4.5:1 이상", ahead and low[0][0] >= 4.5, low[:5])
         context.close()
-        server, context, page = t.open(width=width, setup=lambda server: server.home["weather"].update(place="가람특별자치시 나래다온구 별하늘제1동"))
+        server, context, page = t.open(width=width, device_scale_factor=2, setup=lambda server: server.home["weather"].update(place="가람특별자치시 나래다온구 별하늘제1동"))
         page.emulate_media(reduced_motion="no-preference")
         low = contrast(page, [f"{band} {kind}" for band in BANDS for kind in KINDS])
         t.check(f"{width}px 모든 시간대와 날씨의 글씨 대비는 4.5:1 이상", low[0][0] >= 4.5, low[:5])
@@ -1258,7 +1259,7 @@ def monthly(t: Bench) -> None:
     asked = len(server.home_asked)
     server.home_status = 503
     ledger(page)
-    t.check("보던 달의 자산 상세 내역 화면을 받아 둔 값으로 연다", title.inner_text() == "10월 전체" and page.locator("#issue-bar").inner_text() == "자산 상세 내역" and page.locator("nav.jump").count() == 1
+    t.check("보던 달의 자산 상세 내역 화면을 받아 둔 값으로 연다", title.inner_text() == "10월 전체" and page.locator("#issue-bar").inner_text() == "자산 상세 내역" and page.locator("nav.jump").count() == 0
             and "끊김" not in page.locator(".ledger").inner_text() and len(server.home_asked) > asked, title.all_inner_texts())
     server.home_status = None
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
@@ -1916,7 +1917,7 @@ def chat_text(t: Bench) -> None:
     """글 모드. 보내기, 지난 말, 끼운 화면, 제안, 모드 바꾸기, 자판."""
     def setup(server):
         server.chat.past(days=6, each=6)
-        server.chat.say("agent", "시험마트가 새 연결 방식을 열었어요.\n장바구니를 바로 읽을 수 있어요. 연결할까요?", "server-2", "proposal", links=[{"name": "시험마트 공지", "url": "https://news.example.com/open"}])
+        server.chat.say("agent", "시험마트가 새 연결 방식을 열었어요.\n장바구니를 바로 읽을 수 있어요. 연결할까요?\n1. 주소 확인\n- 2. 결제 확인", "server-2", "proposal", links=[{"name": "시험마트 공지", "url": "https://news.example.com/open"}])
         server.home["unread"] = 1
     server, context, page = chat_page(t, "text", ["goods", "move", "booking", "secret", "chart", "every", "plain"], setup)
     page.wait_for_selector(".turn.proposal")
@@ -1928,6 +1929,8 @@ def chat_text(t: Bench) -> None:
     t.check("입력 칸을 누르면 마이크를 묻지 않고 글 모드로 연다", page.locator(".chat-input").is_visible() and sent(server, "open")[0]["voice"] is False and page.evaluate("__mics.length") == 0, sent(server, "open"))
     t.check("마지막 말이 보이게 연다", bottom() <= 1 and page.locator(".turn.proposal").is_visible(), bottom())
     t.shot(page, "text-open")
+    numbers = page.locator(".turn.proposal ol > li")
+    t.check("번호를 붙인 줄은 번호 목록으로 그리고 점을 겹쳐 쓰지 않는다", [(one.get_attribute("value"), one.inner_text()) for one in numbers.all()] == [("1", "주소 확인"), ("2", "결제 확인")] and page.locator(".turn.proposal ul").count() == 0, numbers.all_inner_texts())
     seen = page.evaluate("['.chat-input', '.chat-mic', '.talk', '.chat-text'].map((name) => { const { top, bottom } = document.querySelector(name).getBoundingClientRect(); return [top, bottom]; })")
     t.check("입력 상자는 글 아래에 단추를 두고, 아이콘 줄은 없고, 말은 상자 뒤로 지나간다", seen[0][1] <= seen[1][0] and seen[1][1] < seen[2][1] < seen[3][1] and not page.locator("nav.jump").is_visible() and not page.locator(".chat-tool").is_visible(), seen)
     count = page.locator(".turn").count()
@@ -2151,6 +2154,10 @@ def chat_side(t: Bench) -> None:
     box, row = cross.bounding_box(), page.locator(".chat-side .held [data-talk]").bounding_box()
     t.check("대화를 꾹 누르면 그 줄 오른쪽에 ×가 나오고 대화를 열지 않는다", opened() == 0 and cross.count() == 1 and box["x"] >= row["x"] + row["width"] - 1 and box["x"] + box["width"] <= 390 and not sent(server, "drop"), (box, row))
     t.shot(page, "side-held")
+    press("이름이 아주 길어서")
+    long, end = cross.bounding_box(), page.locator(".chat-side .held span").bounding_box()
+    t.check("제목이 길어도 ×는 같은 자리에 있고 제목이 그 앞에서 줄어든다", long["x"] == box["x"] and end["x"] + end["width"] <= long["x"] and page.evaluate("(({ x, y, width, height }) => !!document.elementFromPoint(x + width / 2, y + height / 2).closest('.drop'))(document.querySelector('.chat-side .drop').getBoundingClientRect())"), (long, end))
+    t.shot(page, "side-held-long")
     page.mouse.click(30, 420)
     page.wait_for_timeout(300)
     t.check("다른 곳을 누르면 ×만 거둔다", cross.count() == 0 and opened() == 0)
@@ -2394,7 +2401,7 @@ def chat_back(t: Bench) -> None:
         route.continue_()
     page.wait_for_timeout(300)
     context.route("**/report.html", late)
-    row = "JSON.stringify(['button.back', '.chat-input', '.chat-mic', 'nav.jump'].map((name) => { const box = document.querySelector(name)?.getBoundingClientRect(); return box && [box.x, box.y, box.width, box.height].map(Math.round); }))"
+    row = "JSON.stringify(['button.back', '.chat-input', '.chat-mic'].map((name) => { const box = document.querySelector(name)?.getBoundingClientRect(); return box && [box.x, box.y, box.width, box.height].map(Math.round); }))"
     # 누른 뒤 그리는 장면마다 아래 줄의 자리를 적는다.
     look = f"""new Promise((done) => {{
       const seen = new Set(), start = performance.now();
@@ -2422,13 +2429,15 @@ def chat_dock(t: Bench) -> None:
     server, context, page = t.open(setup=lambda server: server.chat.script.extend(["plain"]))
     on = lambda: page.locator("nav.jump button.on").inner_text().strip()
     page.evaluate("window.__area = document.querySelector('.chat-input')")
-    same = lambda: page.evaluate("__area === document.querySelector('.chat-input') && document.querySelectorAll('.dock').length === 1 && document.querySelectorAll('nav.jump').length === 1")
+    same = lambda: page.evaluate("__area === document.querySelector('.chat-input') && document.querySelectorAll('.dock').length === 1")
+    # 세부 화면에는 아이콘 줄 없이 입력 칸만 있다.
+    alone = lambda: same() and page.locator(".talk").is_visible() and page.locator("nav.jump").count() == 0
     capture.turn(page, "라이프")
     page.evaluate("scroller.scrollTo(0, 300)")
     page.wait_for_timeout(300)
     grown = page.evaluate("history.length")
     enter(page)
-    t.check("입력 칸을 누르면 그 칸에 적던 채로 대화가 열린다", same() and page.evaluate("document.activeElement === __area") and "chat=1" in page.url and on() == "라이프", (page.url, on()))
+    t.check("입력 칸을 누르면 그 칸에 적던 채로 대화가 열린다", alone() and page.evaluate("document.activeElement === __area") and "chat=1" in page.url, page.url)
     t.shot(page, "dock-chat-390")
     page.locator(".chat-input").fill("적다 만 말")
     page.locator("button.back").click()
@@ -2440,7 +2449,7 @@ def chat_dock(t: Bench) -> None:
         page.locator(".link-button" if view == "links" else ".alert-bell").click()
         capture.settle(page)
         box = page.locator("button.back").bounding_box()
-        t.check(f"{view} 화면의 뒤로가기는 제목 띠의 왼쪽 끝에 있고 입력 칸이 그대로 있다", box["x"] == 0 and box["y"] == 0 and box["width"] >= 44 and box["height"] >= 44 and same() and page.locator(".talk").is_visible(), box)
+        t.check(f"{view} 화면의 뒤로가기는 제목 띠의 왼쪽 끝에 있고 입력 칸이 그대로 있다", box["x"] == 0 and box["y"] == 0 and box["width"] >= 44 and box["height"] >= 44 and alone(), box)
         page.locator("button.back").click()
         capture.settle(page)
     capture.turn(page, "목표")
@@ -2452,8 +2461,9 @@ def chat_dock(t: Bench) -> None:
     page.wait_for_timeout(300)
     y = page.evaluate("scroller.scrollTop")
     t.shot(page, "dock-doc-390")
+    t.check("문서에는 아이콘 줄이 없고 입력 칸이 화면 아래에 있다", alone() and 780 <= page.evaluate("document.querySelector('.talk').getBoundingClientRect().bottom") <= 790, page.evaluate("document.querySelector('.talk').getBoundingClientRect().bottom"))
     enter(page)
-    t.check("문서에서 열면 보던 문서를 꼬리표로 붙인다", same() and page.locator(".chip span").inner_text() == "섬 여행 › 식당" and on() == "목표", page.locator(".chip").inner_text())
+    t.check("문서에서 열면 보던 문서를 꼬리표로 붙인다", alone() and page.locator(".chip span").inner_text() == "섬 여행 › 식당", page.locator(".chip").inner_text())
     page.locator("button.back").click()
     capture.settle(page)
     t.check("문서로 돌아오면 보던 자리다", "doc=" in page.url and y > 40 and abs(page.evaluate("scroller.scrollTop") - y) < 4, page.evaluate("scroller.scrollTop"))
@@ -2465,21 +2475,86 @@ def chat_dock(t: Bench) -> None:
     t.check("꼬리표를 빼면 말만 보낸다", [body["text"] for body in sent(server, "say")] == ["내일 비 와?"], sent(server, "say"))
     page.locator("button.back").click()
     capture.settle(page)
-    page.locator("nav.jump button", has_text="투자").click()
+    page.locator("button.back").click()
     capture.settle(page)
-    t.check("세부 화면에서 아이콘을 누르면 그 페이지를 열고 세부 화면은 기록에 남지 않는다", on() == "투자" and "chat" not in page.url and "doc" not in page.url and page.locator("button.back").count() == 0 and page.evaluate("history.state.sunk") == 0 and same(), (page.url, on()))
+    t.check("세부 화면을 나오면 아이콘 줄이 돌아온다", on() == "목표" and page.locator("button.back").count() == 0 and same(), page.url)
     context.close()
 
-    # 주소로 바로 연 세부 화면에서도 아이콘이 그 페이지를 연다.
-    server, context, page = t.open()
-    page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&doc=11", wait_until="networkidle")
+    # 아이폰의 브라우저에서는 아이콘마다 보이지 않는 스위치를 깔아, 손가락이 누르면 진동하게 한다.
+    server, context, page = t.open(script="Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: true }); delete window.Telegram.WebApp.HapticFeedback;")
+    t.check("아이콘마다 스위치가 단추를 덮는다", page.evaluate("[...document.querySelectorAll('nav.jump button')].map((button) => { const box = button.getBoundingClientRect(); return document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2) === button.querySelector('input.buzz[switch]'); })") == [True] * 5)
+    opened = page.evaluate("history.length")
+    for name in ("라이프", "라이프", "투자"):
+        box = page.locator("nav.jump button", has_text=name).bounding_box()
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + 20)
+        capture.settle(page)
+        t.check(f"스위치를 누르면 {name} 페이지를 연다", on() == name, on())
+    from_, to = (page.locator("nav.jump button", has_text=name).bounding_box() for name in ("투자", "목표"))
+    page.mouse.move(from_["x"] + 36, from_["y"] + 20)
+    page.mouse.down()
+    page.mouse.move(to["x"] + 36, to["y"] + 20, steps=8)
+    page.mouse.up()
     capture.settle(page)
-    page.locator("nav.jump button", has_text="라이프").click()
-    capture.settle(page)
-    t.check("주소로 연 문서에서 아이콘을 누르면 그 페이지를 연다", on() == "라이프" and "doc" not in page.url, (page.url, on()))
+    t.check("끌어서 옮기면 놓은 페이지를 연다", on() == "목표", on())
     context.close()
     server, context, page = t.open(uid=2)
     t.check("본인이 아니면 입력 칸과 아이콘 줄이 없다", page.locator(".dock").count() == 0)
+    context.close()
+
+
+def chat_photos(t: Bench) -> None:
+    """말에 사진을 붙여 보내기."""
+    server, context, page = chat_page(t, "text", ["plain", "plain", "plain"])
+    plus, shots, tool, file = page.locator(".chat-plus"), page.locator(".chat-tray .shot"), page.locator(".chat-tool"), page.locator(".talk input[type=file]")
+    boxes = page.evaluate("['.talk', '.chat-input', '.chat-plus', '.chat-mic'].map((name) => { const { left, right, top, bottom } = document.querySelector(name).getBoundingClientRect(); return { left, right, top, bottom }; })")
+    t.check("사진 단추는 아랫줄 왼쪽 끝에, 음성 단추와 같은 높이에 있다", boxes[2]["left"] - boxes[0]["left"] <= 10 and boxes[2]["top"] == boxes[3]["top"] >= boxes[1]["bottom"] and boxes[3]["left"] > 300 and not page.locator(".chat-tray").is_visible(), boxes)
+    with page.expect_file_chooser() as chosen:
+        plus.click()
+    t.check("누르면 사진 여러 장을 고른다", chosen.value.is_multiple() and file.get_attribute("accept") == "image/*")
+    chosen.value.set_files([picture((1800, 2400), True), picture((800, 600)), {"name": "broken.heic", "mimeType": "image/heic", "buffer": b"none"}])
+    t.check("고른 사진을 글 위에 늘어놓고, 열 수 없는 사진은 그 자리에 쓴다", soon(page, lambda: page.locator(".shot[data-state=sent]").count() == 2) and shots.all_inner_texts()[2].startswith("열 수 없는 사진") and page.locator(".chat-tray").bounding_box()["y"] < page.locator(".chat-input").bounding_box()["y"], shots.all_inner_texts())
+    t.check("보낼 수 없는 사진이 있으면 보내지 못한다", tool.get_attribute("data-does") == "send" and tool.is_disabled())
+    t.shot(page, "photos-tray")
+    shots.last.locator("button").click()
+    asked = lambda: [body for path, body in server.home_asked if path == "/act" and body.get("do") == "send"]
+    t.check("빼면 나머지를 보낼 수 있다", shots.count() == 2 and tool.is_enabled() and len(asked()) == 2, shots.count())
+    with Image.open(io.BytesIO(base64.b64decode(asked()[0]["data"]))) as first:
+        t.check("줄인 JPEG만 보낸다", first.size == (1200, 1600) and not first.getexif(), first.size)
+    page.locator(".chat-input").fill("점심이야")
+    tool.click()
+    page.wait_for_selector(".turn.agent:not(.wait)")
+    ids = [body["photo"] for body in asked()]
+    t.check("말과 사진의 번호를 함께 보내고 줄을 비운다", [(body["text"], body["photos"]) for body in sent(server, "say")] == [("점심이야", ids)] and shots.count() == 0 and not tool.is_visible(), sent(server, "say"))
+    mine = page.locator(".turn.user").last
+    t.check("말풍선 위에 사진이 있고 다시 받지 않는다", soon(page, lambda: mine.locator(".shot img[src]").count() == 2) and mine.locator(".said").inner_text() == "점심이야" and not [1 for path, body in server.home_asked if body.get("do") == "photo"])
+    t.shot(page, "photos-sent")
+    mine.locator(".shot").first.click()
+    page.wait_for_timeout(200)
+    t.check("누르면 크게 보인다", page.locator(".viewer img").is_visible())
+    page.locator(".viewer").click()
+    page.wait_for_timeout(300)
+
+    server.home_status = 503
+    file.set_input_files(picture((640, 480)))
+    t.check("서버가 받지 못하면 다시 보내기를 쓴다", soon(page, lambda: shots.first.get_attribute("data-state") == "lost") and "다시 보내기" in shots.first.inner_text() and tool.is_disabled())
+    server.home_status = None
+    shots.first.locator("span").click()
+    t.check("누르면 다시 보낸다", soon(page, lambda: shots.first.get_attribute("data-state") == "sent") and tool.is_enabled())
+    page.locator("button.back").click()
+    page.locator(".chat-page").wait_for(state="detached")
+    capture.settle(page)
+    t.check("다른 화면의 입력 칸에는 사진과 단추가 없다", not plus.is_visible() and not page.locator(".chat-tray").is_visible() and page.locator(".talk").bounding_box()["height"] == 46)
+    enter(page)
+    tool.click()
+    page.wait_for_function("document.querySelectorAll('.turn.agent:not(.wait)').length === 2", timeout=10000)
+    last = page.locator(".turn.user").last
+    t.check("글 없이 사진만 보내면 말풍선 없이 사진만 둔다", sent(server, "say")[-1]["text"] == "" and len(sent(server, "say")[-1]["photos"]) == 1 and last.locator(".shot").count() == 1 and last.locator(".said").count() == 0, sent(server, "say")[-1])
+    t.check("떠났다가 돌아오면 앞의 사진을 서버에서 받는다", soon(page, lambda: page.locator(".turn.user").first.locator(".shot img[src]").count() == 2) and len([1 for path, body in server.home_asked if body.get("do") == "photo"]) == 2)
+    t.shot(page, "photos-only")
+    file.set_input_files([picture((60, 60))] * 9)
+    t.check("여섯 장까지 붙인다", soon(page, lambda: page.locator(".shot[data-state=sent]").count() == 6) and plus.is_disabled() and page.evaluate("document.documentElement.scrollWidth <= innerWidth"), shots.count())
+    memory = stored(page)
+    t.check("사진은 기기에 남지 않는다", "data:image" not in memory and ids[0] not in memory, memory[:200])
     context.close()
 
 
@@ -3677,7 +3752,7 @@ def shelves(t: Bench) -> None:
     sheet.locator(".send").click()
     capture.settle(page)
     sent = [one for one in acts() if one["do"] == "send"]
-    t.check("사진을 먼저 보내고 장수를 말에 적는다", soon(page, lambda: len(said()) == 2) and said()[-1] == "읽고 싶은 책 모음에 넣어 줘: https://book.example.com/1 (사진 1장)" and len({one["photo"] for one in sent}) == 1 and "," not in sent[-1]["data"], said())
+    t.check("사진을 먼저 보내고 말에 붙인다", soon(page, lambda: len(said()) == 2) and said()[-1] == "읽고 싶은 책 모음에 넣어 줘: https://book.example.com/1" and server.chat.asked[-1].get("photos", server.chat.turns[-2]["photos"]) == [sent[-1]["photo"]] and len({one["photo"] for one in sent}) == 1 and "," not in sent[-1]["data"] and page.locator(".turn.user .shot img[src]").count() == 1, said())
     page.go_back(wait_until="networkidle")
     capture.settle(page)
     side("전체")
@@ -4434,8 +4509,10 @@ def body(t: Bench) -> None:
     context.close()
 
 
-def fit(t: Bench, width: int) -> None:
+def fit(t: Bench, width: int, only: str) -> None:
     for name, setup in (("owner", None), ("tight", tight), ("busy", lambda server: setattr(server, "home", fixtures.home_busy()))):
+        if name != only:
+            continue
         server, context, page = t.open(width=width, setup=setup)
         for button in page.locator(".home .more").all()[::-1]:
             button.click()
@@ -4668,15 +4745,9 @@ def device_again(t: Bench) -> None:
     context.close()
 
 
-def layout360(t: Bench) -> None:
-    fit(t, 360)
-
-
-def layout390(t: Bench) -> None:
-    fit(t, 390)
-
-
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_now, chat_go, chat_back, chat_dock, chat_stop, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_now, chat_go, chat_back, chat_dock, chat_photos, chat_stop, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body)}
+# 폭과 홈 값의 짝마다의 배치 시험. `layout360_tight`처럼 부른다.
+TESTS |= {f"layout{width}_{name}": lambda t, width=width, name=name: fit(t, width, name) for width in (360, 390) for name in ("owner", "tight", "busy")}
 
 
 def main() -> int:

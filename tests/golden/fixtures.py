@@ -530,7 +530,7 @@ class Talk:
         self.rev += 1
         talk = more.pop("talk", None) or next((turn["talk"] for turn in self.turns if turn["request"] == request), 1)
         self.titles.setdefault(talk, text[:24])
-        turn = {"id": 100 + len(self.turns), "rev": self.rev, "at": at or NOW.astimezone(KST).isoformat(), "who": who, "kind": kind, "text": text, "request": request, "changes": [], "links": [], "screen": None, "talk": talk, "unread": kind == "proposal", **more}
+        turn = {"id": 100 + len(self.turns), "rev": self.rev, "at": at or NOW.astimezone(KST).isoformat(), "who": who, "kind": kind, "text": text, "request": request, "changes": [], "links": [], "photos": [], "screen": None, "talk": talk, "unread": kind == "proposal", **more}
         self.turns.append(turn)
         return turn
 
@@ -627,7 +627,8 @@ class Talk:
                 run["stage"] = "done"
             return
         run["say"] = SAYS[self.script.pop(0)]
-        run["text"] = body.get("text") or run["say"]["heard"]
+        run["text"] = body.get("text") or ("" if body["kind"] == "say" else run["say"]["heard"])
+        run["photos"] = body.get("photos", [])
         if body["kind"] == "press":
             screen = self.screens[body["screen"]["id"]]["messages"][0]["createSurface"]["components"]
             pressed = next(part for part in screen if part["id"] == body["action"]["sourceComponentId"])
@@ -638,7 +639,7 @@ class Talk:
 
     def hear(self, run: dict) -> None:
         """사용자의 말을 적는다. 새 대화면 여기에서 만든다."""
-        run["talk"] = self.say("user", run["text"], run["id"], talk=run["talk"] or max(self.titles, default=0) + 1)["talk"]
+        run["talk"] = self.say("user", run["text"], run["id"], photos=run["photos"], talk=run["talk"] or max(self.titles, default=0) + 1)["talk"]
 
     def advance(self, run: dict) -> None:
         say = run["say"]

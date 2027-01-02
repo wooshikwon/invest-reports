@@ -5,7 +5,7 @@ import "./item-view.css";
 import { CHECK, assetText } from "./asset-view";
 import { dayText } from "./goal-figures";
 import { holding } from "./holding";
-import { develop } from "./home-view";
+import { develop } from "../shared/photo";
 import { homeAsk } from "../shared/account";
 import { regard } from "../shared/dock";
 import { keep, kept } from "../shared/keep";

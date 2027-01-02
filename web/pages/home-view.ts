@@ -10,7 +10,7 @@ import { weekday } from "../shared/format";
 import { homeHeld } from "../shared/homefeed";
 import { beat } from "../shared/live";
 import { slider, tabLine, toast } from "../shared/motion";
-import { shrink } from "../shared/photo";
+import { develop, forget, shrink } from "../shared/photo";
 import { roll } from "../shared/roll";
 import { descend, follow, key, life, taken, visit } from "../shared/route";
 import { scroller } from "../shared/scroller";
@@ -169,14 +169,6 @@ const detail = (given, { id, group, ids }, act) => {
 const detailOf = (data, e, act) => detail(data, { id: data.reviews.find((one) => one.entries.includes(e.id))?.id, group: e.group, ids: data.entries.filter((o) => (e.group ? o.group === e.group : o === e)).map((o) => o.id) }, act);
 // 날짜마다 하나인 메모. 거래에 붙이는 메모(`memos`)와 달리 홈 값의 `notes`에 있고, 사진의 내용은 따로 받는다.
 const PENCIL = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 3.2l2.2 2.2M3 13l.7-2.9 7.4-7.4a1.1 1.1 0 0 1 1.6 0l.6.6a1.1 1.1 0 0 1 0 1.6L5.9 12.3Z"/></svg>';
-// 받은 사진의 번호와 data 주소. 홈을 떠나면 비운다.
-const photos = new Map();
-const photo = (id) => {
-  if (!photos.has(id)) photos.set(id, homeAsk("/act", { action: "note", do: "photo", photo: id }).then(({ data }) => `data:image/jpeg;base64,${data}`).catch((error) => { photos.delete(id); throw error; }));
-  return photos.get(id);
-};
-// 사진 칸(`data-photo`가 있는 요소)에 사진을 받아 넣는다. 받지 못한 칸(`lost`)은 누르면 다시 받는다.
-export const develop = (box) => photo(box.dataset.photo).then((src) => { box.classList.remove("lost"); box.querySelector("img").src = src; }, () => box.classList.add("lost"));
 // 아이폰에서 받은 사진은 아래에 찍은 시각과 장소를 쓴다.
 const pictures = (list) => (list.length ? `<div class="photos">${list.map(({ id, time, place }) => `<div><button type="button" class="photo" data-photo="${id}" aria-label="사진 크게 보기"><img alt=""></button>${time ? `<small>${assetText([time, place].filter(Boolean).join(" "))}</small>` : ""}</div>`).join("")}</div>` : "");
 // 글과 사진을 적는 상자. 메모 상자(`noteSheet`)와 식사 상자(`meal-view.ts`)가 함께 쓴다. 적어 둔 기록(`record`)을 고치거나, 없으면 새로 적는다. `action`은 요청의 이름, `word`는 물음에 쓰는 기록의 이름이다.
@@ -500,7 +492,7 @@ export function homePage(page, feed) {
   beat(1, skyView, () => true, life.signal)();
   // 사진은 칸이 화면에 보일 때 받는다.
   const watch = new IntersectionObserver((seen) => seen.filter((one) => one.isIntersecting).forEach(({ target }) => { watch.unobserve(target); develop(target); }));
-  life.signal.addEventListener("abort", () => { watch.disconnect(); photos.clear(); }, { once: true });
+  life.signal.addEventListener("abort", () => { watch.disconnect(); forget(); }, { once: true });
   const shots = (node) => node.querySelectorAll("[data-photo]").forEach((box) => watch.observe(box));
   // 고른 날짜의 메모. 제목 오른쪽의 연필 단추로 쓰고 고친다. 메모가 그대로면 다시 그리지 않아 받은 사진이 깜빡이지 않는다.
   const noteList = () => {

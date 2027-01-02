@@ -56,15 +56,15 @@ export function chatPage(page, { signal, mode, id, state, talk, deny }) {
   signal.addEventListener("abort", () => { bar.style.top = ""; view.leave(); join(null); }, { once: true });
   document.addEventListener("visibilitychange", () => (document.hidden ? view.hide() : core.renew()), { signal });
   beat(1, core.renew, () => true, signal)();
-  join({ busy: core.busy, working: core.working, stop: core.stop, send: (text) => view.send(text), voice: () => turn("voice"), focus: () => jobs.close() });
+  join({ busy: core.busy, working: core.working, stop: core.stop, send: (text, photos) => view.send(text, photos), voice: () => turn("voice"), focus: () => jobs.close() });
   point(taken("about"));
   room();
   enter(mode, true);
   core.talk = talk;
-  const { ask } = history.state || {};
+  const { ask, photos = [] } = history.state || {};
   core.send({ kind: "open" }, { id, state }).then(() => {
     if (!ask || signal.aborted || core.busy()) return;
-    history.replaceState({ ...history.state, ask: undefined }, "");
-    core.send({ kind: "say", text: ask }, { text: ask });
+    history.replaceState({ ...history.state, ask: undefined, photos: undefined }, "");
+    core.send({ kind: "say", text: ask, photos }, { text: ask, photos });
   });
 }

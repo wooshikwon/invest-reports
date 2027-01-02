@@ -117,9 +117,11 @@ def context(browser, server, uid, dataset, clock=None, overlay=None):
     return page_context
 
 
-def leak(browser, server) -> bool:
+def leak(browser, server, only: str = "") -> bool:
     ok = True
     for name, (first, back, other, turn_to, uid, dataset) in SCREENS.items():
+        if only and name != only:
+            continue
         page_context = context(browser, server, uid, dataset)
         page_context.add_init_script(COUNT)
         page = page_context.new_page()
@@ -227,6 +229,7 @@ def main() -> int:
     parser.add_argument("test", choices=["leak", "beat"])
     parser.add_argument("--ref", required=True, help="앱 코드의 git 시점이나 폴더")
     parser.add_argument("--data", default="v0.8", help="리포트 자료 r/의 git 시점이나 폴더")
+    parser.add_argument("--screen", default="", choices=["", *SCREENS], help="leak로 볼 화면 하나. 없으면 모두")
     parser.add_argument("--every", type=int, default=1, help="앱의 LIVE_EVERY(분)")
     parser.add_argument("--minutes", type=int, default=3, help="보이는 동안과 숨긴 동안 각각 보낼 분")
     args = parser.parse_args()
@@ -237,7 +240,7 @@ def main() -> int:
         server = capture.Server(code, data)
         with sync_playwright() as p:
             browser = capture.launch(p)
-            ok = leak(browser, server) if args.test == "leak" else beat(browser, server, args.every, args.minutes)
+            ok = leak(browser, server, args.screen) if args.test == "leak" else beat(browser, server, args.every, args.minutes)
             browser.close()
     finally:
         for temp in temps:

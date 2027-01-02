@@ -12,14 +12,14 @@ import { figures } from "./outlook";
 import { ASSET, GOAL, HOME, LIFE } from "../shared/account";
 import { indexPick, latest, masthead, pageName, stick } from "../shared/chrome";
 import { marketed, relist } from "../shared/data";
-import { MARKET, lay as layNav, pageIcon, seen } from "../shared/dock";
+import { MARKET, lay as layNav, pageIcon } from "../shared/dock";
 import { keep, kept } from "../shared/keep";
 import { subscribe } from "../shared/live";
 import { atEdge, home, motion, settle, settleStart } from "../shared/motion";
 import { TURNED, key, life, news, opened, query, report, reshow, returned } from "../shared/route";
 import { reach, scroller } from "../shared/scroller";
 import { fold, notes, toneTags, trail } from "../shared/sections";
-import { feelPress, feelSlide } from "../shared/telegram";
+import { feelPress, feelSlide, tickable } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
 // 리포트 화면과 이슈 화면을 그린다. `body`는 `r/{키}/report.html`이고, `listing`은 `r/index.json`이다.
 // 리포트 화면과 이슈 화면은 `mount`로 그리고 `unmount`로 걷는다. 화면이 거는 손길과 받는 값은 수명(`life`)에 묶여 있고, `unmount`는 페이지를 여는 함수를 비운다.
@@ -119,10 +119,10 @@ function reportPage(body, listing, cards, history, given) {
   section("상세 이슈 해설", focus, query.get("at"), entry?.written, history);
   // 번호 이슈 뒤 항목의 번호는 `section`이 먼저 붙인다.
   report.querySelectorAll("h3").forEach(trail);
-  // 주소로 바로 연 이슈 화면과 종목 상세의 뒤로가기 단추나 세부 화면의 아이콘 줄(`route.ts` `rise`)로 연 리포트 화면(`land`)은 단추가 적은 페이지를
+  // 주소로 바로 연 이슈 화면과 종목 상세의 뒤로가기 단추로 연 리포트 화면(`land`)은 단추가 적은 페이지를
   // 맨 위부터 보여 준다. 그 밖에는 `history.state`에 적힌 페이지를 연다.
   const [landKey, landPage] = (sessionStorage.getItem("land") || "").split(" ");
-  const land = !focus && ["*", key].includes(landKey);
+  const land = !focus && landKey === key;
   if (land) sessionStorage.removeItem("land");
   if (!focus) {
     // 텔레그램 메시지의 단추(`opened`)로 처음 연 화면은 시장 페이지의 지수 탭을, 종목 뉴스 알림으로 열었으면(`news`) 뉴스 탭을 연다.
@@ -300,7 +300,6 @@ export function jump(pages, names) {
       lever.style.transition = "";
       if (page >= 0) wave(i);
       page = i;
-      seen(names[i]);
       pageName.textContent = names[i];
       // 홈과 목표, 라이프는 지수와 관계없는 페이지라 머리 상자에 지수 단추와 시세를 두지 않는다.
       masthead.classList.toggle("plain", [HOME, GOAL, LIFE].includes(names[i]));
@@ -323,10 +322,13 @@ export function jump(pages, names) {
     if (i === page) { wave(i); scroller.scrollTo({ top: 0, behavior: "smooth" }); }
     else open(i);
   };
+  // 끌던 손을 뗀 뒤 이만큼(ms) 안에 오는 클릭은 끌기에 딸린 것으로 본다.
+  const AFTER = 80;
   let drag = null, dragged = false;
   const buttons = names.map((name, i) => {
     const button = nav.appendChild(Object.assign(document.createElement("button"), { type: "button" }));
     button.innerHTML = pageIcon(name);
+    tickable(button);
     button.addEventListener("click", () => { if (dragged) dragged = false; else press(i); });
     return button;
   });
@@ -355,7 +357,7 @@ export function jump(pages, names) {
     if (event.type === "pointercancel") { light(page); lever.style.transform = `translateX(${buttons[page].offsetLeft}px)`; return; }
     // 손을 뗀 자리에서 클릭이 이어지면 그 클릭은 버리고, 이어지지 않으면 다음 손길까지 기다리지 않게 바로 푼다.
     dragged = true;
-    setTimeout(() => { dragged = false; }, 0);
+    setTimeout(() => { dragged = false; }, AFTER);
     if (on === page) lever.style.transform = `translateX(${buttons[page].offsetLeft}px)`;
     else { feelPress(); open(on); }
   };
