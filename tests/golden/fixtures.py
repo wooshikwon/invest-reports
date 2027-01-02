@@ -763,6 +763,19 @@ def shelf_act(kept: dict, asked: dict) -> dict:
     return {"photos": {id: photo(id) for id in asked["ids"]}} if asked["do"] == "thumbs" else {"photo": asked["photo"]}
 
 
+# 문서에 붙인 두 쪽짜리 파일. 원본은 두 조각으로 나누어 받는다.
+FILE, ORIGINAL = "00000000-0000-4000-8000-0000000000f1", [b"%PDF-1.4 ", b"made up"]
+
+
+def file_act(asked: dict) -> dict:
+    """파일 요청 하나의 답."""
+    if asked["do"] == "original":
+        return {"data": base64.b64encode(ORIGINAL[asked["n"] - 1]).decode(), "parts": len(ORIGINAL), "type": "application/pdf"}
+    out = io.BytesIO()
+    Image.new("RGB", (210, 297), ("white", "lightblue")[asked["n"] - 1]).save(out, "WEBP")
+    return {"data": base64.b64encode(out.getvalue()).decode(), "pages": 2}
+
+
 def goal_docs() -> dict:
     """여행 목표의 문서와 장소, 고를 자리. 이름과 값, 좌표는 모두 지어낸 값이다. 문서마다 부품 열 가지가 한 번 이상 있다."""
     def spot(name, at=None, **more):
@@ -781,7 +794,7 @@ def goal_docs() -> dict:
         {"id": 13, "name": "교통과 숙소", "icon": "plane", "lead": "배편은 정했고 숙소는 아직이에요", "ask": "숙소 미정", "parts": [
             {"kind": "trips", "trips": [{"no": "1편", "date": "2027-01-10", "from": "시험항", "leave": "08:00", "to": "섬 선착장", "arrive": "10:00", "note": "같은 날 오전에 닿아요", "seat": "일반석", "state": "예약함"}]},
             {"kind": "notes", "title": "확인할 것", "items": [{"name": "숙소", "text": "예약한 기록을 찾지 못했어요."}]},
-            {"kind": "rows", "title": "섬 안에서 움직이기", "foot": "값은 바뀔 수 있어요", "items": [{"name": "택시", "text": "선착장에서 20분", "value": "2만 원", "url": "https://example.com/taxi"}, {"name": "버스", "value": "1천 원"}]}]},
+            {"kind": "rows", "title": "섬 안에서 움직이기", "foot": "값은 바뀔 수 있어요", "items": [{"name": "택시", "text": "선착장에서 20분", "value": "2만 원", "url": "https://example.com/taxi"}, {"name": "버스", "value": "1천 원"}, {"name": "배표", "text": "두 사람", "value": "AB12", "file": FILE}]}]},
         {"id": 14, "name": "식비", "icon": "coin", "parts": [{"kind": "budget", "limit": 200000, "unit": "USD", "rate": 1000, "days": [{"date": "2027-01-10", "rows": [{"when": "저녁", "slot": 31}]}, {"date": "2027-01-11", "rows": [{"when": "점심", "spot": 26}, {"when": "간식", "name": "귤과 차", "cost": 10}]}]}]},
         {"id": 15, "name": "준비물", "icon": "bag", "lead": "전날 밤에 챙겨요", "state": "절반 챙김", "parts": [{"kind": "checks", "items": [{"name": "여권", "done": True}, {"name": "우산"}]}, {"kind": "choice", "slot": 31, "title": "저녁 견주기"},
             {"kind": "text", "title": "섬 이야기", "text": "섬은 **바람**이 세요.\n- 겉옷을 챙겨요\n- 모자는 끈이 있어야 해요"}, {"kind": "sheet", "title": "기온", "html": "<p>낮 12도</p>", "height": 120, "description": "낮 기온"}]}]}

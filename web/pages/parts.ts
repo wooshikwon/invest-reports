@@ -6,6 +6,7 @@ import { dayText } from "./goal-figures";
 import { seoulToday } from "./home-view";
 import { mapView } from "./map";
 import { weekday } from "../shared/format";
+import { descend } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 // 문서의 부품. 목표의 문서(`doc-view.ts`)와 대화의 화면이 함께 쓴다. 부품의 칸은 claude-svr의 home-agent(`pages.py` `PARTS`)가 정하고 검사한다.
 // 장소(`spots`)와 고를 자리(`slots`)는 번호로 가리킨다. 자리에서 다른 장소를 고르면 그 자리를 쓰는 부품이 모두 바뀐다. 예약한 수와 합계처럼 셀 수 있는 값은 이 파일이 센다.
@@ -80,7 +81,7 @@ const DRAW = {
   },
   trips: (part) => titled(part) + part.trips.map((one) => `<div class="trip" data-block="${text(one.no)}"><div class="side"><span>${join(dayText(one.date), text(one.no))}</span>${one.state ? `<span class="mark ok">${text(one.state)}</span>` : ""}</div><div class="leg"><div><b>${one.leave}</b><span>${text(one.from)}</span></div>${PLANE}<div><b>${one.arrive}</b><span>${text(one.to)}</span></div></div>${[one.note, one.seat].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}</div>`).join(""),
   notes: (part) => titled(part) + part.items.map(({ name, text: words }) => `<div class="care" data-block="${text(name)}">${NOTE}<div><b>${text(name)}</b><p>${text(words)}</p></div></div>`).join(""),
-  rows: (part) => `${titled(part)}<div class="sheet-box" data-block="${text(part.title || "목록")}">${part.items.map(({ name, text: words, value, url }) => `<div class="row"><div><strong>${url ? `<a href="${text(url)}">${text(name)}</a>` : text(name)}</strong>${words ? `<small>${text(words)}</small>` : ""}</div><span>${text(value)}</span></div>`).join("")}</div>${part.foot ? `<p class="meta foot">${text(part.foot)}</p>` : ""}`,
+  rows: (part) => `${titled(part)}<div class="sheet-box" data-block="${text(part.title || "목록")}">${part.items.map(({ name, text: words, value, url, file }) => file ? `<button type="button" class="row" data-file="${text(file)}"><div><strong>${text(name)}</strong>${words ? `<small>${text(words)}</small>` : ""}</div><span>${text(value)}${CARET}</span></button>` : `<div class="row"><div><strong>${url ? `<a href="${text(url)}">${text(name)}</a>` : text(name)}</strong>${words ? `<small>${text(words)}</small>` : ""}</div><span>${text(value)}</span></div>`).join("")}</div>${part.foot ? `<p class="meta foot">${text(part.foot)}</p>` : ""}`,
   budget: (part, given, view, acts) => {
     const { sum, rest } = budgetSum(part, given), rate = part.rate ?? 1, total = (day) => day.rows.reduce((some, row) => some + costOf(given, row), 0);
     return `${lead(rest >= 0 ? `한도까지 ${won(rest)} 남아요` : `한도를 ${won(-rest)} 넘어요`, given)}<div data-block="합계"><p class="total"><b>${won(sum)}</b> <small>/ ${won(part.limit)}</small></p><div class="share">${part.days.map((day) => `<i style="width: ${total(day) * rate / Math.max(part.limit, sum) * 100}%"></i>`).join("")}</div></div>`
@@ -144,11 +145,12 @@ export function partView(box, part, given, acts = {}) {
   const point = () => map?.focus(located().findIndex((one) => one.n === view.at));
   const wait = (done) => { node.inert = true; return Promise.resolve(done).finally(() => { node.inert = false; }); };
   node.addEventListener("click", (event) => {
-    const hit = (name) => event.target.closest(name), link = hit("a"), day = hit("[data-day]"), face = hit(".face"), slot = hit("[data-slot]"), pick = hit("[data-pick]"), only = hit("[data-only]"), check = hit("[data-check]");
+    const hit = (name) => event.target.closest(name), link = hit("a"), day = hit("[data-day]"), face = hit(".face"), slot = hit("[data-slot]"), pick = hit("[data-pick]"), only = hit("[data-only]"), check = hit("[data-check]"), file = hit("[data-file]");
     if (hit(".map")) return;
     if (link) { event.preventDefault(); return open(link.href); }
-    if (!(day || face || slot || pick || only || check)) return;
+    if (!(day || face || slot || pick || only || check || file)) return;
     feelPress();
+    if (file) return descend({ file: file.dataset.file });
     if (check) { const n = +check.dataset.check, { name, done } = held.items[n]; return wait(acts.tick(n, name, !done)); }
     if (pick) {
       const [at, spot] = pick.dataset.pick.split(":").map(Number), same = known.slots[at].pick === spot;

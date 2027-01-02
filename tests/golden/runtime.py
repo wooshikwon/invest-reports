@@ -86,6 +86,7 @@ SCREENS = {
     "links": (f"?r={fixtures.BASE_KEY}&links=1", f"?r={fixtures.BASE_KEY}&links=1", OTHER, None, 1, "base"),
     "doc": (f"?r={fixtures.BASE_KEY}&doc=11", f"?r={fixtures.BASE_KEY}&doc=11", f"?r={fixtures.BASE_KEY}&doc=12", None, 1, "base"),
     "item": (f"?r={fixtures.BASE_KEY}&item=1", f"?r={fixtures.BASE_KEY}&item=1", f"?r={fixtures.BASE_KEY}&item=3", None, 1, "base"),
+    "file": (f"?r={fixtures.BASE_KEY}&file={fixtures.FILE}", f"?r={fixtures.BASE_KEY}&file={fixtures.FILE}", OTHER, None, 1, "base"),
     "chat": (f"?r={fixtures.BASE_KEY}&chat=1", f"?r={fixtures.BASE_KEY}&chat=1", OTHER, None, 1, "base"),
     "stock": (f"?r={fixtures.BASE_KEY}&stock=NVDA", f"?r={fixtures.BASE_KEY}&stock=NVDA", f"?r={fixtures.BASE_KEY}&stock=NVDA", None, 1, "base"),
     "trades": (f"?r={fixtures.BASE_KEY}&trades=nasdaq", f"?r={fixtures.BASE_KEY}&trades=nasdaq", f"?r={fixtures.BASE_KEY}&trades=nasdaq", None, 1, "base"),

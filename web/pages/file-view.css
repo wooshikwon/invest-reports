@@ -1,0 +1,11 @@
+/* 문서에 붙인 파일의 화면. 제목 띠와 아래 여백은 목표의 문서와 같다(`doc-view.css`). 쪽 그림은 화면 폭을 채우고, 누르면 크게 본다. */
+.file-page .file-pages { display: grid; gap: 10px; margin: 12px calc(-1 * var(--gutter)) 0; }
+.file-page .sheet { background: #fff; }
+.file-page .sheet img { display: block; width: 100%; margin: 0; border-radius: 0; cursor: zoom-in; }
+.file-page .sheet:is(.wait, .lost) { display: grid; place-content: center; justify-items: center; gap: 12px; aspect-ratio: 210 / 297; background: rgba(255, 255, 255, .05); color: var(--hint); font-size: 14px; }
+.file-page .sheet p { margin: 0; }
+.file-page .sheet button { min-height: 44px; padding: 0 18px; border-radius: 12px; background: rgba(255, 255, 255, .08); color: var(--text); font-size: 14px; font-weight: 600; }
+.file-share { position: fixed; z-index: 5; right: var(--gutter); bottom: calc(20px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 18px 0 15px; border: 0; border-radius: 24px; background: #f2f2f4; color: #171719; font: inherit; font-size: 15px; font-weight: 700; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); cursor: pointer; }
+.file-share[hidden] { display: none; }
+.file-share:disabled { opacity: .6; }
+.file-share svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }

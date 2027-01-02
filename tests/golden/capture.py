@@ -87,6 +87,7 @@ class Server:
         self.news_down = False
         self.moves = fixtures.moves()
         self.news_asked = []
+        self.files_down = False
         self.home, self.links, self.home_status, self.home_asked, self.kinds = fixtures.home(), fixtures.links(), None, [], [dict(kind) for kind in fixtures.KINDS]
         self.chat, self.device = fixtures.Talk(), fixtures.Device()
 
@@ -157,6 +158,9 @@ class Server:
                     return route.fulfill(status=self.home_status or 200, body=json.dumps({"data": fixtures.photo(body["photo"])}), headers=JSON_HEAD)
                 if path == "/act" and body.get("action") == "shelf":
                     return route.fulfill(status=self.home_status or 200, body=json.dumps(fixtures.shelf_act(self.home, body)), headers=JSON_HEAD)
+                if path == "/act" and body.get("action") == "file":
+                    found = body["id"] == fixtures.FILE and not self.files_down
+                    return route.fulfill(status=self.home_status or (200 if found else 500 if self.files_down else 404), body=json.dumps(fixtures.file_act(body) if found else {"error": "no such file"}), headers=JSON_HEAD)
                 if path == "/act" and body.get("do") == "ways":
                     return route.fulfill(status=self.home_status or 200, body=json.dumps({"ways": {"21-22": [[126.5, 33.5], [126.51, 33.503], [126.52, 33.51]]}, "more": False}), headers=JSON_HEAD)
                 if path == "/act":

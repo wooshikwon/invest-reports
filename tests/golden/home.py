@@ -3259,6 +3259,38 @@ def docs_made(t: Bench) -> None:
     context.close()
 
 
+def docs_files(t: Bench) -> None:
+    """문서의 줄에서 여는 파일 화면."""
+    server, context, page = t.open()
+    asked = lambda: [(body["do"], body["n"]) for path, body in server.home_asked if path == "/act" and body.get("action") == "file"]
+    page.evaluate("() => { navigator.canShare = () => true; navigator.share = async ({ files: [file] }) => { window.__shared = [file.name, file.type, await file.text()]; }; }")
+    capture.turn(page, "목표")
+    page.locator(".goals .name-tabs button", has_text="섬 여행").click()
+    capture.settle(page)
+    page.locator('.goal[data-goal="1"] .goal-docs button', has_text="교통과 숙소").click()
+    capture.settle(page)
+    page.locator(".row[data-file]").click()
+    t.check("줄을 누르면 앱 안에서 모든 쪽을 차례로 보인다", soon(page, lambda: page.locator(".file-page .sheet img").count() == 2) and asked()[:2] == [("page", 1), ("page", 2)], asked())
+    t.check("제목은 그 줄의 이름이고 주소에는 번호만 있다", page.locator("#issue-bar").inner_text() == "섬 안에서 움직이기 배표" and page.url.endswith(f"file={fixtures.FILE}"), page.url)
+    t.check("쪽은 화면 폭을 채운다", page.evaluate("document.querySelector('.file-page .sheet img').getBoundingClientRect().width") == 390)
+    t.shot(page, "doc-file-390")
+    page.locator(".file-page .sheet img").first.click()
+    t.check("쪽을 누르면 크게 본다", page.locator(".viewer img").count() == 1)
+    page.locator(".viewer").click()
+    page.locator(".file-share").click()
+    t.check("원본은 조각을 이어 이름과 함께 공유 창에 건넨다", soon(page, lambda: page.evaluate("window.__shared")) and page.evaluate("window.__shared") == ["섬 안에서 움직이기 배표.pdf", "application/pdf", "%PDF-1.4 made up"], page.evaluate("window.__shared"))
+    page.locator("button.back").click()
+    capture.settle(page)
+    t.check("돌아오면 보던 문서다", "doc=13" in page.url and page.locator(".row[data-file]").is_visible(), page.url)
+    server.files_down = True
+    page.locator(".row[data-file]").click()
+    t.check("받지 못하면 다시 시도할 수 있다", soon(page, lambda: page.locator(".sheet.lost").count() == 1) and "1쪽을 불러오지 못했어요." in page.locator(".sheet.lost").inner_text())
+    server.files_down = False
+    page.locator("[data-again]").click()
+    t.check("다시 시도하면 모든 쪽을 받는다", soon(page, lambda: page.locator(".file-page .sheet img").count() == 2))
+    context.close()
+
+
 def docs(t: Bench) -> None:
     """목표의 문서 화면. 지도 그림은 바깥 서버에서 받으므로 여기서는 받지 못한 모습만 본다."""
     server, context, page = t.open(setup=lambda server: server.chat.script.extend(["plain", "plain"]))
@@ -3314,7 +3346,7 @@ def docs(t: Bench) -> None:
     capture.settle(page)
     t.check("새 값을 받아도 보던 날짜를 지킨다", flat(".lead") == ["비가 오면 쉬어요"], flat(".lead"))
     tab("교통과 숙소")
-    t.check("교통편과 확인할 것, 목록", flat(".doc-head .lead") == ["배편은 정했고 숙소는 아직이에요"] and flat(".trip .leg b") == ["08:00", "10:00"] and flat(".care b") == ["숙소"] and flat(".row") == ["택시 선착장에서 20분 2만 원", "버스 1천 원"], (flat(".trip"), flat(".care"), flat(".row")))
+    t.check("교통편과 확인할 것, 목록", flat(".doc-head .lead") == ["배편은 정했고 숙소는 아직이에요"] and flat(".trip .leg b") == ["08:00", "10:00"] and flat(".care b") == ["숙소"] and flat(".row") == ["택시 선착장에서 20분 2만 원", "버스 1천 원", "배표 두 사람 AB12"], (flat(".trip"), flat(".care"), flat(".row")))
     t.shot(page, "doc-trips-390", True)
     tab("준비물")
     page.locator(".check-row", has_text="우산").click()
@@ -4474,7 +4506,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_now, chat_go, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_made, shelves, frame, living, moving, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_now, chat_go, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:

@@ -80,6 +80,9 @@
 .part .row a { color: inherit; text-decoration-color: var(--dim); text-underline-offset: 3px; }
 .part .row small, .part .row span { color: var(--hint); font-size: 13px; }
 .part .row span { flex: none; max-width: 45%; text-align: right; }
+.part button.row { align-items: center; width: 100%; }
+.part button.row span { display: flex; align-items: center; gap: 6px; }
+.part button.row svg { flex: none; transform: rotate(-90deg); }
 .part .total { margin: 16px 0 10px; line-height: 1.3; }
 .part .total b { font-size: 28px; font-weight: 800; }
 .part .total small { color: var(--hint); font-size: 15px; }
