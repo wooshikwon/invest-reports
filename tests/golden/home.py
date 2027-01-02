@@ -768,12 +768,19 @@ def briefing(t: Bench) -> None:
     lit = lambda: "new" in dot.get_attribute("class").split()
     t.check("편 카드에는 점이 없다", dot.count() == 0)
     page.emulate_media(reduced_motion="no-preference")
-    # 카드의 폭을 움직임이 끝날 때까지 프레임마다 잰다.
-    trace = "(selector) => new Promise((done) => { const seen = [], begun = performance.now(), look = () => { const node = document.querySelector(selector); if (node) seen.push(Math.round(node.getBoundingClientRect().width)); if (performance.now() - begun < 600) requestAnimationFrame(look); else done(seen); }; document.querySelector(selector.includes('leaving') ? '.home-brief h3 button' : '.brief-dot').click(); requestAnimationFrame(look); })"
+    # 카드의 움직임을 멈추고 아홉 곳으로 옮기며 폭을 잰 뒤, 끝까지 움직이게 한다.
+    trace = """async (selector) => { document.querySelector(selector.includes('leaving') ? '.home-brief h3 button' : '.brief-dot').click();
+      const node = document.querySelector(selector), [move] = node.getAnimations(), { duration } = move.effect.getTiming();
+      move.pause();
+      const seen = [0, 1, 2, 3, 4, 5, 6, 7, 7.99].map((n) => { move.currentTime = duration * n / 8; return Math.round(node.getBoundingClientRect().width); });
+      move.play();
+      await move.finished;
+      await new Promise(requestAnimationFrame);
+      return seen; }"""
     sizes = page.evaluate(trace, "body > .brief.leaving")
-    t.check("접으면 카드가 점으로 줄어들고 사라진다", len(sizes) > 5 and sizes == sorted(sizes, reverse=True) and sizes[0] > 250 and sizes[-1] < 60 and page.locator("body > .brief").count() == 0, sizes)
+    t.check("접으면 카드가 점으로 줄어들고 사라진다", sizes == sorted(sizes, reverse=True) and sizes[0] > 250 and sizes[-1] < 60 and page.locator("body > .brief").count() == 0, sizes)
     sizes = page.evaluate(trace, ".home-brief .brief")
-    t.check("점을 누르면 카드가 점에서 커진다", len(sizes) > 5 and sizes == sorted(sizes) and sizes[0] < 150 and sizes[-1] > 300, sizes)
+    t.check("점을 누르면 카드가 점에서 커진다", sizes == sorted(sizes) and sizes[0] < 150 and sizes[-1] > 300, sizes)
     page.evaluate("document.querySelector('.home-brief h3 button').click()")
     page.wait_for_timeout(130)
     t.shot(page, "briefing-folding-390")
