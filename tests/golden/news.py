@@ -303,7 +303,8 @@ def main() -> int:
         title = page.locator("h2[data-title='이벤트 캘린더']").bounding_box()
         day = "() => [...document.querySelectorAll('.days .strip button')].findIndex((b) => b.classList.contains('on'))"
         first = page.evaluate(day)
-        swipe(page, -160, y=title["y"] + title["height"] + 150)
+        # 날짜 상자의 절반 넘게 밀어, 미는 빠르기와 상관없이 넘어가게 한다.
+        swipe(page, -240, y=title["y"] + title["height"] + 150)
         capture.settle(page, 600)
         moved = page.evaluate(day)
         check("이벤트 캘린더의 날짜 상자에서 밀면 날짜를 넘기고 탭과 카드는 그대로다", moved != first and page.evaluate(BAR)["tab"] == "지수" and page.evaluate(cards) == 2, [first, moved, page.evaluate(BAR)])

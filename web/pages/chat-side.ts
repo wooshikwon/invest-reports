@@ -136,7 +136,6 @@ export function sidebar(page, bar, core, signal, view, back, jobs) {
     drag = null;
     if (leave) {
       if (event.type !== "pointerup" || dx <= BACK || dx <= 1.5 * Math.abs(dy)) return;
-      // 뒤로가기 단추도 `page` 안에 있으므로, 아래의 누르기 막기를 먼저 푼다.
       moved = false;
       return back.click();
     }

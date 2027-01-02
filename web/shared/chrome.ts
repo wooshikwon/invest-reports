@@ -1,11 +1,11 @@
 // @ts-nocheck
 import { reportText } from "./data";
+import { own } from "./dock";
 import { keep } from "./keep";
 import { motion } from "./motion";
 import { depth, descend, key, life, reshow } from "./route";
 import { scroller } from "./scroller";
 import { feelPress, tg } from "./telegram";
-import { chatMode, wake } from "./voice";
 // 머리 상자가 화면 위에 붙어 있으면 `stuck`을 달고, 위쪽 높이의 유리(`#top-glass`)에 `off`를 달아 감춘다. 문서 맨 위에서는 달지 않는다.
 // 붙었는지는 머리 상자 바로 위의 빈 띠(`#berth`)의 아래 끝이 머리 상자가 붙는 높이보다 위로 올라갔는지로 정한다. iOS는 코드가 화면을 옮긴 직후 붙는 상자의 위치를 옮기기 전 화면 기준으로 알려 주므로 머리 상자의 위치로 정하지 않는다.
 export const masthead = document.getElementById("masthead");
@@ -137,35 +137,28 @@ export function indexPick(listing) {
   scroller.addEventListener("scroll", () => menu.hidden || close(), { passive: true, signal });
   setTimeout(() => signal.aborted || reportText(target).catch(() => {}), 1500);
 }
-// 본인 화면은 머리 상자의 지수 단추 오른쪽에 대화 단추와 연결 단추, 알림 단추를 차례로 단다. 누르면 대화 화면(`?chat=1`, `pages/chat.ts`), 연결된 서버 화면(`?links=1`, `pages/links.ts`), 알림 화면(`?alerts=1`, `pages/alerts.ts`)을 연다.
-// 본인 계정인지는 홈 페이지와 함께 정하므로, 홈을 넣고 뺄 때 `on`으로 세 단추도 달고 뗀다(`pages/home.ts`). 대화를 음성 모드로 여는 때는 누른 자리에서 소리를 켠다(`wake`).
+// 본인 화면은 머리 상자의 지수 단추 오른쪽에 연결 단추와 알림 단추를 차례로 달고, 화면 아래에 대화의 입력 칸(`dock.ts`)을 둔다. 단추를 누르면 연결된 서버 화면(`?links=1`, `pages/links.ts`), 알림 화면(`?alerts=1`, `pages/alerts.ts`)을 연다.
+// 본인 계정인지는 홈 페이지와 함께 정하므로, 홈을 넣고 뺄 때 `on`으로 함께 달고 뗀다(`pages/home.ts`).
 const OWN = [
-  ["chat", "chat-button", "대화", '<path d="M10 1.7c.8 5.2 3.1 7.5 8.3 8.3-5.2.8-7.5 3.1-8.3 8.3-.8-5.2-3.1-7.5-8.3-8.3 5.2-.8 7.5-3.1 8.3-8.3Z"/>', () => { if (chatMode() === "voice") wake(); }],
-  ["links", "link-button", "연결된 서버", '<circle cx="4.6" cy="10" r="2.4"/><circle cx="15.4" cy="4.9" r="2.4"/><circle cx="15.4" cy="15.1" r="2.4"/><path d="M7 10h1.4a4.9 4.9 0 0 0 3.8-1.8l1.6-2M8.4 10a4.9 4.9 0 0 1 3.8 1.8l1.6 2"/>', () => {}],
-  ["alerts", "alert-bell", "알림", '<path d="M10 2.6a5 5 0 0 0-5 5v3.2L3.6 13.6h12.8L15 10.8V7.6a5 5 0 0 0-5-5Z"/><path d="M8 16.2a2.1 2.1 0 0 0 4 0" stroke-linecap="round"/>', () => {}],
+  ["links", "link-button", "연결된 서버", '<circle cx="4.6" cy="10" r="2.4"/><circle cx="15.4" cy="4.9" r="2.4"/><circle cx="15.4" cy="15.1" r="2.4"/><path d="M7 10h1.4a4.9 4.9 0 0 0 3.8-1.8l1.6-2M8.4 10a4.9 4.9 0 0 1 3.8 1.8l1.6 2"/>'],
+  ["alerts", "alert-bell", "알림", '<path d="M10 2.6a5 5 0 0 0-5 5v3.2L3.6 13.6h12.8L15 10.8V7.6a5 5 0 0 0-5-5Z"/><path d="M8 16.2a2.1 2.1 0 0 0 4 0" stroke-linecap="round"/>'],
 ];
 export function ownButtons(on) {
-  masthead.querySelectorAll(".chat-button, .link-button, .alert-bell").forEach((node) => node.remove());
+  masthead.querySelectorAll(".link-button, .alert-bell").forEach((node) => node.remove());
   masthead.classList.toggle("own", on);
+  own(on);
   if (!on) return;
-  OWN.forEach(([name, kind, label, figure, press]) => {
+  OWN.forEach(([name, kind, label, figure]) => {
     const button = Object.assign(document.createElement("button"), { type: "button", className: kind,
       innerHTML: `<svg viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">${figure}</g></svg>` });
     button.setAttribute("aria-label", label);
     masthead.append(button);
     button.addEventListener("click", () => {
       feelPress();
-      press();
       descend({ [name]: "1" });
     });
   });
 }
-// 읽지 않은 제안이 있으면(`unread`) 대화 단추에 알림 단추와 같은 빨간 점을 붙인다.
-export const unreadDot = (unread) => {
-  const button = masthead.querySelector(".chat-button");
-  button?.classList.toggle("new", unread > 0);
-  button?.setAttribute("aria-label", unread > 0 ? "대화, 읽지 않은 제안 있음" : "대화");
-};
 // 홈 서버와 끊기면(`cut`) 연결 단추에 빨간 점을 단다.
 export function linkMark(cut) {
   const button = masthead.querySelector(".link-button");

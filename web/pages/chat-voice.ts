@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { orb } from "./chat-orb";
 import { changed, el, sources } from "./chat-screen";
+import { pointed } from "../shared/dock";
 import { GLIDE, motion } from "../shared/motion";
 import { feelPress, feelSlide } from "../shared/telegram";
 import { closeMic, level, listen, openMic, quiet, speak, wake } from "../shared/voice";
@@ -8,7 +9,7 @@ import { closeMic, level, listen, openMic, quiet, speak, wake } from "../shared/
 // 듣는 상태에서는 마이크(`mic`)도 보인다. 마이크가 켜져 말할 수 있으면 `ready`, 말소리가 들리면 `talk`이고, 다 듣고 글로 옮기는 동안에는 비어 있다. 대화를 열거나 마이크를 켜는 동안(`open`)에는 아직 말할 수 없다.
 // 화면이 없으면 원을 가운데 크게 두고 그 아래에 글을 쓴다. 화면을 보는 동안에는 원이 아래 줄로 내려가고, 글은 화면과 아래 줄 사이에 쓴다.
 // 넘기는 화면은 왼쪽부터 새것이다. 새 화면은 왼쪽에서 들어오고 보던 화면은 오른쪽으로 나간다. 이 화면을 연 뒤 띄운 화면이 없는 동안에는 원을 맨 왼쪽 자리로 세어, 지난 화면에서 되돌아올 수 있다.
-const NOW = { open: "준비하고 있어요", rest: "눌러서 말하기", ready: "지금 말씀하세요", talk: "듣고 있어요", hear: "받아 적고 있어요", think: "작업하고 있어요", speak: "말하고 있어요" };
+const NOW = { open: "준비하고 있어요", rest: "눌러서 말하기", ready: "지금 말씀하세요", talk: "듣고 있어요", hear: "받아 적고 있어요", think: "작업하고 있어요. 누르면 멈춰요", speak: "말하고 있어요" };
 const PRESS = { ready: ". 누르면 보내요", talk: ". 누르면 보내요", speak: ". 누르면 멈추고 들어요" };
 const KEYS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h18V18H3zM6.5 10h.2M10.1 10h.2M13.7 10h.2M17.3 10h.2M6.5 14.3h.2M9.5 14.3h5M17.3 14.3h.2"/></svg>';
 const TROUBLE = {
@@ -28,7 +29,7 @@ const SLOP = 8, FAR = .25, FAST = .4;
 
 export function voiceMode(core, page, signal, turn) {
   const deck = el("div", "chat-screens"), dots = el("div", "chat-dots"), words = el("div", "chat-words"), now = el("p", "chat-now"), light = orb(level), ball = light.node;
-  const box = el("div", "chat-voice"), keys = el("button", "chat-tool", { type: "button", innerHTML: KEYS });
+  const box = el("div", "chat-voice"), keys = el("button", "chat-keys", { type: "button", innerHTML: KEYS });
   words.setAttribute("aria-live", "polite");
   keys.setAttribute("aria-label", "글로 대화하기");
   keys.addEventListener("click", turn);
@@ -70,7 +71,7 @@ export function voiceMode(core, page, signal, turn) {
       if (!sound) return set("rest");
       set("hear");
       const data = await base64(sound);
-      if (mine === step) core.send({ kind: "hear", data, screen: seen === null ? null : core.shown(seen) });
+      if (mine === step) core.send({ kind: "hear", data, about: pointed(), screen: seen === null ? null : core.shown(seen) });
     } catch (error) {
       if (mine !== step) return;
       starting = -1;
@@ -87,6 +88,7 @@ export function voiceMode(core, page, signal, turn) {
     hear();
   };
   ball.addEventListener("click", () => {
+    if (phase === "think" && core.working() === true) { feelPress(); return core.stop(); }
     if (sent() || starting === step) return;
     feelPress();
     if (phase === "hear") ear.send(); else tap();
@@ -171,7 +173,7 @@ export function voiceMode(core, page, signal, turn) {
   const spare = (dx) => beside(dx) === undefined;
   page.addEventListener("pointerdown", (event) => {
     moved = false;
-    drag = on && event.isPrimary && !event.target.closest("input, textarea, .chat-row") && (seen === null || event.target.closest(".chat-screens")) ? { x: event.clientX, y: event.clientY, at: performance.now(), dx: 0 } : null;
+    drag = on && event.isPrimary && !event.target.closest("input, textarea") && (seen === null || event.target.closest(".chat-screens")) ? { x: event.clientX, y: event.clientY, at: performance.now(), dx: 0 } : null;
   }, { signal });
   page.addEventListener("pointermove", (event) => {
     if (!drag) return;
@@ -229,7 +231,7 @@ export function voiceMode(core, page, signal, turn) {
   set("open");
   signal.addEventListener("abort", light.rest, { once: true });
   return {
-    voice: true, nodes: [box, ball], tools: [el("span"), keys], draw, spare,
+    voice: true, nodes: [box, ball], tools: [el("span", "gap"), keys], draw, spare,
     // 대화를 열면 마이크 허용을 묻고 바로 끈 뒤, 대화를 여는 요청이 끝나면 다시 켜서 듣는다. 글 모드에서 바꿨으면 바로 듣는다.
     enter: (first) => {
       on = true;

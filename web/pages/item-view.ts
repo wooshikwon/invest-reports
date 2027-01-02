@@ -2,12 +2,12 @@
 import "./doc-view.css";
 import "./parts.css";
 import "./item-view.css";
-import { askSheet } from "./ask-sheet";
 import { CHECK, assetText } from "./asset-view";
-import { fixing } from "./fixing";
 import { dayText } from "./goal-figures";
+import { holding } from "./holding";
 import { develop } from "./home-view";
 import { homeAsk } from "../shared/account";
+import { regard } from "../shared/dock";
 import { keep, kept } from "../shared/keep";
 import { feelPress } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
@@ -33,8 +33,8 @@ export function itemPage(page, feed, id, signal) {
   // `item`은 받은 항목, `shelf`는 그 항목의 모음, `sign`은 받은 내용의 표식이다.
   let item = null, shelf = null, sign = "", failed = false, busy = false, { serves = 0, done = [], at = 0 } = kept(USED)?.[id] ?? {};
   if (now - at > STALE) done = [];
-  const fix = fixing(page, body, (part) => askSheet({ title: "어떻게 고칠까요?", quote: `${item.name} › ${part}`, placeholder: "바꾸고 싶은 점을 적어 주세요", hints: part === "소개" ? ["더 짧게", "꼬리표를 바꿔 줘", "사진을 빼 줘", "모음에서 지워 줘"] : ["더 짧게", "원본을 다시 확인해 줘", "틀린 곳이 있어"], told: (text) => `${shelf.name} 모음의 ${item.name} 가운데 ${part}: ${text}` }));
-  page.replaceChildren(body, fix.node);
+  const close = holding(body, (part) => ({ label: `${item.name} › ${part}`, words: `${shelf.name} 모음의 ${item.name} 가운데 ${part}` }), signal);
+  page.replaceChildren(body);
   const note = () => {
     const { [id]: _, ...rest } = kept(USED) ?? {}, recent = Object.entries(rest).sort((a, b) => b[1].at - a[1].at).slice(0, MOST - 1);
     keep(USED, Object.fromEntries([...recent, [id, { serves, done, at: Date.now() }]]));
@@ -55,7 +55,7 @@ export function itemPage(page, feed, id, signal) {
     let n = 0;
     const { name, about, tags = [], at: day, url, photo } = item, attr = (text) => assetText(text).replaceAll('"', "&quot;");
     bar.textContent = document.title = shelf.name;
-    fix.node.hidden = false;
+    regard({ label: `${shelf.name} › ${name}`, words: `${shelf.name} 모음의 ${name} 항목을 보면서` });
     body.innerHTML = `${photo ? `<button type="button" class="photo" data-photo="${photo}" aria-label="사진 크게 보기"><img alt=""></button>` : ""}<div class="part item-head" data-block="소개"><h1>${assetText(name)}</h1>${about ? `<p class="about">${assetText(about)}</p>` : ""}`
       + `<p class="from">${tags.map((tag) => `<span class="mark">${assetText(tag)}</span>`).join("")}<span>${dayText(day)}에 넣음</span>${url ? `<a href="${attr(url)}" target="_blank" rel="noopener" aria-label="원본 보기, ${attr(host(url))}">원본 보기</a>` : ""}</p></div>`
       + item.parts.map((part) => `<div class="part" data-block="${attr(part.name)}">${DRAW[part.kind](part, () => n++)}</div>`).join("");
@@ -67,7 +67,7 @@ export function itemPage(page, feed, id, signal) {
     let n = 0;
     body.querySelectorAll(".part:not(.item-head)").forEach((node, i) => { const part = item.parts[i], html = DRAW[part.kind](part, () => n++); if (["amounts", "steps"].includes(part.kind)) node.innerHTML = html; });
   };
-  const say = (text, tail = "") => { fix.node.hidden = true; body.innerHTML = `<p class="status">${text}</p>${tail}`; };
+  const say = (text, tail = "") => { close(); regard(null); body.innerHTML = `<p class="status">${text}</p>${tail}`; };
   const load = (next) => {
     if (busy) return;
     busy = true;
@@ -88,7 +88,7 @@ export function itemPage(page, feed, id, signal) {
   let last = null;
   const fill = (data) => {
     const [one, held] = listed(last = data);
-    if (!held) { item = null; sign = ""; fix.stop(); return say("지운 항목이에요."); }
+    if (!held) { item = null; sign = ""; return say("지운 항목이에요."); }
     if (item && shelf.name !== one.name) bar.textContent = document.title = one.name;
     shelf = one;
     if (held.sign === sign) return;

@@ -1,24 +1,28 @@
-/* 대화 화면은 제목 띠 아래를 다 쓰고, 문서는 움직이지 않는다. 위에서부터 모드의 본문, 아래 줄(`.chat-row`)을 둔다. 자판이 올라온 동안(`typing`)에는 아래 줄을 자판에 붙인다. */
+/* 대화 화면은 화면을 다 쓰고, 문서는 움직이지 않는다. 음성 모드는 제목 띠와 입력 칸(`.dock`, `shared/dock.ts`)의 자리(`--low`)를 비우고, 글 모드는 말이 두 곳의 뒤로 비치며 지나가게 목록의 위아래만 비운다. */
 :root:has(.chat-page) #scroller { overflow: hidden; }
-.chat-page { --foot: calc(12px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); position: fixed; left: 0; right: 0; z-index: 3; display: flex; flex-direction: column; box-sizing: border-box;
-             padding: calc(var(--top-inset) + var(--issue-bar)) 0 var(--foot); background: var(--bg); }
-.chat-page.typing { --foot: 10px; }
+.chat-page { position: fixed; left: 0; right: 0; z-index: 3; display: flex; flex-direction: column; box-sizing: border-box;
+             padding: calc(var(--top-inset) + var(--issue-bar)) 0 var(--low); background: var(--bg); animation: chat-in .2s ease-out; }
+.chat-page[data-mode="text"] { padding: 0; }
+:root.issue:has(.chat-page) #issue-bar { overflow: visible; padding-right: calc(var(--gutter) + 46px); border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root.issue:has(.chat-page) #issue-bar::before { content: ""; position: absolute; inset: 0 0 -20px; z-index: -1; pointer-events: none; background: linear-gradient(color-mix(in srgb, var(--bg) 86%, transparent) 60%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%); -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); }
+@keyframes chat-in { from { opacity: 0; } }
+/* 음성 모드에서는 입력 칸 자리에 원(`.chat-orb`)과 글 모드 단추를 둔다. 원은 이 화면에 있으므로 그 줄은 손길을 받지 않고, 줄의 단추만 받는다. */
+:root:has(.chat-page[data-mode="voice"]) .dock::before { content: none; }
+.chat-row:has(.gap) { align-items: center; height: 46px; pointer-events: none; }
+.chat-row:has(.gap) > :not(.gap) { pointer-events: auto; }
+.chat-row .gap { flex: 1; }
+.chat-keys { width: 46px; height: 46px; margin: 0; background: rgba(255, 255, 255, .07); }
 .chat-page, .chat-page * { touch-action: pan-y; }
 .chat-page button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.chat-row { flex: none; display: grid; grid-template-columns: 48px 1fr 48px; align-items: end; gap: 8px; padding: 0 var(--gutter); }
-.chat-row button.back { position: relative; left: auto; bottom: auto; width: 48px; height: 48px; box-shadow: none; }
-.chat-row button.back.hide { opacity: 1; visibility: visible; }
-.chat-row button.back svg { width: 9px; height: 16px; margin-right: 2px; }
-.chat-tool { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .06); color: var(--text); }
-.chat-tool svg { width: 23px; height: 23px; }
 .chat-page svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .chat-page button:disabled { cursor: default; }
 .chat-again { padding: 8px 14px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
 
 /* 제목 띠 오른쪽의 목록 단추와 사이드바(`chat-side.ts`). 사이드바는 오른쪽의 짙은 회색이 왼쪽으로 갈수록 검정으로 번지고, 화면 밖으로 넘친 왼쪽 가장자리는 투명해진다. 목록의 아래쪽은 새 대화 단추 뒤에서 흐려진다. */
-.chat-menu { position: absolute; right: calc(var(--gutter) - 12px); bottom: 0; display: grid; place-items: center; width: 44px; height: var(--issue-bar); padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; }
+.chat-menu { position: absolute; z-index: 0; right: calc(var(--gutter) - 4px); bottom: 0; display: grid; place-items: center; width: 36px; height: var(--issue-bar); padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; }
 .chat-menu svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
-.chat-menu.new::after { content: ""; position: absolute; top: 9px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: #ff9f0a; }
+.chat-menu.new::after { content: ""; position: absolute; top: 9px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: #ff9f0a; }
 .chat-side { position: fixed; z-index: 6; top: 0; bottom: 0; right: 0; display: flex; flex-direction: column; box-sizing: border-box; width: 135vw; padding: calc(var(--top-inset) + 26px) calc(var(--gutter) + 6px) 0 57vw; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y;
   background: radial-gradient(34vw 15vh at 81vw 14vh, rgba(255, 255, 255, .11), transparent), radial-gradient(46vw 26vh at 73vw 62vh, rgba(255, 255, 255, .055), transparent), linear-gradient(270deg, #2b2b2e, #1e1e20 34vw, #0a0a0b 68vw, #000 92vw);
   -webkit-mask-image: linear-gradient(270deg, #000 100vw, transparent); mask-image: linear-gradient(270deg, #000 100vw, transparent); }
@@ -45,7 +49,8 @@
 .chat-side .fresh svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 맡긴 일 화면(`chat-jobs.ts`)은 제목 띠 아래에서 대화를 덮는다. 줄과 신호등은 연결된 서버 화면(`links-view.css`)과 같은 모양이고, 왼쪽 아래 단추는 대화의 뒤로가기 단추와 같은 자리에 있다. */
-.chat-jobs { position: fixed; inset: 0; z-index: 3; box-sizing: border-box; padding: calc(var(--top-inset) + var(--issue-bar) + 10px) var(--gutter) calc(84px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); overflow: hidden auto; overscroll-behavior: contain; background: var(--bg); }
+.chat-jobs { position: fixed; inset: 0; z-index: 3; box-sizing: border-box; padding: calc(var(--top-inset) + var(--issue-bar) + 10px) var(--gutter) calc(var(--low) + 10px); overflow: hidden auto; overscroll-behavior: contain; background: var(--bg); }
+.chat-jobs > div { min-height: calc(100% + 1px); }
 .alone .chat-menu { display: none; }
 .chat-jobs button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .chat-jobs button.asset-item { width: 100%; padding: 13px 0; border: 0; background: none; color: inherit; text-align: left; }
@@ -63,12 +68,10 @@
 .chat-jobs .run { padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, .07); }
 .chat-jobs .run > div { display: flex; justify-content: space-between; align-items: center; color: var(--hint); font-size: 13px; font-variant-numeric: tabular-nums; }
 .chat-jobs .run p { margin: 5px 0 0; color: var(--text); font-size: 14.5px; line-height: 1.55; }
-.chat-jobs button.back { width: 48px; height: 48px; }
-.chat-jobs button.back svg { width: 9px; height: 16px; margin-right: 2px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 음성 모드. 화면이 없으면(`wide`) 원(`chat-orb.ts`)을 가운데 크게 두고, 화면을 보는 동안에는 아래 줄 가운데로 내린다. */
 .chat-voice { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.chat-orb { position: absolute; left: 50%; top: calc(100% - var(--foot) - 48px); width: 48px; height: 48px; margin-left: -24px; padding: 0; border: 0; border-radius: 50%; background: none; }
+.chat-orb { position: absolute; left: 50%; top: calc(100% - var(--low) + 9px); width: 48px; height: 48px; margin-left: -24px; padding: 0; border: 0; border-radius: 50%; background: none; }
 .wide .chat-orb { top: 22%; width: 200px; height: 200px; margin-left: -100px; }
 .chat-page .chat-orb { transition: top var(--glide), width var(--glide), height var(--glide), margin var(--glide); }
 .chat-page .chat-orb svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: none; }
@@ -137,8 +140,9 @@
 .chat-page .links button { max-width: 100%; padding: 4px 0; overflow: hidden; border: 0; background: none; color: var(--dim); font: inherit; font-size: 12.5px; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 글 모드. 내 말은 오른쪽 말풍선에, 답은 왼쪽에 상자 없이 쓴다. 화면이 없는 제안은 옅은 상자에 담는다. */
+/* 말이 적어도 위아래 끝에서 튕기도록 목록을 상자보다 1px 높게 둔다. */
 .chat-text { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
-.chat-list { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100%; box-sizing: border-box; padding: 16px var(--gutter) 20px; }
+.chat-list { display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(100% + 1px); box-sizing: border-box; padding: calc(var(--top-inset) + var(--issue-bar) + 16px) var(--gutter) calc(var(--low) + 14px); }
 .chat-list .day { align-self: center; margin: 22px 0 14px; color: var(--dim); font-size: 12.5px; }
 .chat-list .day:first-child { margin-top: 0; }
 .chat-list .turn { min-width: 0; font-size: 15.5px; line-height: 1.55; }
@@ -161,16 +165,12 @@
 .chat-list .job-now strong { color: var(--text); font-size: 15px; font-weight: 600; }
 .chat-list .job-now span { margin-top: 3px; color: var(--hint); font-size: 14px; line-height: 1.5; }
 @keyframes chat-think { from { transform: scale(.82); } 50% { transform: scale(1) rotate(45deg); } to { transform: scale(.82) rotate(90deg); } }
-.chat-brief { flex: none; margin: 0 var(--gutter) 10px; padding: 11px 14px; border-radius: 12px; background: #26272c; color: var(--text); font-size: 14px; line-height: 1.5; }
+.chat-brief { position: absolute; left: 0; right: 0; bottom: var(--low); margin: 0 var(--gutter) 2px; padding: 11px 14px; border-radius: 12px; background: #26272c; color: var(--text); font-size: 14px; line-height: 1.5; }
 .chat-brief[hidden] { display: none; }
+.chat-down { position: absolute; left: 50%; bottom: calc(var(--low) + 6px); display: grid; place-items: center; width: 40px; height: 40px; margin-left: -20px; padding: 0; border: 0; border-radius: 50%; background: rgba(44, 45, 50, .9); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12), 0 4px 14px rgba(0, 0, 0, .35); color: var(--text); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.chat-down svg { width: 20px; height: 20px; }
+.chat-down[hidden], .chat-brief:not([hidden]) + .chat-down { display: none; }
 /* 글씨가 16px보다 작으면 iOS가 칸을 누를 때 화면을 키운다. 칸은 다섯 줄까지 늘어난다. */
-.chat-input { display: block; box-sizing: border-box; width: 100%; min-height: 48px; max-height: 134px; padding: 12px 16px; border: 0; border-radius: 24px; outline: 0; background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 16px; line-height: 24px; resize: none; scrollbar-width: none; }
-.chat-input::placeholder { color: var(--dim); }
-.typing[data-mode="text"] .chat-row { grid-template-columns: 1fr 48px; }
-.typing[data-mode="text"] .chat-row button.back { display: none; }
-.chat-tool[data-does="send"] { background: var(--accent); color: var(--bg); }
-.chat-tool[data-does="send"] svg { stroke-width: 2.1; }
-.chat-tool[data-does="send"]:disabled { opacity: .35; }
 
 /* A2UI 화면. 상자, 단추, 고르기 버튼, 선은 앱의 다른 화면과 같은 모양이다. */
 .a2ui { font-size: 15px; line-height: 1.5; overflow-wrap: break-word; }

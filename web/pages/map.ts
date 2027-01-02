@@ -34,6 +34,8 @@ const loaded = () => (library ||= Promise.all([
 
 // 먼 곳 하나 때문에 나머지 핀이 겹치지 않게, 가운데(중앙값)에서 `NEAR`도 안에 핀이 셋 이상 있으면 그 핀들만 담는다.
 const NEAR = .03;
+// 핀 두 개의 가운데가 이 거리(px)보다 가까우면 겹친 것으로 본다.
+const APART = 24;
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 const gathered = (pins) => {
   const [lat, lon] = [0, 1].map((n) => middle(pins.map(({ at }) => at[n]))), near = pins.filter(({ at }) => Math.abs(at[0] - lat) < NEAR && Math.abs(at[1] - lon) < NEAR);
@@ -58,6 +60,17 @@ export function mapView(box, given, { pick = () => {} } = {}) {
     if (some === held.pins) held.lines.forEach(({ line }) => line.forEach((point) => bounds.extend(point)));
     map.fitBounds(bounds, { padding: full ? { top: 110, bottom: 160, left: 44, right: 44 } : { top: 40, bottom: 46, left: 40, right: 40 }, maxZoom: 15, duration });
   };
+  // 지금 배율에서 앞 핀과 겹치는 핀은 번호가 보일 만큼 오른쪽으로 비켜 놓는다.
+  const apart = () => {
+    const put = [];
+    marks.forEach((mark) => {
+      const { x, y } = map.project(mark.getLngLat());
+      let side = 0;
+      while (put.some((one) => Math.hypot(one.x - x - side, one.y - y) < APART)) side += 2;
+      put.push({ x: x + side, y });
+      mark.setOffset([side, 0]);
+    });
+  };
   const draw = () => {
     cards.replaceChildren(...held.pins.map((pin, n) => {
       const card = Object.assign(document.createElement("button"), { type: "button" });
@@ -66,16 +79,15 @@ export function mapView(box, given, { pick = () => {} } = {}) {
       return card;
     }));
     if (map) {
-      const seen = {};
       marks.forEach((mark) => mark.remove());
       map.getSource("way").setData({ type: "FeatureCollection", features: held.lines.map(({ line, kind = "" }) => ({ type: "Feature", properties: { kind: kind in LINES ? kind : "way" }, geometry: { type: "LineString", coordinates: line } })) });
-      // 같은 곳에 다시 가면 핀을 옆으로 조금 비켜 놓는다.
       marks = held.pins.map((pin, n) => {
-        const key = pin.at.join(), turn = (seen[key] = (seen[key] ?? -1) + 1), mark = Object.assign(document.createElement("button"), { type: "button", className: "pin", textContent: numbered(pin, n) });
+        const mark = Object.assign(document.createElement("button"), { type: "button", className: "pin", textContent: numbered(pin, n) });
         mark.setAttribute("aria-label", pin.name);
         mark.addEventListener("click", () => chosen(n));
-        return new gl.Marker({ element: mark, offset: [turn * 20, 0] }).setLngLat(spot(pin)).addTo(map);
+        return new gl.Marker({ element: mark }).setLngLat(spot(pin)).addTo(map);
       });
+      apart();
     }
     light();
   };
@@ -121,6 +133,7 @@ export function mapView(box, given, { pick = () => {} } = {}) {
     map = made;
     alive.push(self);
     alive.filter((one) => !one.seen()).slice(0, Math.max(0, alive.length - KEEP)).forEach((one) => one.drop());
+    map.on("zoom", apart);
     map.addSource("way", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
     const line = { type: "line", source: "way", layout: { "line-cap": "round", "line-join": "round" } }, paint = { "line-color": COLOR, "line-width": 3.5, "line-opacity": .85 };
     for (const [id, more] of Object.entries(LINES)) map.addLayer({ ...line, id, filter: ["==", ["get", "kind"], id], paint: { ...paint, ...more } });

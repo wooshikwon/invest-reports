@@ -2,10 +2,11 @@
 import "./doc-view.css";
 import { askSheet } from "./ask-sheet";
 import { assetText } from "./asset-view";
-import { fixing } from "./fixing";
+import { holding } from "./holding";
 import { sender } from "./home-view";
 import { partView } from "./parts";
 import { homeAsk } from "../shared/account";
+import { regard } from "../shared/dock";
 import { toast } from "../shared/motion";
 import { scroller } from "../shared/scroller";
 import { feelPress } from "../shared/telegram";
@@ -27,11 +28,7 @@ export function docPage(page, feed, first, signal) {
     keep: (name, kept) => send({ action: "page", do: "keep", page: id, part: n, name, kept }),
     say: (text) => askSheet({ title: "이렇게 부탁할까요?", value: text, quote: here().name, placeholder: "부탁할 말을 적어 주세요", hints: [], told: (said) => `${goal.name} ${here().name} 문서에서: ${said}` }),
   });
-  const fix = fixing(page, body, (part) => {
-    const { name } = here();
-    askSheet({ title: "어떻게 고칠까요?", quote: `${name} › ${part}`, placeholder: "바꾸고 싶은 점을 적어 주세요", hints: ["더 짧게", "대안도 알려 줘", "값을 다시 확인해 줘", "빼 줘"], told: (text) => `${goal.name} ${name} 문서의 ${part}: ${text}` });
-  });
-  page.append(fix.node);
+  const close = holding(body, (part) => ({ label: `${here().name} › ${part}`, words: `${goal.name} ${here().name} 문서의 ${part}` }), signal);
   const clear = () => { views.forEach((view) => view.stop()); views = []; };
   // 길은 좌표를 가진 장소가 바뀌었을 때만 받는다. 서버가 아직 받지 못한 길이 있으면(`more`) 잠시 뒤 다시 받고, 그동안은 두 곳을 곧게 잇는다.
   const road = () => {
@@ -55,11 +52,12 @@ export function docPage(page, feed, first, signal) {
       clear();
       shape = named = "";
       tabs.replaceChildren();
-      fix.node.hidden = true;
+      close();
+      regard(null);
       body.innerHTML = '<p class="status">지운 문서예요.</p>';
       return;
     }
-    fix.node.hidden = false;
+    regard({ label: `${goal.name} › ${doc.name}`, words: `${goal.name} ${doc.name} 문서를 보면서` });
     bar.textContent = goal.name;
     if (names !== named) {
       named = names;
@@ -83,7 +81,9 @@ export function docPage(page, feed, first, signal) {
   const show = () => {
     if (spot == null || !here()) return;
     const row = views.reduce((found, view) => found || view.focus(spot), null);
+    // 한 번 펼친 장소는 기록에서 지워, 다른 화면에 다녀오면 보던 자리로 돌아오게 한다.
     spot = null;
+    history.replaceState({ ...history.state, spot }, "");
     // 지도와 제목 띠에 가리지 않게 화면 가운데에 보인다.
     row?.scrollIntoView({ block: "center" });
   };
@@ -91,7 +91,7 @@ export function docPage(page, feed, first, signal) {
     const tab = target.closest("[data-doc]");
     if (!tab || +tab.dataset.doc === id) return;
     feelPress();
-    fix.stop();
+    close();
     id = +tab.dataset.doc;
     const query = new URLSearchParams(location.search);
     query.set("doc", id);

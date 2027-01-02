@@ -26,6 +26,6 @@
 .shelf-tags .on { background: rgba(255, 255, 255, .16); color: #fff; }
 .goals .shelf-none { padding: 22px 0; color: var(--hint); font-size: 14px; line-height: 1.6; }
 /* 넣기 단추는 바로가기 알약 위에 띄우고, 페이지를 옮기는 동안에는 감춘다. */
-.shelf-add { position: fixed; z-index: 4; right: var(--gutter); bottom: calc(88px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 18px 0 14px; border: 0; border-radius: 23px; background: #f2f2f4; color: #171719; font: inherit; font-size: 15px; font-weight: 700; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); cursor: pointer; }
+.shelf-add { position: fixed; z-index: 4; right: var(--gutter); bottom: calc(var(--low) + 12px); display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 18px 0 14px; border: 0; border-radius: 23px; background: #f2f2f4; color: #171719; font: inherit; font-size: 15px; font-weight: 700; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); cursor: pointer; }
 .shelf-add svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 :is(.shelf-add[hidden], #report.flow .shelf-add) { display: none; }

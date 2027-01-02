@@ -18,6 +18,8 @@ export function conversation({ signal, feed, view, deny }) {
     run: null, talk: null, unread: false, jobs: [], deck: [], screens, notes: new Map(),
     turns: () => [...turns.values()].sort((a, b) => a.id - b.id),
     busy: () => !!core.run && !core.run.done,
+    // 멈출 수 있는 부탁을 처리하고 있으면 참이고, 서버가 아직 받지 않았거나 멈춰 달라고 이미 보냈으면 `stopping`이다. 대화를 여는 요청과 서버에 닿지 못한 요청은 멈출 것이 없다.
+    working: () => core.busy() && core.run.kind !== "open" && !core.run.lost && core.run.state?.stage !== "speak" && (core.run.state && !core.run.stopping ? true : "stopping"),
     // 사용자가 값을 고친 화면 가운데 마지막 것. 서버가 새로 보낸 화면은 고치지 않은 것이 된다.
     edited: () => (edited && screens.has(edited) ? core.shown(edited) : null),
     shown: (id) => ({ id, data: structuredClone(screens.get(id).data) }),
@@ -152,6 +154,14 @@ export function conversation({ signal, feed, view, deny }) {
       view().draw();
     }, () => {}).finally(() => { if (asking === asked) asking = null; });
     return (asking = asked);
+  };
+  // 처리하고 있는 부탁을 멈춘다. 멈춘 답은 그 부탁의 상태를 받을 때 함께 온다. 서버에 닿지 못했으면 다시 누를 수 있게 한다.
+  core.stop = () => {
+    const { run } = core;
+    if (core.working() !== true) return;
+    run.stopping = true;
+    view().draw();
+    once({ kind: "stop", id: run.id, rev, got: run.got }).catch(() => { run.stopping = false; if (!gone(run)) view().draw(); });
   };
   const note = (id, text) => { core.notes.set(id, text); view().draw(); };
   // 말 하나에서 바꾼 것을 모두 되돌린다. 되돌리지 못한 이유는 그 말에 적는다(`notes`).

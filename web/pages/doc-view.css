@@ -1,5 +1,5 @@
 /* 목표의 문서 화면. 제목 띠 바로 아래에 문서 이름 탭을 붙여 두고, 본문에는 부품(`parts.css`)을 잇는다. 지도는 화면 폭을 채우고 글과 함께 올라간다. 탭은 제목 띠(`#issue-bar`)와 한 장으로 보이도록 같은 색과 흐림을 쓰고, 둘 사이에는 선을 긋지 않는다. */
-:root.issue main:has(.doc-page) { padding-top: calc(var(--issue-bar) + var(--top-inset)); padding-bottom: calc(110px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); }
+:root.issue main:has(.doc-page) { padding-top: calc(var(--issue-bar) + var(--top-inset)); padding-bottom: calc(var(--low) + 24px); }
 :root.issue:has(.doc-page) #issue-bar { border-bottom-color: transparent; }
 .doc-page { --under: calc(var(--top-inset) + var(--issue-bar)); }
 .doc-page .name-tabs { position: sticky; z-index: 3; top: var(--under); background: color-mix(in srgb, var(--bg) 40%, transparent); -webkit-backdrop-filter: blur(3px) saturate(150%); backdrop-filter: blur(3px) saturate(150%); }
@@ -9,10 +9,3 @@
 .doc-page .map-frame { margin: 0 calc(-1 * var(--gutter)); border-radius: 0; }
 .doc-page .part:not(.doc-head) + .part .map-frame { margin-top: 34px; }
 .doc-page .stop { scroll-margin: calc(var(--under) + 60px) 0 120px; }
-.doc-fix { position: fixed; z-index: 5; right: var(--gutter); bottom: calc(20px + env(safe-area-inset-bottom) + var(--offscreen, 0px)); display: flex; align-items: center; gap: 7px; height: 48px; padding: 0 18px 0 15px; border: 0; border-radius: 24px; background: #f2f2f4; color: #171719; font: inherit; font-size: 15px; font-weight: 700; box-shadow: 0 6px 20px rgba(0, 0, 0, .4); cursor: pointer; }
-.doc-fix[hidden] { display: none; }
-.doc-fix svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-/* 고칠 곳을 고르는 동안에는 고를 수 있는 부분에 점선을 두른다. */
-.choosing .doc-fix { background: #9a86f5; color: #fff; }
-.choosing iframe { pointer-events: none; }
-.choosing [data-block] { outline: 1.5px dashed rgba(154, 134, 245, .75); outline-offset: 4px; border-radius: 12px; }

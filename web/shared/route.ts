@@ -15,13 +15,14 @@ import * as workoutScreen from "../pages/workout";
 import { ASSET, GOAL, HOME, LIFE } from "./account";
 import { backEdge, backward } from "./back";
 import { INDEX, latest, masthead, pageName, paint, ticker, topGlass, unglos } from "./chrome";
+import { clear } from "./dock";
 import { listed, parts, reportPart, reportText, texts } from "./data";
 import { locked } from "./device";
 import { kept } from "./keep";
 import { forget } from "./live";
 import { unpress } from "./press";
 import { cache, landed } from "./pull";
-import { scroller } from "./scroller";
+import { reach, scroller } from "./scroller";
 import { tg } from "./telegram";
 export let query = new URLSearchParams(location.search);
 // 지수 단추로 고른 리포트는 주소의 `r`로 다시 연다. 텔레그램은 다시 연 뒤에도 처음 받은 `start_param`을 그대로 주므로 `r`을 먼저 읽는다.
@@ -38,9 +39,12 @@ export let query = new URLSearchParams(location.search);
 // 주소에 `ledger`(YYYY-MM)가 있으면 같은 틀에 그 달부터 보이는 자산 상세 내역 화면을, `workout`이 있으면 그 번호의 운동 상세 화면을, `doc`이 있으면 그 번호의 목표 문서 화면을, `item`이 있으면 그 번호의 모음 항목 화면을, `file`이 있으면 문서에 붙인 그 번호의 파일 화면을 그린다.
 const started = query.get("tgWebAppStartParam") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "";
 export const opened = started.replace(/^news-/, ""), news = opened !== started;
-export const trades = ["nasdaq", "biotech"].find((index) => query.get("trades") === index || (!query.get("r") && opened === `trades-${index}`)) || "";
+const INDEXES = ["nasdaq", "biotech"];
+export let trades = INDEXES.find((index) => query.get("trades") === index || (!query.get("r") && opened === `trades-${index}`)) || "";
 export let key = query.get("r") || (trades ? "" : opened);
 export const report = document.getElementById("report");
+// 세부 화면을 여는 주소의 이름.
+const DEEP = ["issue", "stock", "trades", "news", "alerts", "links", "chat", "ledger", "workout", "doc", "item", "file"];
 // 미니 앱 안에서 다른 리포트로 옮기면 주소의 `r`을 바꿔 페이지를 다시 열므로 브라우저 기록이 하나씩 쌓인다. 기록마다 처음 연 리포트에서
 // 몇 번 옮겨 왔는지(`depth`)를 `history.state`에 적는다. 옮기기 직전에 다음 깊이를 `sessionStorage`에 두고, 새 페이지가 그 값을 읽어 자기 기록에 적는다.
 // 뒤로 가기로 돌아온 페이지는 자기 기록에 적힌 깊이를 그대로 쓴다. 지수 단추는 페이지를 다시 열지 않고 기록을 하나 더해 그 기록에 다음 깊이를 적는다.
@@ -52,7 +56,9 @@ export function initHistory() {
   from = history.state?.from ?? (sessionStorage.getItem("from") || "");
   sessionStorage.removeItem("depth");
   sessionStorage.removeItem("from");
-  history.replaceState({ ...history.state, depth, from }, "");
+  const sunk = history.state?.sunk !== undefined ? history.state.sunk : JSON.parse(sessionStorage.getItem("sunk") ?? (framed() ? "null" : "0"));
+  sessionStorage.removeItem("sunk");
+  history.replaceState({ ...history.state, depth, from, sunk }, "");
 // 옮기기 직전의 화면 위치(`y`)도 자기 기록에 적는다. 브라우저는 리포트를 받아 그리기 전에 화면 위치를 되돌리려다 실패하므로, 되돌리기는 페이지가 맡는다.
   history.scrollRestoration = "manual";
 }
@@ -65,9 +71,16 @@ const address = (target, more) => {
 };
 // 바로가기 단추로 페이지를 열고 화면 위치를 옮긴 뒤 문서에 내는 이벤트 이름.
 export const TURNED = "page-turned";
+// 리포트 화면에서 몇 번 들어왔는지(`sunk`)도 기록에 적는다. 리포트 화면은 0이고, 주소로 바로 연 세부 화면과 거기에서 들어간 화면은 `null`이다.
+const under = (more) => {
+  if (!DEEP.some((name) => name in more)) return 0;
+  const { sunk = 0 } = history.state || {};
+  return sunk === null ? null : sunk + 1;
+};
 export const visit = (target, more = {}) => {
   history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
   sessionStorage.setItem("depth", depth + 1);
+  sessionStorage.setItem("sunk", JSON.stringify(under(more)));
   sessionStorage.setItem("from", (query.get("issue") || query.get("news") || trades) && !more.stock ? "" : key);
   location.search = address(target, more);
 };
@@ -75,8 +88,15 @@ export const visit = (target, more = {}) => {
 // 처음 보일 페이지(`page`), 문서에서 펼칠 장소(`spot`), 대화를 열자마자 보낼 말(`ask`)은 `state`로 기록에 적는다.
 export const descend = (more, state = {}) => {
   history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
-  history.pushState({ depth: depth + 1, from: key, ...state }, "", `?${address(key, more)}`);
+  history.pushState({ depth: depth + 1, from: key, sunk: under(more), ...state }, "", `?${address(key, more)}`);
   reshow(false);
+};
+// 세부 화면에서 아이콘 줄의 페이지(`page`)를 연다. 들어온 만큼 뒤로 가서 기록이 쌓이지 않게 하고, 그 리포트 화면을 `page`로 연다(`land`). 주소로 바로 연 화면이면 기록을 하나 더한다. 그 리포트 화면의 지수는 바꾸지 않는다(`*`).
+export const rise = (page) => {
+  const { sunk } = history.state || {};
+  if (!sunk) return descend({}, { page });
+  sessionStorage.setItem("land", `* ${page}`);
+  history.go(-sunk);
 };
 // 앞 화면이 기록에 적은 것 하나를 읽고 지운다. 뒤로 가기로 돌아왔을 때 다시 쓰지 않는다.
 export const taken = (name) => {
@@ -100,11 +120,12 @@ export const follow = (view) => {
   history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
   sessionStorage.setItem("depth", depth + 1);
   sessionStorage.setItem("from", key);
+  sessionStorage.setItem("sunk", JSON.stringify(under(more)));
   location.search = view;
 };
 export const fail = (message) => { report.innerHTML = `<p class="status">${message}</p>`; };
 // 종목 상세는 리포트 대신 `r/stocks/{티커}.json`을 받아 그린다(`pages/stock.ts`). 거래 내역 화면은 리포트를 받지 않고 계좌 요약으로 그린다(`pages/trades.ts`).
-export const symbol = query.get("stock");
+export let symbol = query.get("stock");
 // 한 화면이 받는 값과 거는 손길은 그 화면의 수명(`life`)에 묶는다. 화면을 바꾸면 수명을 끊어 앞 화면의 손길을 떼고, 늦게 받은 값으로 앞 화면을 그리지 않는다.
 export let life = new AbortController();
 // 뒤로 가기로 돌아온 화면이면 `returned`가 참이다. 처음 연 문서는 브라우저가 알려 주는 이동 종류로, 그 자리에서 다시 그린 화면은 기록 이동(`popstate`)인지로 정한다.
@@ -116,7 +137,8 @@ export const leave = () => {
   forget();
   unglos();
   unpress();
-  document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .link-button, .chat-button, .back-edge, .back-ring, button.back, nav.jump, body > .bubble").forEach((node) => node.remove());
+  document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .link-button, .back-edge, .back-ring, button.back, body > .bubble").forEach((node) => node.remove());
+  clear();
   document.getElementById("index-ink")?.ownerSVGElement.remove();
   document.documentElement.classList.remove("edging");
   masthead.classList.remove("stuck", "own", "plain");
@@ -132,6 +154,8 @@ export const reshow = (back) => {
   returned = back;
   query = new URLSearchParams(location.search);
   key = query.get("r") || opened;
+  trades = INDEXES.find((index) => query.get("trades") === index) || "";
+  symbol = query.get("stock");
   ({ depth = 0, from = "" } = history.state || {});
   present();
 };
@@ -145,8 +169,8 @@ const mount = (next, ctx) => {
 // 본인만 보는 화면은 로그인하지 않은 홈 화면 앱에서는 로그인 상자로 그린다.
 const personal = (next, title, ctx = {}) => (locked() ? mount(doorScreen, { title }) : mount(next, ctx));
 // 리포트 화면이 아닌 화면은 머리 상자 대신 제목 띠를 쓰는 틀(`issue`)에 그린다.
-const framed = () => !!(["issue", "stock", "news", "alerts", "links", "chat", "ledger", "workout", "doc", "item", "file"].some((name) => query.get(name)) || trades);
-// 마지막으로 그린 리포트 화면의 값. 그 자리에서 뒤로 가기로 돌아오면 `HOLD` 안에는 서버에 다시 묻지 않고 바로 그린다. 목록을 새로 받았으면(`relist`) 쓰지 않는다.
+const framed = () => !!(DEEP.some((name) => query.get(name)) || trades);
+// 마지막으로 그린 리포트 화면의 값. 그 자리에서 다시 열면 `HOLD` 안에는 서버에 다시 묻지 않고 바로 그린다. 목록을 새로 받았으면(`relist`) 쓰지 않는다.
 const HOLD = 10 * 60 * 1000;
 let drawn = null;
 export function present() {
@@ -234,7 +258,7 @@ export function present() {
     const issue = !!query.get("issue");
     return listed.then((listing) => {
       if (signal.aborted) return;
-      if (drawn && !issue && returned && drawn.key === found && drawn.listing === listing && Date.now() - drawn.at < HOLD) {
+      if (drawn && !issue && drawn.key === found && drawn.listing === listing && Date.now() - drawn.at < HOLD) {
         arrive();
         return mount(reportScreen, drawn.given);
       }
@@ -252,7 +276,7 @@ export function present() {
         mount(reportScreen, given);
       });
     });
-  }).catch(() => {
+  }).then(() => { if (returned && framed()) reach(history.state?.y, report, signal); }).catch(() => {
     if (signal.aborted) return;
     arrive();
     fail(query.get("news") ? "기사를 찾지 못했다." : symbol ? "종목을 찾지 못했다." : "리포트를 찾지 못했다.");
@@ -263,4 +287,6 @@ export function initRoute() {
 }
 export function initPopstate() {
   addEventListener("popstate", () => reshow(true));
+  // 다른 문서로 돌아갈 때 브라우저가 간직한 화면을 그대로 보이면, 단추가 적은 페이지(`land`)를 열도록 다시 그린다.
+  addEventListener("pageshow", ({ persisted }) => { if (persisted && sessionStorage.getItem("land")) reshow(true); });
 }

@@ -5,7 +5,7 @@ import { confirming, rows, since } from "./home-view";
 import { why } from "../shared/homefeed";
 import { feelPress } from "../shared/telegram";
 // 맡긴 일 화면. 사이드바의 "맡긴 일"을 누르면 대화 위에 열리고, 작업의 목록에서 하나를 누르면 그 작업의 상태와 실행 기록을 보인다.
-// 작업은 대화에서 부탁해 만들고 고친다. 이 화면에서는 승인하고, 바로 실행하고, 멈추고, 다시 시작하고, 지운다. 왼쪽 아래 단추나 오른쪽으로 밀기로 한 단계씩 돌아간다.
+// 작업은 대화에서 부탁해 만들고 고친다. 이 화면에서는 승인하고, 바로 실행하고, 멈추고, 다시 시작하고, 지운다. 뒤로가기 단추나 오른쪽으로 밀기로 한 단계씩 돌아가고, 입력 칸을 누르면 대화로 돌아간다.
 // 화면을 보는 동안 `EVERY`마다 새로 받는다. 받은 값은 기기에 남기지 않는다.
 const EVERY = 5000;
 const STATE = { wait: ["orange", "승인 대기"], on: ["green", "켜짐"], off: ["", "멈춤"], done: ["", "끝남"] };
@@ -29,11 +29,9 @@ const detail = (job) => `<h2>${assetText(job.title)}</h2><div class="job-state">
   + `<mark>실행 기록</mark>${job.runs.length ? job.runs.map(past).join("") : '<p class="job-note">아직 실행하지 않았어요.</p>'}`;
 
 // `ask(body)`는 서버에 보내고 답을 받는다. `open(talk)`은 그 대화를 연다. 화면을 여는 함수를 돌려주고, 작업의 번호를 주면 그 작업부터 보인다.
-export function jobsPanel(page, bar, { ask, open, signal }) {
+export function jobsPanel(page, bar, back, { ask, open, signal }) {
   const panel = Object.assign(document.createElement("section"), { className: "chat-jobs links-page home" }), body = document.createElement("div");
-  const back = Object.assign(document.createElement("button"), { type: "button", className: "back", innerHTML: '<svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg>' });
-  back.setAttribute("aria-label", "뒤로가기");
-  panel.append(body, back);
+  panel.append(body);
   let jobs = null, shown = 0, said = "", timer = 0, busy = false, swipe = null, quit = null;
   const title = (text) => { bar.firstChild.textContent = text; bar.classList.toggle("alone", panel.isConnected); };
   const draw = () => {
@@ -48,6 +46,7 @@ export function jobsPanel(page, bar, { ask, open, signal }) {
   const get = (request) => ask(request).then((value) => { if (value) [jobs, said] = [value.jobs, ""]; }, (error) => { said = error.said || why(error); }).then(() => { if (!signal.aborted && panel.isConnected) draw(); });
   const load = () => busy || document.hidden || get({ kind: "jobs" });
   const close = () => {
+    if (!panel.isConnected) return;
     clearInterval(timer);
     quit?.();
     panel.remove();
@@ -65,7 +64,8 @@ export function jobsPanel(page, bar, { ask, open, signal }) {
     draw();
     get({ kind: "job", job: job.id, do: what, mark: job.mark }).then(() => { busy = false; if (!signal.aborted) draw(); });
   };
-  back.addEventListener("click", () => { feelPress(); step(); });
+  // 화면을 연 동안에는 대화의 뒤로가기 단추가 이 화면의 한 단계를 돌아간다.
+  back.addEventListener("click", (event) => { if (!panel.isConnected) return; event.stopImmediatePropagation(); feelPress(); step(); }, { capture: true, signal });
   body.addEventListener("click", ({ target }) => {
     const row = target.closest("[data-job]"), what = target.closest("[data-do]")?.dataset.do;
     if (!row && !what) return;
@@ -88,7 +88,7 @@ export function jobsPanel(page, bar, { ask, open, signal }) {
     if (dx > 60 && dx > 1.5 * Math.abs(dy)) back.click();
   }, { passive: true });
   signal.addEventListener("abort", () => { clearInterval(timer); quit?.(); panel.remove(); bar.classList.remove("alone"); }, { once: true });
-  return (job = 0) => {
+  const show = (job = 0) => {
     [shown, said, page.inert] = [job, "", true];
     document.body.append(panel);
     title("맡긴 일");
@@ -98,4 +98,5 @@ export function jobsPanel(page, bar, { ask, open, signal }) {
     clearInterval(timer);
     timer = setInterval(load, EVERY);
   };
+  return Object.assign(show, { close });
 }

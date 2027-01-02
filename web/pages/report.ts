@@ -12,11 +12,12 @@ import { figures } from "./outlook";
 import { ASSET, GOAL, HOME, LIFE } from "../shared/account";
 import { indexPick, latest, masthead, pageName, stick } from "../shared/chrome";
 import { marketed, relist } from "../shared/data";
+import { MARKET, lay as layNav, pageIcon, seen } from "../shared/dock";
 import { keep, kept } from "../shared/keep";
 import { subscribe } from "../shared/live";
 import { atEdge, home, motion, settle, settleStart } from "../shared/motion";
 import { TURNED, key, life, news, opened, query, report, reshow, returned } from "../shared/route";
-import { scroller } from "../shared/scroller";
+import { reach, scroller } from "../shared/scroller";
 import { fold, notes, toneTags, trail } from "../shared/sections";
 import { feelPress, feelSlide } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
@@ -118,10 +119,10 @@ function reportPage(body, listing, cards, history, given) {
   section("상세 이슈 해설", focus, query.get("at"), entry?.written, history);
   // 번호 이슈 뒤 항목의 번호는 `section`이 먼저 붙인다.
   report.querySelectorAll("h3").forEach(trail);
-  // 주소로 바로 연 이슈 화면과 종목 상세의 뒤로가기 단추로 연 리포트 화면(`land`)은 단추가 적은 페이지(시장 페이지)를
+  // 주소로 바로 연 이슈 화면과 종목 상세의 뒤로가기 단추나 세부 화면의 아이콘 줄(`route.ts` `rise`)로 연 리포트 화면(`land`)은 단추가 적은 페이지를
   // 맨 위부터 보여 준다. 그 밖에는 `history.state`에 적힌 페이지를 연다.
   const [landKey, landPage] = (sessionStorage.getItem("land") || "").split(" ");
-  const land = !focus && landKey === key;
+  const land = !focus && ["*", key].includes(landKey);
   if (land) sessionStorage.removeItem("land");
   if (!focus) {
     // 텔레그램 메시지의 단추(`opened`)로 처음 연 화면은 시장 페이지의 지수 탭을, 종목 뉴스 알림으로 열었으면(`news`) 뉴스 탭을 연다.
@@ -132,7 +133,6 @@ function reportPage(body, listing, cards, history, given) {
     const head = [...outlook.querySelectorAll("h2")].find((h) => h.dataset.title === "이벤트 캘린더");
     // `place`는 페이지와 바로가기 단추를 새로 묶고 `name` 페이지를 연다. 이름이 없거나 묶음에 없는 페이지면 첫 페이지를 연다.
     const place = (shown, names, name, still) => {
-      document.querySelector("nav.jump")?.remove();
       turn = jump(shown, names);
       toLife = () => turn(names.indexOf(LIFE));
       toGoal = (id) => { const at = names.indexOf(GOAL); turn(at, shown[at].pick(id) ?? null); };
@@ -149,30 +149,18 @@ function reportPage(body, listing, cards, history, given) {
   // 손가락을 움직이지 않고 한 번 누르면 닫는다.
   // 이슈 목록 상자의 그림(`cover`)과 이웃 이슈 칸의 썸네일(`thumb`)은 누르면 이슈를 열므로 띄우지 않는다.
   report.querySelectorAll("img:not(.thumb, .cover)").forEach((img) => img.addEventListener("click", () => viewer(img)));
-  // 뒤로 가기로 돌아온 화면은 그림을 모두 받아 문서 높이가 정해진 뒤 떠나기 전 화면 위치로 옮긴다. 그 사이에 사용자가 화면을 움직였거나 화면을 바꿨으면 옮기지 않는다.
-  // 옮긴 뒤 2초 안에 늦게 그린 카드가 문서 높이를 바꾸면 다시 옮긴다. 사용자가 화면을 움직였거나 떠나기 전 위치에 닿았으면 더 옮기지 않는다.
-  if (returned) {
+  // 뒤로 가기로 돌아온 화면은 그림을 모두 받아 문서 높이가 정해진 뒤 떠나기 전 화면 위치로 옮긴다. 단추가 적은 페이지(`land`)를 여는 화면은 맨 위부터 보인다.
+  if (returned && !land) {
     Promise.all([...report.querySelectorAll("img")].map((img) => img.complete
       || new Promise((done) => { img.addEventListener("load", done, { once: true }); img.addEventListener("error", done, { once: true }); })))
       .then(() => {
         const y = window.history.state?.y;
-        if (signal.aborted || scroller.scrollTop !== 0 || !y) return;
-        let placed = 0;
-        const place = () => {
-          if (signal.aborted || scroller.scrollTop !== placed || placed === y) return watch.disconnect();
-          scroller.scrollTo(0, y);
-          placed = scroller.scrollTop;
-        };
-        const watch = new ResizeObserver(place);
-        place();
-        watch.observe(report);
-        setTimeout(() => watch.disconnect(), 2000);
+        reach(y, report, signal);
       });
   }
 }
 // 리포트의 절을 시장 페이지에 담는다. 1개월 예측 절과 이벤트 캘린더 절은 지수 탭의 상자(`outlook`)에, 미국 거시 지표 절은 한눈에 보기 탭의 상자(`glance`)에 넣고, 상세 이슈 해설 절은 두 상자 뒤에 둔다. 상단 탭은 `news.ts` `marketTabs`가 만든다.
 // 넘기기 묶음은 노드를 옮기면 스크롤 위치가 처음으로 돌아가므로, 리포트를 받은 직후 묶음을 만들기 전에 나눈다.
-const MARKET = "시장";
 function gather() {
   const pane = (name, titles) => {
     const box = Object.assign(document.createElement("div"), { className: `pane ${name}` });
@@ -216,15 +204,6 @@ function owned(market, place, name) {
   ready = true;
   lay(name, false);
 }
-// 바로가기 단추의 아이콘이다. 홈은 모서리와 지붕 꼭대기가 둥글고 아래 가운데에 문이 파인 채운 집이고, 나머지는 선 아이콘이다. 목표는 비스듬히 선 과녁에 화살이 꽂힌 그림이다. 라이프는 아래 끝이 뾰족한 하트다. 투자는 오른쪽 변에 여밈 단추가 붙은 지갑이다. 시장은 고리를 두른 행성이다. 행성은 앞쪽 고리 둘레를 마스크로 비워 고리가 행성 앞을 지나게 그리고, 뒤쪽 고리는 행성 원판 자리를 비운 마스크로 가려 행성 뒤를 지나게 그린다.
-// 과녁은 맨 위와 맨 아래를 집의 지붕 꼭대기, 바닥과 같은 높이에 두고, 화살만 24칸 밖으로 나가게 한다. 행성은 다른 아이콘보다 작아 보여 1.05배로 키우고, 선 굵기는 다른 아이콘과 같게 둔다.
-export const PAGE_ICONS = {
-  홈: '<path class="house" d="M10.34 4.73Q12 3.35 13.66 4.73L18.62 8.96Q19.82 9.98 19.82 11.54V17.43Q19.82 19.82 17.43 19.82H14.85V16.23Q14.85 13.47 12 13.47Q9.15 13.47 9.15 16.23V19.82H6.57Q4.18 19.82 4.18 17.43V11.54Q4.18 9.98 5.38 8.96Z"/>',
-  목표: '<g class="board"><g transform="rotate(-24 10.4 11.9)"><ellipse cx="10.4" cy="11.9" rx="7.4" ry="8"/><ellipse cx="10.4" cy="11.9" rx="3.3" ry="3.7"/></g></g><path class="arrow" d="M10.6 11.7L17.8 5.5M17.8 5.5L17.5 2.5L20.4 0.1L20.8 3.0L23.6 3.5L20.7 6.0Z"/>',
-  라이프: '<path class="heart" d="M12 20S3.5 15 3.5 9.2A4.6 4.6 0 0 1 12 6.8a4.6 4.6 0 0 1 8.5 2.4C20.5 15 12 20 12 20Z"/>',
-  투자: '<rect x="3" y="5.5" width="18" height="13" rx="3"/><path class="clasp" d="M21 9.5h-3.5a2.5 2.5 0 0 0 0 5H21"/>',
-  시장: '<g transform="translate(12 12) scale(1.05) rotate(-28)"><mask id="market-ring" maskUnits="userSpaceOnUse" x="-12" y="-12" width="24" height="24"><rect x="-12" y="-12" width="24" height="24" fill="#fff" stroke="none"/><path class="ring" d="M10.6 0A10.6 4.2 0 0 1 -10.6 0" stroke="#000" stroke-width="3.2"/></mask><mask id="market-body" maskUnits="userSpaceOnUse" x="-30" y="-30" width="60" height="60"><rect x="-30" y="-30" width="60" height="60" fill="#fff" stroke="none"/><circle r="7.5" fill="#000" stroke="none"/></mask><circle r="6.8" mask="url(#market-ring)" vector-effect="non-scaling-stroke"/><g mask="url(#market-body)"><path class="ring" vector-effect="non-scaling-stroke" d="M-10.6 0A10.6 4.2 0 0 1 10.6 0"/></g><path class="ring" vector-effect="non-scaling-stroke" d="M10.6 0A10.6 4.2 0 0 1 -10.6 0"/></g>',
-};
 // 바로가기 단추로 다른 페이지를 열거나 보고 있는 페이지의 단추를 다시 누르면 그 단추의 아이콘을 한 번 움직인다. 홈은 집이 바닥을 축으로 눌렸다가 살짝 뛰어올라 제자리에 앉는다. 목표는 화살이 날아와 꽂히고 과녁이 한 번 흔들린다. 라이프는 하트가 심장처럼 두 번 뛴다. 투자는 여밈 단추가 오른쪽 변을 축으로
 // 바깥으로 젖혀져 열렸다가 잠시 멈춘 뒤 다시 닫히며 한 번 눌려 자리를 잡는다. 시장은 고리 없는 행성 위로 고리가 떨어져 걸린 뒤 행성 둘레를 한 바퀴 돈다.
 // 고리는 끊긴 데 없는 타원으로 떨어지고, 뒤쪽 반은 행성 원판에 겹친 부분만 가려진다. 행성 앞을 지나는 마스크도 고리와 함께 움직이므로, 고리가 떨어지기 전에는 행성이 온전히 보인다.
@@ -321,6 +300,7 @@ export function jump(pages, names) {
       lever.style.transition = "";
       if (page >= 0) wave(i);
       page = i;
+      seen(names[i]);
       pageName.textContent = names[i];
       // 홈과 목표, 라이프는 지수와 관계없는 페이지라 머리 상자에 지수 단추와 시세를 두지 않는다.
       masthead.classList.toggle("plain", [HOME, GOAL, LIFE].includes(names[i]));
@@ -346,7 +326,7 @@ export function jump(pages, names) {
   let drag = null, dragged = false;
   const buttons = names.map((name, i) => {
     const button = nav.appendChild(Object.assign(document.createElement("button"), { type: "button" }));
-    button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${PAGE_ICONS[name]}</svg><span>${name}</span>`;
+    button.innerHTML = pageIcon(name);
     button.addEventListener("click", () => { if (dragged) dragged = false; else press(i); });
     return button;
   });
@@ -387,7 +367,7 @@ export function jump(pages, names) {
   let edge = null;
   document.addEventListener("touchstart", (event) => {
     const { target, touches } = event;
-    edge = touches.length === 1 && atEdge(touches[0].clientX) && !target.closest(".back-edge, .carousel, .viewer, .help-card, nav.jump") ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+    edge = touches.length === 1 && atEdge(touches[0].clientX) && !target.closest(".back-edge, .carousel, .viewer, .help-card, .dock") ? { x: touches[0].clientX, y: touches[0].clientY } : null;
   }, { passive: true, signal });
   document.addEventListener("touchend", (event) => {
     if (!edge) return;
@@ -397,6 +377,6 @@ export function jump(pages, names) {
     feelSlide();
     open(to);
   }, { passive: true, signal });
-  if (pages.length > 1) document.body.append(nav);
+  layNav(pages.length > 1 ? nav : null);
   return open;
 }

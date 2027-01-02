@@ -1,15 +1,15 @@
 // @ts-nocheck
+import { deepen } from "./dock";
 import { keep } from "./keep";
 import { depth, from, key, life } from "./route";
-import { scroller } from "./scroller";
 import { feelPress, feelSlide } from "./telegram";
-// 이슈 화면과 종목 상세, 뉴스 상세의 왼쪽 아래에 뒤로가기 단추를 띄운다.
+// 세부 화면의 제목 띠(`#issue-bar`) 왼쪽 끝에 동그란 뒤로가기 단추를 둔다. 제목을 바꿔 써도 지워지지 않도록 띠 밖에 두고 그 위에 겹친다. 본인 화면에는 화면 아래의 두 줄도 함께 둔다(`dock.ts` `deepen`).
 // 주소로 바로 연 화면의 단추는 주소에서 `names`를 지우고 리포트 화면의 `page` 페이지를 맨 위부터 연다. `tab`은 시장 페이지에서 열 탭의 이름이다.
 export function backward(names, page, tab = null) {
   const { signal } = life;
   const back = document.body.appendChild(document.createElement("button"));
   back.className = "back";
-  back.innerHTML = '<svg width="12" height="20" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  back.innerHTML = '<svg width="10" height="17" viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   // 단추 이름은 어디서 열었든 "뒤로가기"이고, 돌아가는 곳은 이 화면을 연 곳이다. 이슈 화면 안에서 다른 이슈로 넘겨도 돌아가는 곳은 바뀌지 않는다.
   back.setAttribute("aria-label", "뒤로가기");
   // 리포트 화면(이슈 목록이나 종목 뉴스 목록, 이벤트 캘린더, 지수 지도 말풍선의 "자세히 보기")에서 연 화면의 단추는 뒤로 가서, 떠날 때의 리포트 화면(페이지와 화면 위치)으로 돌아간다.
@@ -32,7 +32,7 @@ export function backward(names, page, tab = null) {
   let swipe = null;
   document.addEventListener("touchstart", (event) => {
     const { target, touches } = event;
-    swipe = touches.length === 1 && !target.closest(".viewer, .help-card, .chat-page, .chat-side, .chat-jobs, input[type=range], .map, .carousel:not(.alert-tabs)") && !target.closest(".track, .photos, .days-line, .name-tabs")?.scrollLeft ? { x: touches[0].clientX, y: touches[0].clientY } : null;
+    swipe = touches.length === 1 && !target.closest(".dock, .viewer, .help-card, .chat-page, .chat-side, .chat-jobs, input[type=range], .map, .carousel:not(.alert-tabs)") && !target.closest(".track, .photos, .days-line, .name-tabs")?.scrollLeft ? { x: touches[0].clientX, y: touches[0].clientY } : null;
   }, { passive: true, signal });
   document.addEventListener("touchend", (event) => {
     if (!swipe) return;
@@ -40,22 +40,7 @@ export function backward(names, page, tab = null) {
     swipe = null;
     if (dx > 60 && dx > 1.5 * Math.abs(dy)) back.click();
   }, { passive: true, signal });
-  // 화면이 내용의 아래쪽으로 8px 넘게 내려가면 단추를 감추고, 위쪽으로 8px 넘게 올라가면 다시 띄운다.
-  // 올라간 거리는 마지막으로 올라간 뒤 가장 깊이 내려간 위치부터, 내려간 거리는 마지막으로 내려간 뒤 가장 얕게 올라간 위치부터 잰다. 문서 양 끝을 넘어 튕긴 위치는 문서 끝으로 센다.
-  let deepest = scroller.scrollTop, shallowest = scroller.scrollTop;
-  scroller.addEventListener("scroll", () => {
-    const y = Math.max(0, Math.min(scroller.scrollTop, scroller.scrollHeight - scroller.clientHeight));
-    deepest = Math.max(deepest, y);
-    shallowest = Math.min(shallowest, y);
-    if (y < deepest - 8) {
-      deepest = y;
-      back.classList.remove("hide");
-    }
-    if (y > shallowest + 8) {
-      shallowest = y;
-      back.classList.add("hide");
-    }
-  }, { passive: true, signal });
+  deepen(page);
 }
 
 // 미니 앱 안에서 다른 리포트로 옮겨 온 리포트 화면(`depth`가 0보다 크면)은 화면 왼쪽 끝 18px 띠에서 오른쪽으로 밀어 앞 화면으로 돌아간다.

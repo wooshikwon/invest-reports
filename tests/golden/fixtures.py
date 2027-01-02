@@ -599,6 +599,12 @@ class Talk:
                 return 409, {"error": "그 뒤에 다시 바뀌어서 되돌리지 않았어요."}
             self.undo(found[0])
             return 200, self.state(body["id"], body["rev"], 0)
+        if body["kind"] == "stop":
+            run = self.runs[body["id"]]
+            if run["stage"] in ("hear", "think"):
+                run |= {"stage": "done", "say": {"heard": run["text"], "doing": "", "reply": "멈췄어요.", "tones": []}}
+                self.say("agent", "멈췄어요.", run["id"], "answer")
+            return 200, self.state(body["id"], body["rev"], body.get("got", 0))
         if body["kind"] != "state" and body["id"] not in self.runs:
             self.begin(body)
         elif body["kind"] == "state":

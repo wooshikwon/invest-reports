@@ -1,56 +1,22 @@
 // @ts-nocheck
 import { changed, el, rich, sources } from "./chat-screen";
+import { fill, ready, unfocus } from "../shared/dock";
+import { motion } from "../shared/motion";
 import { feelPress } from "../shared/telegram";
 // 글 모드. 아래가 최신이고, 내 말은 오른쪽 말풍선에, 답은 왼쪽에 쓴다. 화면이 없는 먼저 보낸 제안은 옅은 상자에 담는다. 날이 바뀌는 곳에 날짜를 쓴다.
 // 말마다 글, A2UI 화면, 바뀐 것, 출처를 차례로 둔다. 같은 화면이 여러 말에 있으면 마지막 말에만 둔다.
-const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>';
-const SEND = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19.5V5M5.5 11.5 12 5l6.5 6.5"/></svg>';
-// 서버는 한 번에 1000자까지 받는다. 위쪽 끝에서 `NEAR`만큼 안에 들어오면 앞의 말을 받고, 아래쪽 끝에서 `NEAR`만큼 안에 있으면 새 말을 따라 내려간다.
-const LONGEST = 1000, NEAR = 120, BRIEF = 7000;
+// 위쪽 끝에서 `NEAR`만큼 안에 들어오면 앞의 말을 받고, 아래쪽 끝에서 `NEAR`만큼 안에 있으면 새 말을 따라 내려간다. 그보다 위를 보고 있으면 마지막 말로 내려가는 단추(`down`)를 입력 칸 위에 둔다.
+const NEAR = 120, BRIEF = 7000;
+const DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5.5 12.5 12 19l6.5-6.5"/></svg>';
 const dayName = (at, more = {}) => new Date(at).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "long", ...more });
 const yearOf = (at) => new Date(at).toLocaleDateString("en", { timeZone: "Asia/Seoul", year: "numeric" });
 const day = (at) => dayName(at, yearOf(at) === yearOf(Date.now()) ? {} : { year: "numeric" });
 
-export function textMode(core, signal, turn) {
-  const list = el("div", "chat-list"), box = el("div", "chat-text"), brief = el("p", "chat-brief", { hidden: true });
-  const area = el("textarea", "chat-input", { rows: 1, maxLength: LONGEST, placeholder: "무엇이든 말해 주세요" }), key = el("button", "chat-tool", { type: "button" });
+export function textMode(core, signal) {
+  const list = el("div", "chat-list"), box = el("div", "chat-text"), brief = el("p", "chat-brief", { hidden: true }), down = el("button", "chat-down", { type: "button", innerHTML: DOWN, hidden: true, ariaLabel: "마지막 말로" });
   list.setAttribute("aria-live", "polite");
   brief.setAttribute("role", "status");
   box.append(list);
-
-  // 입력 칸이 비었으면 오른쪽 단추는 음성 모드로 바꾸고, 글이 있으면 보낸다. 처리하는 동안에는 적을 수만 있다.
-  const ready = () => {
-    const full = !!area.value.trim();
-    if (key.dataset.does !== (full ? "send" : "voice")) {
-      key.dataset.does = full ? "send" : "voice";
-      key.innerHTML = full ? SEND : MIC;
-      key.setAttribute("aria-label", full ? "보내기" : "음성으로 대화하기");
-    }
-    key.disabled = full && core.busy();
-    area.style.height = "auto";
-    area.style.height = `${area.scrollHeight}px`;
-  };
-  const send = () => {
-    const text = area.value.trim();
-    if (!text || core.busy()) return;
-    area.value = "";
-    pinned = true;
-    core.send({ kind: "say", text, screen: core.edited() }, { text });
-    ready();
-  };
-  area.addEventListener("input", ready);
-  // 자판이 따로 있는 기기에서는 Enter로 보내고 Shift+Enter로 줄을 바꾼다.
-  area.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.shiftKey || event.isComposing || !matchMedia("(pointer: fine)").matches) return;
-    event.preventDefault();
-    send();
-  });
-  key.addEventListener("pointerdown", (event) => { if (key.dataset.does === "send") event.preventDefault(); });
-  key.addEventListener("click", () => {
-    if (key.dataset.does === "voice") return turn();
-    feelPress();
-    send();
-  });
 
   // 말 하나의 마디. 새 `rev`로 다시 온 말만 다시 만든다.
   const made = new Map();
@@ -79,7 +45,9 @@ export function textMode(core, signal, turn) {
   const mine = el("div", "turn user"), wait = el("div", "turn agent wait", { innerHTML: "<i></i><span></span>" }), lost = el("div", "turn agent lost");
   const jobs = new Map();     // 맡겨서 하고 있는 일의 번호 → 진행을 보이는 줄. 누르면 그 작업을 연다
   mine.append(el("div", "said"));
-  let on = false, pinned = true, timer = 0;
+  let on = false, pinned = true, gliding = false, timer = 0;
+  // 끝을 넘겨 민 화면은 스스로 튕겨 돌아오므로 건드리지 않는다.
+  const sink = () => { if (box.scrollHeight - box.scrollTop - box.clientHeight > 1) box.scrollTop = box.scrollHeight; };
   const draw = () => {
     if (!on) return;
     const { run } = core, turns = core.turns(), want = [], last = new Map(turns.filter(({ screen }) => core.screens.has(screen)).map((one) => [one.screen, one.id]));
@@ -123,22 +91,32 @@ export function textMode(core, signal, turn) {
     list.querySelectorAll("[data-send]").forEach((node) => (node.disabled = core.busy()));
     ready();
     // 앞의 말을 위에 더하면 보던 말이 제자리에 있게 내린다.
-    if (pinned) box.scrollTop = box.scrollHeight; else if (first && list.querySelector(".turn") !== first) box.scrollTop = top + box.scrollHeight - height;
+    if (pinned) sink(); else if (first && list.querySelector(".turn") !== first) box.scrollTop = top + box.scrollHeight - height;
   };
   // 높이가 바뀌어 밀린 것은 사용자가 민 것이 아니므로 `watch`가 제자리로 옮긴다.
   let size = "";
   const tall = () => `${box.clientHeight} ${box.scrollHeight}`;
   box.addEventListener("scroll", () => {
     if (size !== tall()) return;
-    pinned = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR;
+    const near = box.scrollHeight - box.scrollTop - box.clientHeight < NEAR;
+    if (near) gliding = false;
+    pinned = near || gliding;
+    down.hidden = pinned;
     if (box.scrollTop < NEAR) core.past();
   }, { passive: true });
-  // 그림을 받거나 자판이 올라와 높이가 바뀌어도 마지막 말을 보인다.
+  // 단추로 내려가는 동안에는 끝에 닿은 것으로 보고, 손을 대면 그 자리에 멈춘다.
+  down.addEventListener("click", () => {
+    feelPress();
+    pinned = gliding = down.hidden = true;
+    box.scrollTo({ top: box.scrollHeight, behavior: motion.matches ? "auto" : "smooth" });
+  });
+  box.addEventListener("touchstart", () => { gliding = false; }, { passive: true });
+  // 그림을 받거나 자판이 올라오거나 입력 칸이 늘어 높이가 바뀌어도 마지막 말을 보인다.
   const watch = new ResizeObserver(() => {
     size = tall();
-    if (on && pinned) box.scrollTop = box.scrollHeight;
+    if (on && pinned) sink();
   });
-  [box, list].forEach((node) => watch.observe(node));
+  [box, list].forEach((node) => watch.observe(node, { box: "border-box" }));
   signal.addEventListener("abort", () => watch.disconnect(), { once: true });
 
   // 말로 남지 않은 답(`reply`)은 잠깐 보인다.
@@ -149,12 +127,12 @@ export function textMode(core, signal, turn) {
     if (text) timer = setTimeout(() => { brief.hidden = true; }, BRIEF);
   };
   return {
-    voice: false, nodes: [box, brief], tools: [area, key], draw, spare: () => true,
-    fill: (text) => { area.value = text.slice(0, LONGEST); ready(); area.focus(); },
-    enter: () => { on = true; pinned = true; tell(""); },
-    leave: () => { on = false; area.blur(); clearTimeout(timer); },
+    voice: false, nodes: [box, brief, down], tools: null, draw, fill, spare: () => true,
+    send: (text) => { pinned = true; core.send({ kind: "say", text, screen: core.edited() }, { text }); },
+    enter: () => { on = true; pinned = down.hidden = true; tell(""); },
+    leave: () => { on = false; unfocus(); clearTimeout(timer); },
     hide: () => {},
-    begin: () => { pinned = true; tell(""); },
+    begin: () => { pinned = down.hidden = true; tell(""); },
     sound: () => {},
     end: (run) => {
       const turns = core.turns();
