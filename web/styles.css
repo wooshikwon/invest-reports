@@ -755,7 +755,7 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
                 -webkit-mask: linear-gradient(transparent, #000 40px); mask: linear-gradient(transparent, #000 40px); }
 .dock.typing { bottom: auto; transform: translateY(-100%); }
 .dock:not(:has(nav.jump)) { padding-bottom: calc(max(10px, env(safe-area-inset-bottom) - 8px) + var(--offscreen, 0px)); }
-.dock.dock.typing { padding-bottom: 4px; }
+.dock.dock.typing { padding-bottom: 12px; }
 .dock.typing nav.jump { display: none; }
 .dock:not(.mine) .chat-row { display: none; }
 .dock button { cursor: pointer; -webkit-tap-highlight-color: transparent; }

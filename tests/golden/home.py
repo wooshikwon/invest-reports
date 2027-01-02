@@ -2041,7 +2041,7 @@ def chat_text(t: Bench) -> None:
     page.evaluate("(() => { const full = innerHeight; window.__height = Object.getOwnPropertyDescriptor(window, 'innerHeight'); Object.defineProperty(window, 'innerHeight', { get: () => full - 300, configurable: true }); Object.defineProperty(visualViewport, 'height', { get: () => full - 300, configurable: true }); visualViewport.dispatchEvent(new Event('resize')); })()")
     page.wait_for_timeout(300)
     seen = page.evaluate("[document.querySelector('.talk').getBoundingClientRect(), { height: innerHeight, gutter: parseFloat(getComputedStyle(document.querySelector('.dock')).paddingLeft) }]")
-    t.check("홈 화면 앱에서도 입력 칸이 자판에 붙고 왼쪽 끝에서 시작한다", seen[1]["height"] - seen[0]["bottom"] <= 10 and abs(seen[0]["left"] - seen[1]["gutter"]) < 1, seen)
+    t.check("홈 화면 앱에서도 입력 상자가 자판의 12px 위에 있고 왼쪽 끝에서 시작한다", abs(seen[1]["height"] - seen[0]["bottom"] - 12) < 1 and abs(seen[0]["left"] - seen[1]["gutter"]) < 1, seen)
     t.shot(page, "text-typing-alone")
     page.evaluate("(() => { delete visualViewport.height; Object.defineProperty(window, 'innerHeight', window.__height); visualViewport.dispatchEvent(new Event('resize')); })()")
     page.wait_for_timeout(300)
