@@ -59,10 +59,15 @@
 .part .option small { grid-column: 1 / -1; color: var(--hint); font-size: 13px; }
 /* 장소 카드와 고를 자리. */
 .part .place { padding: 13px 0; }
+.part .sheet-box:has(> .place) { overflow: hidden; padding-block: 0; }
+/* 일정에 넣은 곳은 보라 바탕과 왼쪽 줄로, 대안은 흐린 글로 가른다. */
+.part .place.on { margin: 0 -16px; padding: 13px 16px; background: rgba(154, 134, 245, .13); box-shadow: inset 3px 0 var(--goal); }
+.part .place .stand { display: block; margin-bottom: 2px; color: var(--dim); font-size: 13px; font-weight: 600; }
+.part .place.on .stand { color: var(--goal-soft); }
 .part .place .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .part .place .name { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .part .place strong { min-width: 0; font-size: 15px; font-weight: 700; }
-.part .place.other strong { font-weight: 500; }
+.part .place.other :is(strong, b) { color: var(--hint); font-weight: 500; }
 .part .place b { flex: none; font-size: 15px; }
 .part .place p { margin-top: 2px; color: var(--hint); font-size: 13px; line-height: 1.55; }
 .part .place > .mark { margin: 8px 6px 0 0; }

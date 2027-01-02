@@ -22,6 +22,14 @@ const dated = (day) => `${+day.slice(8)}일 ${weekday(day)}`;
 
 // 번호로 고른 장소. 자리이면 지금 고른 장소다.
 const chosen = ({ spots, slots }, one) => { const id = one.spot ?? slots[one.slot]?.pick; return id == null ? {} : { id, ...spots[id] }; };
+// 일정 문서에 잡힌 장소마다의 날짜와 시각. 일정 문서가 없으면 undefined다.
+export const planOf = ({ pages, spots, slots }) => {
+  const days = pages.flatMap(({ parts }) => parts).filter(({ kind }) => kind === "days").flatMap((part) => part.days), plan = {};
+  days.forEach(({ date, stops }) => stops.forEach((stop) => { const { id } = chosen({ spots, slots }, stop); if (id != null) (plan[id] ||= []).push(`${+date.slice(8)}일 (${weekday(date)}) ${stop.time}`); }));
+  return days.length ? plan : undefined;
+};
+// 장소 카드의 이름 위에 쓰는 구분. 고른 곳에는 일정에 잡힌 때를, 바꿔 갈 수 있는 곳에는 대안이라고 쓴다.
+const standing = ({ plan }, { id }, other) => `<span class="stand">${other ? "대안" : !plan ? "고른 곳" : plan[id] ? `일정 · ${text(plan[id].join(", "))}` : "고른 곳 · 일정에 없어요"}</span>`;
 // 비용 줄의 금액. 직접 적은 값이 없으면 장소의 비용이다.
 const costOf = (given, row) => row.cost ?? chosen(given, row).cost ?? 0;
 // 비용 부품의 합계와 한도까지 남은 돈. 단위는 원이다.
@@ -77,8 +85,8 @@ const DRAW = {
       const now = chosen(given, item);
       return [{ ...now, slot: item.slot }, ...(item.slot == null ? [] : given.slots[item.slot].spots.filter((id) => id !== now.id).map((id) => ({ id, ...given.spots[id], slot: item.slot, other: true })))];
     })]), flat = all.flatMap(([, list]) => list), left = unbooked(part, given), some = flat.some((one) => !one.other && booked(given, one));
-    const tabs = [["all", "전체"], some && ["book", "예약할 곳"], flat.some((one) => one.other) && ["other", "대안"]].filter(Boolean), pass = { all: () => true, book: (one) => !one.other && booked(given, one), other: (one) => one.other }[view.only];
-    const card = (one) => `<div class="place${one.other ? " other" : ""}" data-spot="${one.id}" data-block="${text(one.name)}"><div class="top">${named(one)}${one.cost == null ? "" : `<b>${money(one.cost, one.unit)}</b>`}</div>${[join(one.kind, one.order), one.why, !one.other && one.book].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}`
+    const tabs = [["all", "전체"], flat.some((one) => one.other) && ["on", "고른 곳"], some && ["book", "예약할 곳"], flat.some((one) => one.other) && ["other", "대안"]].filter(Boolean), pass = { all: () => true, on: (one) => !one.other, book: (one) => !one.other && booked(given, one), other: (one) => one.other }[view.only];
+    const card = (one) => `<div class="place ${one.other ? "other" : "on"}" data-spot="${one.id}" data-block="${text(one.name)}">${standing(given, one, one.other)}<div class="top">${named(one)}${one.cost == null ? "" : `<b>${money(one.cost, one.unit)}</b>`}</div>${[join(one.kind, one.order), one.why, !one.other && one.book].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}`
       + `${one.other ? "" : booked(given, one) + (one.ask ? `<span class="mark todo">${text(one.ask)}</span>` : "")}<div class="links">${links(one)}${one.other && acts.pick ? `<button type="button" data-pick="${one.slot}:${one.id}">이곳으로 바꾸기</button>` : ""}</div></div>`;
     return `${some ? lead(left.length ? `예약할 곳이 ${left.length}곳 남았어요` : "예약을 모두 마쳤어요", given) : given.meta ? `<p class="meta">${text(given.meta)}</p>` : ""}${tabs.length > 1 ? `<div class="tabs">${tabs.map(([id, name]) => `<button type="button" data-only="${id}"${view.only === id ? ' class="on"' : ""} aria-pressed="${view.only === id}">${name}</button>`).join("")}</div>` : ""}`
       + all.map(([name, list]) => [name, list.filter(pass)]).filter(([, list]) => list.length).map(([name, list]) => `<h3 class="group">${text(name)}</h3><div class="sheet-box">${list.map(card).join("")}</div>`).join("");
@@ -98,7 +106,7 @@ const DRAW = {
     const { pick, spots, name } = given.slots[part.slot];
     return `<h2>${text(part.title || name)}</h2><div class="sheet-box" data-block="${text(part.title || name)}">${spots.map((id) => {
       const one = { id, ...given.spots[id] }, on = id === pick;
-      return `<div class="place" data-spot="${id}"><div class="top">${named(one)}${on ? '<span class="mark ok">지금 고른 곳</span>' : one.cost == null ? "" : `<b>${money(one.cost, one.unit)}</b>`}</div>${[one.why, one.order, on && one.book].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}${on ? booked(given, one) : ""}<div class="links">${links(one)}${!on && acts.pick ? `<button type="button" data-pick="${part.slot}:${id}">이것으로 바꾸기</button>` : ""}</div></div>`;
+      return `<div class="place ${on ? "on" : "other"}" data-spot="${id}">${standing(given, one, !on)}<div class="top">${named(one)}${one.cost == null ? "" : `<b>${money(one.cost, one.unit)}</b>`}</div>${[one.why, one.order, on && one.book].filter(Boolean).map((line) => `<p>${text(line)}</p>`).join("")}${on ? booked(given, one) : ""}<div class="links">${links(one)}${!on && acts.pick ? `<button type="button" data-pick="${part.slot}:${id}">이것으로 바꾸기</button>` : ""}</div></div>`;
     }).join("")}</div>`;
   },
   checks: (part, given, view, acts) => `${titled(part)}<div class="sheet-box" data-block="${text(part.title || "준비물")}">${part.items.map(({ name, done }, n) => { const tag = acts.tick ? "button" : "div"; return `<${tag}${acts.tick ? ` type="button" role="checkbox" aria-checked="${!!done}" data-check="${n}"` : ""} class="check-row${done ? " on" : ""}"><strong>${text(name)}</strong>${CHECK}</${tag}>`; }).join("")}</div>`,
@@ -106,7 +114,7 @@ const DRAW = {
   sheet: (part) => `${titled(part)}<div class="frame" data-block="${text(part.title || part.description)}"></div>`,
 };
 
-// 부품 하나(`part`)를 상자(`box`)의 맨 뒤에 그린다. `given`은 `{ spots, slots, tasks, ways, meta }`이고, `spots`와 `slots`는 번호마다의 칸, `tasks`는 목표의 할 일, `ways`는 `앞-뒤` 장소 번호마다의 [경도, 위도] 목록, `meta`는 결론 아래에 쓸 글이다. 뒤의 셋은 없어도 된다.
+// 부품 하나(`part`)를 상자(`box`)의 맨 뒤에 그린다. `given`은 `{ spots, slots, tasks, ways, meta }`이고, `spots`와 `slots`는 번호마다의 칸, `tasks`는 목표의 할 일, `ways`는 `앞-뒤` 장소 번호마다의 [경도, 위도] 목록, `meta`는 결론 아래에 쓸 글, `plan`은 `planOf`의 값이다. 뒤의 넷은 없어도 된다.
 // `acts`의 `pick(slot, spot)`은 자리에서 장소를 고르고 `tick(item, name, done)`은 준비물을 체크한다. `keep(설명, 값)`은 컴포넌트에서 고른 값을 적고 `say(글)`은 컴포넌트가 건넨 말을 대화로 가져간다. 주지 않은 동작의 단추는 그리지 않는다. 두 함수가 약속(Promise)을 돌려주면 끝날 때까지 단추를 막는다.
 // 돌려주는 `fill(part, given)`은 펼친 상태를 지키며 값을 바꿔 그리고, `focus(spot)`은 그 장소를 펼쳐 그 줄을 돌려주며, `stop()`은 부품을 걷는다.
 export function partView(box, part, given, acts = {}) {

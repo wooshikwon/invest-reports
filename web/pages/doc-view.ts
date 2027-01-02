@@ -4,7 +4,7 @@ import { askSheet } from "./ask-sheet";
 import { assetText } from "./asset-view";
 import { holding } from "./holding";
 import { sender } from "./home-view";
-import { partView } from "./parts";
+import { partView, planOf } from "./parts";
 import { homeAsk } from "../shared/account";
 import { regard } from "../shared/dock";
 import { toast } from "../shared/motion";
@@ -21,7 +21,7 @@ export function docPage(page, feed, first, signal) {
   // `id`는 보고 있는 문서, `spot`은 열자마자 펼칠 장소, `ways`는 받은 길이다.
   let id = +first, spot = history.state?.spot ?? null, goal = null, views = [], shape = "", named = "", ways = {}, asked = "", tries = 0, timer = 0;
   const here = () => goal?.pages.find((one) => one.id === id);
-  const given = (n) => ({ spots: goal.spots, slots: goal.slots, tasks: goal.tasks, ways, meta: n ? "" : noted(here()) });
+  const given = (n) => ({ spots: goal.spots, slots: goal.slots, tasks: goal.tasks, plan: planOf(goal), ways, meta: n ? "" : noted(here()) });
   const acts = (n) => ({
     pick: (slot, one) => send({ action: "page", do: "pick", slot, spot: one }).then((heard) => { if (heard === true) toast(`바꿨어요: ${goal.spots[one]?.name ?? ""}`); }),
     tick: (item, name, done) => send({ action: "page", do: "tick", page: id, part: n, item, name, done }),
