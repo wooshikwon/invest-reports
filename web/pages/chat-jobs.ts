@@ -28,12 +28,12 @@ const detail = (job) => `<h2>${assetText(job.title)}</h2><div class="job-state">
     (job.state === "off" || job.state === "done" && !job.booking.length) && button("resume", job.now ? "이어서 하기" : "다시 시작"), job.talk && button("talk", "대화 열기"), button("remove", "지우기")].filter(Boolean).join("")}</div>`
   + `<mark>실행 기록</mark>${job.runs.length ? job.runs.map(past).join("") : '<p class="job-note">아직 실행하지 않았어요.</p>'}`;
 
-// `ask(body)`는 서버에 보내고 답을 받는다. `open(talk)`은 그 대화를 연다. 화면을 여는 함수를 돌려주고, 작업의 번호를 주면 그 작업부터 보인다.
-export function jobsPanel(page, bar, back, { ask, open, signal }) {
+// `ask(body)`는 서버에 보내고 답을 받는다. `open(talk)`은 그 대화를 연다. 화면을 열고 닫을 때 `place()`로 뒤로가기 단추의 자리를 바꾼다. 화면을 여는 함수를 돌려주고, 작업의 번호를 주면 그 작업부터 보인다.
+export function jobsPanel(page, bar, back, { ask, open, place, signal }) {
   const panel = Object.assign(document.createElement("section"), { className: "chat-jobs links-page home" }), body = document.createElement("div");
   panel.append(body);
   let jobs = null, shown = 0, first = false, said = "", timer = 0, busy = false, swipe = null, quit = null;
-  const title = (text) => { bar.firstChild.textContent = text; bar.classList.toggle("alone", panel.isConnected); };
+  const title = (text) => { bar.firstChild.textContent = text; bar.classList.toggle("alone", panel.isConnected); place(); };
   const draw = () => {
     const job = jobs?.find(({ id }) => id === shown), y = panel.scrollTop;
     if (shown && jobs && !job) shown = 0;

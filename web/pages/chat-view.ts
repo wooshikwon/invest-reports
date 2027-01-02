@@ -8,7 +8,7 @@ import { textMode } from "./chat-text";
 import { voiceMode } from "./chat-voice";
 import { assetSaved } from "../shared/account";
 import { mark, ownIcons } from "../shared/chrome";
-import { join, point, swap } from "../shared/dock";
+import { join, lead, point, swap } from "../shared/dock";
 import { homeCut, homeFeed, homeHeld } from "../shared/homefeed";
 import { beat } from "../shared/live";
 import { query, reveal, taken } from "../shared/route";
@@ -16,7 +16,8 @@ import { feelPress } from "../shared/telegram";
 import { wake } from "../shared/voice";
 // 대화 조각. 대화 화면의 글씨는 모두 이 조각에 있고, 공개 화면(`chat.ts`)은 본인을 확인한 뒤에만 이 파일을 `import()`로 불러온다.
 // 두 모드는 같은 대화(`chat-core.ts`)와 같은 A2UI 화면(`chat-screen.ts`)을 쓴다. 글 모드는 화면 아래에 늘 있는 입력 칸(`dock.ts`)으로 적고, 음성 모드는 그 자리에 자기 단추(`tools`)를 둔다.
-// 제목 띠의 오른쪽 끝에는 리포트 화면의 머리 상자와 같은 연결, 알림, 대화 목록 단추를 둔다. 왼쪽으로 밀거나 대화 목록 단추를 누르면 대화의 목록이 있는 사이드바(`chat-side.ts`)를 연다. 오른쪽으로 밀면 뒤로 간다.
+// 제목 띠는 리포트 화면의 머리 상자와 같은 자리에 제목과 연결, 알림, 대화 목록 단추를 둔다. 뒤로가기 단추는 입력 칸 안의 사진 단추 왼쪽에 두고, 음성 모드에서는 아래 줄의 왼쪽 끝에 둔다. 맡긴 일 화면(`chat-jobs.ts`)은 다른 세부 화면처럼 제목 띠의 왼쪽 끝에 둔다.
+// 왼쪽으로 밀거나 대화 목록 단추를 누르면 대화의 목록이 있는 사이드바(`chat-side.ts`)를 연다. 오른쪽으로 밀면 뒤로 간다.
 // 자판이 올라오면 화면을 자판 위에 남은 높이에 맞춘다. 입력 칸은 스스로 자판에 붙는다.
 export function chatPage(page, { signal, mode, id, state, talk, deny }) {
   const lights = () => { mark("link-button", !!homeCut()); if (homeHeld()) ring(homeHeld(), assetSaved() ?? undefined); side.draw(); };
@@ -28,7 +29,7 @@ export function chatPage(page, { signal, mode, id, state, talk, deny }) {
     view?.leave();
     view = modes[name];
     page.dataset.mode = name;
-    swap(view.tools);
+    place();
     page.replaceChildren(...view.nodes);
     view.enter(fresh);
     view.draw();
@@ -39,8 +40,14 @@ export function chatPage(page, { signal, mode, id, state, talk, deny }) {
     history.replaceState({ ...history.state, voice: name === "voice" }, "");
     enter(name, false);
   };
+  const place = () => {
+    const over = !!document.querySelector(".chat-jobs");
+    swap(view.voice ? [...(over ? [] : [back]), ...view.tools] : null);
+    if (over) document.body.append(back); else if (!view.voice) lead(back);
+    room();
+  };
   const modes = { voice: voiceMode(core, page, signal, () => turn("text")), text: textMode(core, signal) };
-  const jobs = jobsPanel(page, bar, back, { ask: core.ask, open: core.open, signal }), side = sidebar(page, core, jobs, signal, { view: () => view, back });
+  const jobs = jobsPanel(page, bar, back, { ask: core.ask, open: core.open, place, signal }), side = sidebar(page, core, jobs, signal, { view: () => view, back });
   // 대화를 떠났다가 뒤로 오면 보던 대화로 돌아오도록 그 번호를 주소에 적는다.
   const leave = () => {
     query.set("talk", core.talk);
@@ -59,7 +66,7 @@ export function chatPage(page, { signal, mode, id, state, talk, deny }) {
     const { offsetTop, height } = visualViewport;
     Object.assign(page.style, { top: `${offsetTop}px`, height: `${height}px` });
     bar.style.top = `${offsetTop}px`;
-    back.style.marginTop = `${offsetTop}px`;
+    back.style.marginTop = back.parentNode === document.body ? `${offsetTop}px` : "";
   };
   ["resize", "scroll"].forEach((type) => visualViewport.addEventListener(type, room, { signal }));
   signal.addEventListener("abort", () => { bar.style.top = ""; view.leave(); join(null); }, { once: true });

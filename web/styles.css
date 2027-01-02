@@ -746,7 +746,7 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
 #report.flow { display: grid; grid-template-columns: minmax(0, 1fr); overflow: visible clip; pointer-events: none; }
 #report.flow > .page { grid-area: 1 / 1; background: var(--bg); }
 /* 본인 화면의 아래에는 상자(`.dock`, `shared/dock.ts`)를 늘 둔다. 윗줄에는 대화의 입력 칸을 두고, 리포트 화면에서는 아랫줄에 페이지마다의 아이콘을 둔다. 상자 뒤의 본문은 흐리게 비치고, 위로 갈수록 바탕이 옅어져 본문으로 이어진다.
-   대화 화면(`.chat-page`)에서는 입력 칸을 모서리가 둥근 상자로 키워 붙인 사진과 글을 차례로 두고, 아랫줄 왼쪽에 사진 단추와 꼬리표를, 오른쪽에 동그란 단추를 둔다.
+   대화 화면(`.chat-page`)에서는 입력 칸을 모서리가 둥근 상자로 키워 붙인 사진과 글을 차례로 두고, 아랫줄 왼쪽에 뒤로가기와 사진 단추, 꼬리표를, 오른쪽에 동그란 단추를 둔다.
    상자가 가리는 높이는 `--low`에 있다. 화면 아래 둥근 모서리의 손잡이 자리는 아이콘과 겹치지 않을 만큼만 비운다. */
 .dock { position: fixed; z-index: 5; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 10px max(var(--gutter), calc(50% - 360px + var(--gutter))) calc(max(6px, env(safe-area-inset-bottom) - 8px) + var(--offscreen, 0px)); pointer-events: none; }
 .dock > * { pointer-events: auto; }
@@ -787,7 +787,10 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
 :root:has(.chat-page) .talk .star, :root:has(.chat-page) .talk::before { display: none; }
 :root:has(.chat-page) .chat-input { flex: 0 0 100%; padding: 11px 9px; }
 :root:has(.chat-page) .talk > button { margin: 0; }
-:root:has(.chat-page) .talk > :is(.chat-plus, .chat-mic) { background: rgba(255, 255, 255, .09); }
+:root:has(.chat-page) .dock button.back { position: static; flex: none; width: 36px; height: 36px; padding: 0; border-radius: 50%; }
+.dock button.back::before { content: none; }
+:root:has(.chat-page) .dock .chat-row > button.back { width: 46px; height: 46px; background: rgba(255, 255, 255, .07); }
+:root:has(.chat-page) .talk > :is(.back, .chat-plus, .chat-mic) { background: rgba(255, 255, 255, .09); }
 :root:has(.chat-page) .talk > .chat-mic { margin-left: auto; }
 .chat-plus:disabled { opacity: .35; cursor: default; }
 :root:not(:has(.chat-page)) .talk > :is(.chat-plus, .chat-tray) { display: none; }

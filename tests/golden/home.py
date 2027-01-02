@@ -1536,6 +1536,7 @@ def links(t: Bench) -> None:
             t.check(f"{width}px {name} 페이지의 머리 상자는 연결, 알림, 대화 목록 단추를 차례로 두고 겹치지 않는다", [one[0] for one in bar] == want and apart(bar), bar)
         page.evaluate("scroller.scrollTo(0, 500)")
         page.wait_for_timeout(400)
+        soon(page, lambda: page.evaluate(BAR)[0][0] == "#ticker")
         bar = page.evaluate(BAR)
         t.check(f"{width}px에서 붙은 머리 상자의 시세가 단추와 겹치지 않고 다 보인다", [one[0] for one in bar] == ["#ticker", ".index-pick", *ends] and apart(bar) and page.evaluate("(({ scrollWidth, clientWidth }) => scrollWidth <= clientWidth)(document.querySelector('#ticker'))"), bar)
         page.evaluate("scroller.scrollTo(0, 0)")
@@ -1595,6 +1596,7 @@ def links(t: Bench) -> None:
         for seconds in (5, 15):
             page.clock.run_for(seconds * 1000)
             page.wait_for_timeout(200)
+        soon(page, lambda: why in page.locator(".links-page").inner_text())
         text, found = page.locator(".links-page").inner_text(), page.locator(".links-page > .rows .link").first.inner_text()
         t.check(f"이어서 {status}이면 확인할 연결에 홈 서버와 이유를 쓴다", "24개 가운데 23개가 정상이에요" in text and all(word in found for word in ("홈 서버", "오류", why, "다시 연결하고 있어요.")), text[:200])
     t.shot(page, "links-lost-390")
@@ -2228,20 +2230,22 @@ def side_out(t: Bench) -> None:
         server.chat.say("agent", "두 가지를 찾았어요.", "b", "answer")
         server.chat.jobs = [{"id": 1, "title": "시험 스시 예약", "task": "자리가 나면 알린다", "when": "매일 09:00", "state": "on", "next": "2026-11-20T09:00:00+09:00", "until": "", "booking": [], "mark": "", "talk": None, "runs": []}]
     head = """(name) => { const box = document.querySelector(name), at = (node) => { const { left, right, top, height } = node.getBoundingClientRect(); return [innerWidth - right, left, top + height / 2]; };
-      return { icons: [...box.querySelectorAll('.own-icons svg')].map((node) => [Math.round(innerWidth - node.getBoundingClientRect().right), node.getBoundingClientRect().width, node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2]), names: [...box.querySelectorAll('.own-icons button')].map((node) => node.classList[0]) }; }"""
+      return { icons: [...box.querySelectorAll('.own-icons svg')].map((node) => [Math.round(innerWidth - node.getBoundingClientRect().right), node.getBoundingClientRect().width, node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2]), names: [...box.querySelectorAll('.own-icons button')].map((node) => node.classList[0]),
+        title: (() => { const text = name === '#masthead' ? box.querySelector('#page-name') : box, range = document.createRange(), node = document.createTreeWalker(text, 4).nextNode(); range.selectNodeContents(node); const { left, top, height } = range.getBoundingClientRect(); return [left, top, height, getComputedStyle(text).fontSize, getComputedStyle(text).fontWeight]; })() }; }"""
     for width in (360, 390):
         server, context, page = chat_page(t, "text", [], setup, has_touch=True, width=width)
         page.wait_for_selector(".turn.agent")
         page.wait_for_timeout(400)
         talk = page.evaluate(head, "#issue-bar")
+        back, plus = (list(page.locator(name).bounding_box().values()) for name in (".talk > button.back", ".chat-plus"))
         t.shot(page, f"side-head-chat-{width}")
         name = page.locator("#issue-bar").inner_text().strip()
         page.locator("button.back").click()
         capture.settle(page)
         base = page.evaluate(head, "#masthead")
         t.shot(page, f"side-head-home-{width}")
-        t.check(f"{width}px 대화 화면도 제목과 세 단추를 기본 화면과 같은 차례와 간격으로 둔다", name == "대화" and talk["names"] == base["names"] == ["link-button", "alert-bell", "chat-menu"] and [one[:2] for one in talk["icons"]] == [one[:2] for one in base["icons"]], (talk, base))
-        t.check(f"{width}px 대화 화면의 세 단추는 뒤로가기 단추와 한 줄에 있다", max(one[2] for one in talk["icons"]) - min(one[2] for one in talk["icons"]) <= 1, talk)
+        t.check(f"{width}px 대화 화면도 제목과 세 단추를 기본 화면과 같은 자리에 둔다", name == "대화" and talk["names"] == base["names"] == ["link-button", "alert-bell", "chat-menu"] and talk["icons"] == base["icons"] and talk["title"] == base["title"], (talk, base))
+        t.check(f"{width}px 대화의 뒤로가기는 입력 칸 안의 사진 단추 왼쪽에 있다", back[0] >= 20 and back[0] + back[2] <= plus[0] and back[1] == plus[1] and back[2:] == plus[2:] == [36, 36], (back, plus))
         if width == 360:
             context.close()
     side, rows_ = page.locator(".chat-side"), page.locator(".chat-side [data-talk]")
@@ -2287,6 +2291,7 @@ def side_out(t: Bench) -> None:
     page.locator(".chat-side .work").click()
     page.wait_for_selector(".chat-jobs [data-job]")
     page.wait_for_timeout(300)
+    t.check("맡긴 일 화면의 뒤로가기는 제목 띠의 왼쪽 끝에 있다", page.locator("body > button.back").bounding_box()["x"] == 0 and page.locator("body > button.back").bounding_box()["y"] == 0)
     t.check("맡긴 일을 누르면 맡긴 일 화면부터 연다", page.locator("#issue-bar").inner_text().strip() == "맡긴 일" and not page.locator("#issue-bar .own-icons").is_visible())
     page.locator("button.back").click()
     capture.settle(page)
@@ -2607,8 +2612,8 @@ def chat_photos(t: Bench) -> None:
     """말에 사진을 붙여 보내기."""
     server, context, page = chat_page(t, "text", ["plain", "plain", "plain"])
     plus, shots, tool, file = page.locator(".chat-plus"), page.locator(".chat-tray .shot"), page.locator(".chat-tool"), page.locator(".talk input[type=file]")
-    boxes = page.evaluate("['.talk', '.chat-input', '.chat-plus', '.chat-mic'].map((name) => { const { left, right, top, bottom } = document.querySelector(name).getBoundingClientRect(); return { left, right, top, bottom }; })")
-    t.check("사진 단추는 아랫줄 왼쪽 끝에, 음성 단추와 같은 높이에 있다", boxes[2]["left"] - boxes[0]["left"] <= 10 and boxes[2]["top"] == boxes[3]["top"] >= boxes[1]["bottom"] and boxes[3]["left"] > 300 and not page.locator(".chat-tray").is_visible(), boxes)
+    boxes = page.evaluate("['.talk', '.chat-input', '.chat-plus', '.chat-mic', '.dock button.back'].map((name) => { const { left, right, top, bottom } = document.querySelector(name).getBoundingClientRect(); return { left, right, top, bottom }; })")
+    t.check("아랫줄 왼쪽 끝에 뒤로가기와 사진 단추가 차례로, 음성 단추와 같은 높이에 있다", boxes[4]["left"] - boxes[0]["left"] <= 10 and boxes[4]["right"] <= boxes[2]["left"] <= boxes[4]["right"] + 10 and boxes[4]["top"] == boxes[2]["top"] == boxes[3]["top"] >= boxes[1]["bottom"] and boxes[3]["left"] > 300 and not page.locator(".chat-tray").is_visible(), boxes)
     with page.expect_file_chooser() as chosen:
         plus.click()
     t.check("누르면 사진 여러 장을 고른다", chosen.value.is_multiple() and file.get_attribute("accept") == "image/*")

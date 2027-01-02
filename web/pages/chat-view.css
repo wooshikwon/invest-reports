@@ -3,7 +3,11 @@
 .chat-page { position: fixed; left: 0; right: 0; z-index: 3; display: flex; flex-direction: column; box-sizing: border-box;
              padding: calc(var(--top-inset) + var(--issue-bar)) 0 var(--low); background: var(--bg); animation: chat-in .2s ease-out; }
 .chat-page[data-mode="text"] { padding: 0; }
-:root.issue:has(.chat-page) #issue-bar { overflow: visible; padding-right: calc(var(--gutter) + 104px); font-size: 22px; font-weight: 800; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* 대화의 제목 띠는 리포트 화면의 머리 상자(`#masthead`)와 제목, 단추의 자리가 같다. 맡긴 일 화면의 띠(`.alone`)는 다른 세부 화면과 같다. */
+:root.issue:has(.chat-page):not(:has(.chat-jobs)) { --issue-bar: 60px; }
+:root.issue:has(.chat-page) #issue-bar:not(.alone) { padding: calc(var(--top-inset) + 20px) calc(var(--gutter) + 104px) 0 var(--gutter); font-size: 22px; font-weight: 800; line-height: 36px; }
+#issue-bar:not(.alone) > .own-icons { bottom: 4px; height: 36px; }
+:root.issue:has(.chat-page) #issue-bar { overflow: visible; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root.issue:has(.chat-page) #issue-bar::before { content: ""; position: absolute; inset: 0 0 -20px; z-index: -1; pointer-events: none; background: linear-gradient(var(--bg) calc(100% - 44px), transparent);
   -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%); -webkit-mask: linear-gradient(#000 calc(100% - 30px), transparent); mask: linear-gradient(#000 calc(100% - 30px), transparent); }
 @keyframes chat-in { from { opacity: 0; } }
@@ -19,7 +23,7 @@
 .chat-page button:disabled { cursor: default; }
 .chat-again { padding: 8px 14px; border: 0; border-radius: 10px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
 
-/* 맡긴 일 화면(`chat-jobs.ts`)은 제목 띠 아래에서 대화를 덮는다. 줄과 신호등은 연결된 서버 화면(`links-view.css`)과 같은 모양이고, 왼쪽 아래 단추는 대화의 뒤로가기 단추와 같은 자리에 있다. */
+/* 맡긴 일 화면(`chat-jobs.ts`)은 제목 띠 아래에서 대화를 덮는다. 줄과 신호등은 연결된 서버 화면(`links-view.css`)과 같은 모양이고, 뒤로가기 단추는 제목 띠의 왼쪽 끝에 있다. */
 .chat-jobs { position: fixed; inset: 0; z-index: 3; box-sizing: border-box; padding: calc(var(--top-inset) + var(--issue-bar) + 10px) var(--gutter) calc(var(--low) + 10px); overflow: hidden auto; overscroll-behavior: contain; background: var(--bg); }
 .chat-jobs > div { min-height: calc(100% + 1px); }
 .alone .own-icons { display: none; }
