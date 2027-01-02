@@ -110,13 +110,13 @@ export let life = new AbortController();
 // 뒤로 가기로 돌아온 화면이면 `returned`가 참이다. 처음 연 문서는 브라우저가 알려 주는 이동 종류로, 그 자리에서 다시 그린 화면은 기록 이동(`popstate`)인지로 정한다.
 export let returned = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
 // 지수 단추와 뒤로 가기는 문서를 다시 열지 않고 그 자리에서 화면을 다시 그린다(`reshow`). 리포트 키와 깊이는 바뀐 기록에서 다시 읽는다.
-// 앞 화면은 새 화면을 그리기 직전에 걷는다(`leave`). 지수 단추, 시세 줄, 바로가기 알약, 뒤로 가기 띠, 말풍선, 그림 카드의 지수색 칠을 지우고,
+// 앞 화면은 새 화면을 그리기 직전에 걷는다(`leave`). 지수 단추, 시세 줄, 바로가기 알약, 뒤로가기 단추와 뒤로 가기 띠, 말풍선, 그림 카드의 지수색 칠을 지우고,
 // 실시간 값을 받는 곳을 비운 뒤 화면을 맨 위로 옮긴다.
 export const leave = () => {
   forget();
   unglos();
   unpress();
-  document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .link-button, .chat-button, .back-edge, .back-ring, nav.jump, body > .bubble").forEach((node) => node.remove());
+  document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .link-button, .chat-button, .back-edge, .back-ring, button.back, nav.jump, body > .bubble").forEach((node) => node.remove());
   document.getElementById("index-ink")?.ownerSVGElement.remove();
   document.documentElement.classList.remove("edging");
   masthead.classList.remove("stuck", "own", "plain");
@@ -146,6 +146,9 @@ const mount = (next, ctx) => {
 const personal = (next, title, ctx = {}) => (locked() ? mount(doorScreen, { title }) : mount(next, ctx));
 // 리포트 화면이 아닌 화면은 머리 상자 대신 제목 띠를 쓰는 틀(`issue`)에 그린다.
 const framed = () => !!(["issue", "stock", "news", "alerts", "links", "chat", "ledger", "workout", "doc", "item", "file"].some((name) => query.get(name)) || trades);
+// 마지막으로 그린 리포트 화면의 값. 그 자리에서 뒤로 가기로 돌아오면 `HOLD` 안에는 서버에 다시 묻지 않고 바로 그린다. 목록을 새로 받았으면(`relist`) 쓰지 않는다.
+const HOLD = 10 * 60 * 1000;
+let drawn = null;
 export function present() {
   const { signal } = life;
   const ledger = query.get("ledger");
@@ -228,18 +231,25 @@ export function present() {
         .then((data) => mount(stockScreen, { data }));
     }
     // 리포트 화면은 요약 카드 값과 설명 세 절(`outlook`)을 받은 뒤 그리고, 이슈 과거 맥락은 그린 뒤 받아 붙인다. 이슈 화면은 이슈 과거 맥락을 받은 뒤 그리고 요약 카드 값은 받지 않는다.
-    const text = reportText(key), issue = !!query.get("issue");
+    const issue = !!query.get("issue");
     return listed.then((listing) => {
+      if (signal.aborted) return;
+      if (drawn && !issue && returned && drawn.key === found && drawn.listing === listing && Date.now() - drawn.at < HOLD) {
+        arrive();
+        return mount(reportScreen, drawn.given);
+      }
       const history = reportPart(key, "history", listing).catch(() => null);
       const outlook = issue ? null : reportPart(key, "outlook", listing).catch(() => null);
-      return Promise.all([text, issue ? null : reportPart(key, "cards", listing), issue ? history : null, outlook]).then(([body, cards, past, notes]) => {
+      return Promise.all([reportText(found), issue ? null : reportPart(key, "cards", listing), issue ? history : null, outlook]).then(([body, cards, past, notes]) => {
         delete texts[found];
         delete parts[`${found}/history`];
         delete parts[`${found}/cards`];
         delete parts[`${found}/outlook`];
         if (signal.aborted) return;
         arrive();
-        mount(reportScreen, { body, listing, cards, history: issue ? past : history, outlook: notes });
+        const given = { body, listing, cards, history: issue ? past : history, outlook: notes };
+        if (!issue) drawn = { key: found, listing, at: Date.now(), given };
+        mount(reportScreen, given);
       });
     });
   }).catch(() => {

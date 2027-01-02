@@ -2365,6 +2365,39 @@ def chat_go(t: Bench) -> None:
     context.close()
 
 
+def chat_back(t: Bench) -> None:
+    """대화에서 뒤로 가면 앞 화면을 바로 그리고, 앞 화면을 기다리는 동안에도 아래 줄이 그대로 있다."""
+    server, context, page = chat_page(t, "text", [])
+    asked = []
+    def late(route):
+        asked.append(route.request.url)
+        page.wait_for_timeout(700)
+        route.continue_()
+    page.wait_for_timeout(300)
+    context.route("**/report.html", late)
+    row = "JSON.stringify(['.chat-row button.back', '.chat-input', '.chat-row .chat-tool'].map((name) => { const box = document.querySelector(name)?.getBoundingClientRect(); return box && [box.x, box.y, box.width, box.height].map(Math.round); }))"
+    # 누른 뒤 그리는 장면마다 아래 줄의 자리를 적는다.
+    look = f"""new Promise((done) => {{
+      const seen = new Set(), start = performance.now();
+      const step = () => {{ if (!document.querySelector(".chat-page")) return done({{ seen: [...seen], took: performance.now() - start }}); seen.add({row}); requestAnimationFrame(step); }};
+      document.querySelector("button.back").click();
+      requestAnimationFrame(step);
+    }})"""
+    before = page.evaluate(row)
+    found = page.evaluate(look)
+    t.check("앞 화면을 서버에 다시 묻지 않고 바로 그린다", not asked and set(found["seen"]) <= {before}, {**found, "asked": asked})
+    t.check("뒤로가기 단추를 걷는다", page.locator("button.back").count() == 0 and page.locator(".page.home:not(.off)").count() == 1, page.url)
+    # 받아 둔 지 오래되면 다시 받고, 기다리는 동안 대화 화면은 그대로다.
+    page.locator(".chat-button").click()
+    page.wait_for_selector(".chat-row .chat-tool")
+    page.wait_for_timeout(300)
+    page.evaluate("{ const now = Date.now; Date.now = () => now() + 11 * 60 * 1000; } 0")
+    before = page.evaluate(row)
+    found = page.evaluate(look)
+    t.check("기다리는 동안 입력칸과 단추가 제자리에 있다", found["took"] > 600 and len(asked) == 1 and found["seen"] == [before], {**found, "before": before, "asked": asked})
+    context.close()
+
+
 def chat_maps(t: Bench) -> None:
     """대화에 뜨는 지도와 목표 문서의 부품."""
     def setup(server):
@@ -4506,7 +4539,7 @@ def layout390(t: Bench) -> None:
     fit(t, 390)
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_now, chat_go, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body, layout360, layout390)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_again, links, chat, chat_cards, chat_text, chat_side, chat_jobs, chat_now, chat_go, chat_back, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body, layout360, layout390)}
 
 
 def main() -> int:
