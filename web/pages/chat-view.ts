@@ -1,22 +1,26 @@
 // @ts-nocheck
 import "./chat-view.css";
 import { conversation } from "./chat-core";
+import { ring } from "./home-view";
 import { jobsPanel } from "./chat-jobs";
 import { sidebar } from "./chat-side";
 import { textMode } from "./chat-text";
 import { voiceMode } from "./chat-voice";
+import { assetSaved } from "../shared/account";
+import { mark, ownIcons } from "../shared/chrome";
 import { join, point, swap } from "../shared/dock";
-import { homeFeed } from "../shared/homefeed";
+import { homeCut, homeFeed, homeHeld } from "../shared/homefeed";
 import { beat } from "../shared/live";
 import { query, reveal, taken } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 import { wake } from "../shared/voice";
 // 대화 조각. 대화 화면의 글씨는 모두 이 조각에 있고, 공개 화면(`chat.ts`)은 본인을 확인한 뒤에만 이 파일을 `import()`로 불러온다.
 // 두 모드는 같은 대화(`chat-core.ts`)와 같은 A2UI 화면(`chat-screen.ts`)을 쓴다. 글 모드는 화면 아래에 늘 있는 입력 칸(`dock.ts`)으로 적고, 음성 모드는 그 자리에 자기 단추(`tools`)를 둔다.
-// 왼쪽으로 밀거나 제목 띠의 목록 단추를 누르면 대화의 목록이 있는 사이드바(`chat-side.ts`)를 연다. 오른쪽으로 밀면 뒤로 간다.
+// 제목 띠의 오른쪽 끝에는 리포트 화면의 머리 상자와 같은 연결, 알림, 대화 목록 단추를 둔다. 왼쪽으로 밀거나 대화 목록 단추를 누르면 대화의 목록이 있는 사이드바(`chat-side.ts`)를 연다. 오른쪽으로 밀면 뒤로 간다.
 // 자판이 올라오면 화면을 자판 위에 남은 높이에 맞춘다. 입력 칸은 스스로 자판에 붙는다.
 export function chatPage(page, { signal, mode, id, state, talk, deny }) {
-  const feed = homeFeed(signal, () => {}, () => {}), bar = document.getElementById("issue-bar");
+  const lights = () => { mark("link-button", !!homeCut()); if (homeHeld()) ring(homeHeld(), assetSaved() ?? undefined); side.draw(); };
+  const feed = homeFeed(signal, lights, lights), bar = document.getElementById("issue-bar");
   const back = document.querySelector("button.back");
   let view = null;
   const core = conversation({ signal, feed, view: () => seen, deny: () => { view.leave(); deny(); } });
@@ -36,12 +40,17 @@ export function chatPage(page, { signal, mode, id, state, talk, deny }) {
     enter(name, false);
   };
   const modes = { voice: voiceMode(core, page, signal, () => turn("text")), text: textMode(core, signal) };
-  const jobs = jobsPanel(page, bar, back, { ask: core.ask, open: core.open, signal }), side = sidebar(page, bar, core, signal, () => view, back, jobs);
-  // 바꾼 것을 볼 화면을 연다. 뒤로 가면 보던 대화로 돌아오도록 그 번호를 주소에 적는다.
-  core.go = (to) => {
-    if ("job" in to) return jobs(to.job);
+  const jobs = jobsPanel(page, bar, back, { ask: core.ask, open: core.open, signal }), side = sidebar(page, core, jobs, signal, { view: () => view, back });
+  // 대화를 떠났다가 뒤로 오면 보던 대화로 돌아오도록 그 번호를 주소에 적는다.
+  const leave = () => {
     query.set("talk", core.talk);
     history.replaceState(history.state, "", `?${query}`);
+  };
+  bar.append(ownIcons(side.open, leave));
+  // 바꾼 것을 볼 화면을 연다.
+  core.go = (to) => {
+    if ("job" in to) return jobs(to.job);
+    leave();
     reveal(to);
   };
   // 대화가 부르는 화면. 모드의 화면을 그릴 때 목록 단추의 점도 함께 그린다.
@@ -60,6 +69,10 @@ export function chatPage(page, { signal, mode, id, state, talk, deny }) {
   point(taken("about"));
   room();
   enter(mode, true);
+  lights();
+  if (!homeHeld()) feed.load();
+  // 대화 밖의 사이드바에서 맡긴 일을 눌렀으면 그 화면부터 열고, 뒤로가기는 누른 화면으로 돌아간다.
+  if (taken("jobs")) jobs(0, true);
   core.talk = talk;
   const { ask, photos = [] } = history.state || {};
   core.send({ kind: "open" }, { id, state }).then(() => {

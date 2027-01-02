@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { HOME_DENIED, account, assetFlagged, assetSaved, refused } from "../shared/account";
-import { linkMark, ownButtons } from "../shared/chrome";
+import { mark, ownButtons } from "../shared/chrome";
 import { unreadDot } from "../shared/dock";
 import { homeCut, homeFeed, homeHeld } from "../shared/homefeed";
 import { READ } from "../shared/keep";
@@ -10,7 +10,7 @@ import { rolled } from "../shared/roll";
 import { life } from "../shared/route";
 import { doorway } from "./door";
 import { feelPress } from "../shared/telegram";
-// 홈 페이지를 만들고 본인 계정이면 `show(page, true)`로 리포트 화면에 넣는다(`report.ts` `owned`). 머리 상자의 연결 단추와 알림 단추, 화면 아래 대화의 입력 칸도 홈과 함께 달고 뗀다.
+// 홈 페이지를 만들고 본인 계정이면 `show(page, true)`로 리포트 화면에 넣는다(`report.ts` `owned`). 머리 상자의 연결, 알림, 대화 목록 단추와 화면 아래 대화의 입력 칸도 홈과 함께 달고 뗀다.
 // 투자 페이지의 표시(`ASSET_FLAG`)가 있는 기기는 리포트 화면을 열자마자 홈을 넣고, 표시가 없는 기기는 invest-home Worker가 본인으로 확인한 뒤에 넣는다. Worker가 403을 답하면 홈을 빼고 받아 둔 값을 지운다.
 // 리포트 화면을 열 때와 미니 앱으로 돌아올 때, 홈이 보이는 동안 1분마다 홈 값과, 내 자산과 알림 단추가 쓰는 계좌 요약을 새로 받는다.
 export function homes(show) {
@@ -26,7 +26,7 @@ export function homes(show) {
     shown = on;
     show(page, on);
     ownButtons(on);
-    linkMark(!!homeCut());
+    mark("link-button", !!homeCut());
     arm();
   };
   // 홈을 그리는 글씨와 그림은 홈 조각(`home-view.ts`)에 있고, Worker가 홈 값을 건넨 뒤에야 조각을 불러온다. 홈 값을 받기 전과 한 번도 받지 못했을 때는 안내와 다시 시도 단추만 쓴다.
@@ -56,17 +56,17 @@ export function homes(show) {
     }
     failed = "";
     put(true);
-    linkMark(false);
+    mark("link-button", false);
     draw(true);
     ring();
   }, (why, error) => {
     failed = why;
     // Worker는 본인을 확인한 뒤에만 403이 아닌 상태를 답하므로, 상태가 있으면 본인 기기다.
     if (/^\d+$/.test(error.message)) put(true);
-    linkMark(!!homeCut());
+    mark("link-button", !!homeCut());
     draw();
   });
-  // 입력 칸과 알림 단추의 빨간 점은 홈 값과 계좌 요약을 받을 때마다, 알림을 읽을 때마다 다시 그린다.
+  // 입력 칸과 알림 단추, 대화 목록 단추의 점은 홈 값과 계좌 요약을 받을 때마다, 알림을 읽을 때마다 다시 그린다.
   const ring = () => { unreadDot(homeHeld()?.unread); if (homeHeld()) import("./home-view").then((chunk) => signal.aborted || !homeHeld() || chunk.ring(homeHeld(), stock)); };
   document.addEventListener(READ, ring, { signal });
   const load = () => {

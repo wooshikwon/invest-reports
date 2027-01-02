@@ -120,7 +120,7 @@ export const leave = () => {
   forget();
   unglos();
   unpress();
-  document.querySelectorAll(".index-pick, .index-menu, .alert-bell, .link-button, .back-edge, .back-ring, button.back, body > .bubble").forEach((node) => node.remove());
+  document.querySelectorAll(".index-pick, .index-menu, .own-icons, .back-edge, .back-ring, button.back, body > .bubble").forEach((node) => node.remove());
   clear();
   document.getElementById("index-ink")?.ownerSVGElement.remove();
   document.documentElement.classList.remove("edging");

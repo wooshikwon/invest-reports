@@ -5,7 +5,7 @@ import { toGoal, toLife } from "./report";
 import { ASSET_LOOK, CALENDAR, CARET, CHECK, CHEVRON, askList, assetDay, assetMoney, assetRemember, assetRow, assetSum, assetText, assetUnits, assetView, assetWhole, dateSheet, hush, read, wasRead } from "./asset-view";
 import { HOME, homeAsk } from "../shared/account";
 import { gaugeCard, indexInk } from "../shared/card";
-import { INDEX_NAME } from "../shared/chrome";
+import { INDEX_NAME, mark } from "../shared/chrome";
 import { weekday } from "../shared/format";
 import { homeHeld } from "../shared/homefeed";
 import { beat } from "../shared/live";
@@ -823,11 +823,10 @@ const alerts = (data, stock) => {
 };
 // 물음 말고 사용자가 답할 일정 제안과 확인할 거래의 번호. 물음의 알림은 서버가 따로 낸다. 서버가 살펴보는 중인 거래는 뺀다.
 const offered = ({ plans, reviews }) => [...plans, ...reviews.filter((one) => one.ready)].map(({ id }) => `offer:${id}`);
-// 읽지 않은 알림이나 아직 보지 않은 제안이 있으면 머리 상자의 알림 단추에 빨간 점(`new`)을 붙인다.
+// 읽지 않은 알림이나 아직 보지 않은 제안이 있으면 알림 단추에, 읽지 않은 대화의 말이 있으면 대화 목록 단추에 점을 붙인다.
 export const ring = (data, stock) => {
-  const bell = document.querySelector(".alert-bell"), fresh = alerts(data, stock).some((one) => !one.read) || offered(data).some((id) => !wasRead(id));
-  bell?.classList.toggle("new", fresh);
-  bell?.setAttribute("aria-label", fresh ? "알림, 읽지 않은 알림 있음" : "알림");
+  mark("alert-bell", alerts(data, stock).some((one) => !one.read) || offered(data).some((id) => !wasRead(id)));
+  mark("chat-menu", data.unread > 0);
 };
 // 알림 화면의 알림 탭(`page`)을 그리는 함수를 돌려준다. 목록을 보이면 모두 읽은 것으로 적고, 이 화면을 열기 전에 읽은 알림만 흐리게 쓴다(`fresh`).
 // 주문 요청과 게이트를 누르면 그 지수의 거래 내역 화면을, 물음의 알림을 누르면 제안 탭(`offers`)을, 다른 알림을 누르면 알림에 적힌 화면을 연다.

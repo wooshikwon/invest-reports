@@ -16,3 +16,7 @@
 /* 펼친 항목은 묶음 단추 아래의 바탕 안에 들여 쓰고, 이름을 묶음보다 작고 가늘게 쓴다. */
 .links-page .cycle + .rows { margin: 4px 0 18px; padding: 4px 14px; border-radius: 16px; background: rgba(255, 255, 255, .05); }
 .links-page .cycle + .rows strong { font-size: 14px; font-weight: 500; }
+.links-page .card-key { display: flex; align-items: center; gap: 14px; }
+.links-page .card-key p { flex: 1; margin: 0; color: var(--hint); font-size: 14px; line-height: 1.5; }
+.links-page .card-key button { flex: none; padding: 8px 14px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .08); color: var(--text); font: inherit; font-size: 13.5px; }
+.links-page .card-key button:disabled { opacity: .4; }

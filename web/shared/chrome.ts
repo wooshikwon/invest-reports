@@ -16,9 +16,9 @@ export const berth = document.getElementById("berth");
 export const topGlass = document.getElementById("top-glass");
 // 홈과 목표, 라이프의 머리 상자(`plain`)는 본문과 함께 지나가므로 붙지 않는다.
 export const stick = () => topGlass.classList.toggle("off", masthead.classList.toggle("stuck", !masthead.classList.contains("plain") && scroller.scrollTop > 0 && berth.getBoundingClientRect().bottom <= parseFloat(getComputedStyle(masthead).top) + .5));
-// 붙어 있는 머리 상자에서 지수 단추와 지수 메뉴 밖을 누르면 문서 맨 위로 올라간다.
+// 붙어 있는 머리 상자에서 단추와 지수 메뉴 밖을 누르면 문서 맨 위로 올라간다.
 const onMast = (event) => {
-  if (!masthead.classList.contains("stuck") || event.target.closest(".index-pick, .index-menu")) return;
+  if (!masthead.classList.contains("stuck") || event.target.closest(".index-pick, .index-menu, .own-icons")) return;
   feelPress();
   scroller.scrollTo({ top: 0, behavior: motion.matches ? "instant" : "smooth" });
 };
@@ -137,31 +137,42 @@ export function indexPick(listing) {
   scroller.addEventListener("scroll", () => menu.hidden || close(), { passive: true, signal });
   setTimeout(() => signal.aborted || reportText(target).catch(() => {}), 1500);
 }
-// 본인 화면은 머리 상자의 지수 단추 오른쪽에 연결 단추와 알림 단추를 차례로 달고, 화면 아래에 대화의 입력 칸(`dock.ts`)을 둔다. 단추를 누르면 연결된 서버 화면(`?links=1`, `pages/links.ts`), 알림 화면(`?alerts=1`, `pages/alerts.ts`)을 연다.
-// 본인 계정인지는 홈 페이지와 함께 정하므로, 홈을 넣고 뺄 때 `on`으로 함께 달고 뗀다(`pages/home.ts`).
-const OWN = [
-  ["links", "link-button", "연결된 서버", '<circle cx="4.6" cy="10" r="2.4"/><circle cx="15.4" cy="4.9" r="2.4"/><circle cx="15.4" cy="15.1" r="2.4"/><path d="M7 10h1.4a4.9 4.9 0 0 0 3.8-1.8l1.6-2M8.4 10a4.9 4.9 0 0 1 3.8 1.8l1.6 2"/>'],
-  ["alerts", "alert-bell", "알림", '<path d="M10 2.6a5 5 0 0 0-5 5v3.2L3.6 13.6h12.8L15 10.8V7.6a5 5 0 0 0-5-5Z"/><path d="M8 16.2a2.1 2.1 0 0 0 4 0" stroke-linecap="round"/>'],
-];
-export function ownButtons(on) {
-  masthead.querySelectorAll(".link-button, .alert-bell").forEach((node) => node.remove());
-  masthead.classList.toggle("own", on);
-  own(on);
-  if (!on) return;
-  OWN.forEach(([name, kind, label, figure]) => {
+// 본인 화면의 오른쪽 위에는 연결, 알림, 대화 목록 단추를 차례로 둔다(`.own-icons`). 리포트 화면은 머리 상자의 지수 단추 오른쪽에, 대화 화면은 제목 띠의 오른쪽 끝에 같은 간격으로 단다.
+// 연결 단추는 연결된 서버 화면(`?links=1`, `pages/links.ts`)을, 알림 단추는 알림 화면(`?alerts=1`, `pages/alerts.ts`)을, 대화 목록 단추는 보던 화면 위에 대화의 사이드바(`pages/chat-side.ts`)를 연다.
+// 단추마다 이름과, 점(`new`)을 단 까닭이 있다. 점을 단 단추(`lit`)는 화면을 옮겨 새로 그린 단추에도 점을 단다.
+const OWN = {
+  "link-button": ["연결된 서버", "홈 서버와 끊김", '<circle cx="4.6" cy="10" r="2.4"/><circle cx="15.4" cy="4.9" r="2.4"/><circle cx="15.4" cy="15.1" r="2.4"/><path d="M7 10h1.4a4.9 4.9 0 0 0 3.8-1.8l1.6-2M8.4 10a4.9 4.9 0 0 1 3.8 1.8l1.6 2"/>'],
+  "alert-bell": ["알림", "읽지 않은 알림 있음", '<path d="M10 2.6a5 5 0 0 0-5 5v3.2L3.6 13.6h12.8L15 10.8V7.6a5 5 0 0 0-5-5Z"/><path d="M8 16.2a2.1 2.1 0 0 0 4 0" stroke-linecap="round"/>'],
+  "chat-menu": ["대화 목록", "읽지 않은 말 있음", '<path d="M3 6.4h14M3 13.6h9" stroke-linecap="round"/>'],
+};
+const lit = new Set();
+const dress = (button, kind) => {
+  button.classList.toggle("new", lit.has(kind));
+  button.setAttribute("aria-label", lit.has(kind) ? `${OWN[kind][0]}, ${OWN[kind][1]}` : OWN[kind][0]);
+};
+export const mark = (kind, on) => {
+  lit[on ? "add" : "delete"](kind);
+  document.querySelectorAll(`.${kind}`).forEach((button) => dress(button, kind));
+};
+// `list()`는 대화 목록 단추가 하는 일이고, `leave()`는 연결된 서버 화면이나 알림 화면으로 떠나기 전에 부른다.
+export const ownIcons = (list, leave = () => {}) => {
+  const box = Object.assign(document.createElement("div"), { className: "own-icons" });
+  const does = { "link-button": () => { leave(); descend({ links: "1" }); }, "alert-bell": () => { leave(); descend({ alerts: "1" }); }, "chat-menu": list };
+  Object.entries(OWN).forEach(([kind, [, , figure]]) => {
     const button = Object.assign(document.createElement("button"), { type: "button", className: kind,
       innerHTML: `<svg viewBox="0 0 20 20" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">${figure}</g></svg>` });
-    button.setAttribute("aria-label", label);
-    masthead.append(button);
-    button.addEventListener("click", () => {
-      feelPress();
-      descend({ [name]: "1" });
-    });
+    dress(button, kind);
+    button.addEventListener("click", () => { feelPress(); does[kind](); });
+    box.append(button);
   });
-}
-// 홈 서버와 끊기면(`cut`) 연결 단추에 빨간 점을 단다.
-export function linkMark(cut) {
-  const button = masthead.querySelector(".link-button");
-  button?.classList.toggle("new", cut);
-  button?.setAttribute("aria-label", cut ? "연결된 서버, 홈 서버와 끊김" : "연결된 서버");
+  return box;
+};
+// 본인 계정인지는 홈 페이지와 함께 정하므로, 홈을 넣고 뺄 때 `on`으로 단추와 화면 아래 대화의 입력 칸(`dock.ts`)을 함께 달고 뗀다(`pages/home.ts`).
+// 사이드바의 글씨는 사이드바 조각에 있고 단추를 누를 때 불러온다. 조각을 받지 못하면 대화 화면을 연다.
+export function ownButtons(on) {
+  masthead.querySelector(".own-icons")?.remove();
+  masthead.classList.toggle("own", on);
+  own(on);
+  const { signal } = life;
+  if (on) masthead.append(ownIcons(() => import("../pages/chat-side").then((chunk) => signal.aborted || chunk.drawer(signal), () => signal.aborted || descend({ chat: 1 }))));
 }

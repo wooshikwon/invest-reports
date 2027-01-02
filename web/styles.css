@@ -49,7 +49,7 @@ body {
    문서 끝에는 화면 아래 안전 영역만큼 여백을 더해, 문서 끝까지 내리면 마지막 줄이 화면 아래의 상자(`--low`) 위로 20px 넘게 떨어진다. */
 main { position: relative; min-height: calc(100% + 1px); max-width: 720px; margin: 0 auto; padding: calc(16px + var(--top-inset)) var(--gutter) var(--low); }
 /* 문서 맨 위에는 머리 상자(`#masthead`)를 둔다. 본문이 화면 위로 지나가면 머리 상자는 화면 맨 위에 붙어 남는다.
-   머리 상자는 36px 높이의 한 줄(`header`)이고, 오른쪽 끝의 세로 가운데에 지수 단추를 쓴다. 텔레그램 앱 안에서는 지수 단추 오른쪽에 알림 단추를 쓰고, 본인 화면은 두 단추 사이에 연결 단추를 쓴다. 왼쪽에는 문서 맨 위에서 바로가기 알약에서 연 페이지의 이름(`#page-name`)을 크고 굵게 쓴다.
+   머리 상자는 36px 높이의 한 줄(`header`)이고, 오른쪽 끝의 세로 가운데에 지수 단추를 쓴다. 텔레그램 앱 안에서는 지수 단추 오른쪽에 알림 단추를 쓰고, 본인 화면은 지수 단추 오른쪽에 연결, 알림, 대화 목록 단추를 쓴다. 왼쪽에는 문서 맨 위에서 바로가기 알약에서 연 페이지의 이름(`#page-name`)을 크고 굵게 쓴다.
    머리 상자가 화면 위에 붙으면(`stuck`) 같은 자리에 페이지 이름 대신 시세(`#ticker`)를 쓰고, 둘은 0.15초 동안 겹쳐 바뀐다. 모든 페이지가 같은 시세를 쓴다.
    시세는 "나스닥 선물시장 $27,760 −0.64%"처럼 지수색 그라데이션 글씨의 지수 이름, 회색 글씨의 세션 이름(휴장이면 "휴장"), 값, 등락률을 쓴다. 주가 카드처럼 정규장 값이면 값은 흰색, 등락률은 오르면 빨강·내리면 파랑이고, 애프터장·선물 시간대·프리장 값이면 값과 등락률을 회색으로 쓴다. 등락률은 다른 글씨보다 조금 작고 굵지 않게 쓴다.
    값은 리포트 판단의 기준 가격 날짜부터 이어진 실시간 값 가운데 가장 늦은 값이다. 정규장 값이면 앞 세션 종가 대비, 애프터장·선물 시간대·프리장 값이면 마지막 정규장 종가 대비 등락률을 쓴다.
@@ -160,13 +160,13 @@ main.unveil { animation: unveil .2s ease-out; }
 .index-menu .item .name { flex: none; width: 3.6em; text-align: left; }
 .index-menu .item .sub { color: var(--hint); font-size: 12px; font-weight: 600; text-align: left; }
 .index-menu .item .check { flex: none; margin-left: auto; padding-left: 10px; color: var(--index); box-sizing: content-box; }
-/* 본인 화면은 지수 단추 오른쪽에 연결 단추(`.link-button`)와 알림 단추(`.alert-bell`)를 두고, 지수 단추와 지수 메뉴, 머리 줄을 그만큼 왼쪽으로 옮긴다. 좁은 화면에서는 지수 단추의 안쪽 여백을 줄이고,
+/* 본인 화면은 지수 단추 오른쪽에 연결, 알림, 대화 목록 단추(`.own-icons`)를 두고, 지수 단추와 지수 메뉴, 머리 줄을 그만큼 왼쪽으로 옮긴다. 좁은 화면에서는 지수 단추의 안쪽 여백을 줄이고,
    지수 단추에 있는 지수 이름을 시세에서 뺀다. 그래도 폭이 모자라면 값과 등락률만 남도록 장 이름을 가려진 둘째 줄로 내린다. */
-#masthead.own header { right: 78px; }
-#masthead.own:has(.index-pick) header { right: 180px; }
-#masthead.own :is(.index-pick, .index-menu) { right: 72px; }
+#masthead.own header { right: 112px; }
+#masthead.own:has(.index-pick) header { right: 214px; }
+#masthead.own :is(.index-pick, .index-menu) { right: 106px; }
 @media (max-width: 430px) {
-  #masthead.own:has(.index-pick) header { right: 170px; }
+  #masthead.own:has(.index-pick) header { right: 204px; }
   #masthead.own .index-pick { gap: 5px; padding: 0 9px 0 10px; }
   #masthead.own #ticker .name { display: none; }
   #masthead.own #ticker { display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; gap: 0 5px; height: 36px; }
@@ -174,14 +174,16 @@ main.unveil { animation: unveil .2s ease-out; }
   #masthead.own #ticker .rate { order: -2; }
   #masthead.own #ticker .kind { order: 1; }
 }
-:is(.alert-bell, .link-button) { position: absolute; top: 50%; right: -6px; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -18px; padding: 0; border: 0;
-              background: none; color: var(--hint); cursor: pointer; }
-.link-button { right: 28px; }
-:is(.alert-bell, .link-button) svg { width: 21px; height: 21px; }
-/* 읽지 않은 알림이 있으면 종의, 홈 서버와 끊기면 연결 단추의 오른쪽 위에 빨간 점을 붙인다. */
-:is(.alert-bell, .link-button).new::after { content: ""; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 2px var(--bg); }
+.own-icons { position: absolute; top: 0; right: -6px; display: flex; align-items: center; height: 36px; }
+.own-icons button { position: relative; display: grid; place-items: center; width: 34px; height: 36px; padding: 0; border: 0; background: none; color: var(--hint); cursor: pointer; }
+.own-icons svg { width: 21px; height: 21px; }
+/* 대화 화면의 제목 띠에서도 화면 오른쪽 끝에서 같은 거리에 둔다. */
+#issue-bar .own-icons { top: auto; bottom: 0; right: calc(var(--gutter) - 6px); height: var(--issue-bar); }
+/* 읽지 않은 알림이 있으면 종의, 홈 서버와 끊기면 연결 단추의 오른쪽 위에 빨간 점을 붙인다. 읽지 않은 대화의 말이 있으면 대화 목록 단추에 주황 점을 붙인다. */
+.own-icons .new::after { content: ""; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 2px var(--bg); }
 /* 연결 단추의 점은 오른쪽 위 동그라미를 가리지 않게 그림 바깥에 둔다. */
-.link-button.new::after { top: 4px; right: 3px; }
+.own-icons .link-button.new::after { top: 4px; right: 2px; }
+.own-icons .chat-menu.new::after { top: 6px; right: 2px; background: #ff9f0a; }
 /* 알림 화면은 제목 자리에 알림과 설정 두 탭을 둔다. 설정 탭은 알림 종류마다 한 줄에 이름과 설명, 오른쪽 끝의 켜고 끄는 단추를 둔다. 켠 단추는 지수 단추와 같은 크기에 지수색을 칠한다. */
 .alerts-page .lead { color: var(--hint); font-size: 14px; }
 .alerts-page .row { display: flex; align-items: center; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); }
@@ -822,10 +824,10 @@ nav.jump .lever.drag { transition: background-color .2s ease; background: rgba(2
 /* 설명이 있는 절 제목과 지표 카드 이름은 글자 바로 뒤에 원 안 물음표 단추를 둔다. 단추를 누르면 화면 가운데에 설명 상자를 띄우고, 닫기 단추나 상자 바깥을 누르면 닫는다. */
 .help { display: inline-grid; place-items: center; vertical-align: top; width: 26px; height: 1lh; margin-left: 2px; padding: 0; border: 0; font: inherit;
            background: none; color: var(--dim); cursor: pointer; }
-/* 세부 화면의 뒤로가기 단추는 제목 띠의 왼쪽 끝에 두는 동그란 유리다. 누르는 자리는 화면 끝에서 시작하고 띠의 높이를 다 쓴다. 대화의 목록 단추(`.chat-menu`)도 같은 원을 쓴다. */
+/* 세부 화면의 뒤로가기 단추는 제목 띠의 왼쪽 끝에 두는 동그란 유리다. 누르는 자리는 화면 끝에서 시작하고 띠의 높이를 다 쓴다. */
 :root.issue #report { padding-bottom: 36px; }
 button.back { position: fixed; z-index: 5; top: var(--top-inset); left: 0; display: grid; place-items: center; box-sizing: border-box; width: calc(var(--gutter) + 36px); height: var(--issue-bar); padding: 0 0 0 calc(var(--gutter) - 4px); border: 0; background: none; color: var(--text); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-:is(button.back, .chat-menu)::before { content: ""; position: absolute; z-index: -1; top: calc(50% - 18px); right: 0; width: 36px; height: 36px; box-sizing: border-box; border-radius: 50%; background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
+button.back::before { content: ""; position: absolute; z-index: -1; top: calc(50% - 18px); right: 0; width: 36px; height: 36px; box-sizing: border-box; border-radius: 50%; background: rgba(255, 255, 255, .1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
 button.back svg { width: 9px; height: 15px; margin-right: 2px; }
 /* 왼쪽 끝 뒤로 가기 띠는 보이지 않고, 미는 동안 손가락 높이에 반투명 원과 왼쪽 꺽쇠가 따라 나온다. 돌아갈 거리를 넘기면 원을 희게 칠한다. */
 .back-edge { position: fixed; top: 0; bottom: 0; left: 0; z-index: 6; width: 18px; touch-action: pan-y; }

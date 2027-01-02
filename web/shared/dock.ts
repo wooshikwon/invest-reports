@@ -31,7 +31,7 @@ const DOES = { send: [SEND, "보내기"], stop: [STOP, "멈추기"] };
 // 입력 칸 하나에 적는 글자 수.
 export const LONGEST = 1000;
 
-const make = (tag, className = "", more = {}) => Object.assign(document.createElement(tag), { className, ...more });
+export const make = (tag, className = "", more = {}) => Object.assign(document.createElement(tag), { className, ...more });
 // `dock`은 아래 상자의 마디, `talk`은 입력 칸(`area`), 무엇에 관한 말인지 쓰는 꼬리표(`chip`), 음성 모드를 여는 단추(`mic`), 보내거나 멈추는 단추(`tool`)가 든 상자다. `shots`는 말에 붙일 사진(`tray.ts`)이다.
 // `chat`은 열려 있는 대화 화면이 입력 칸에서 받는 일이다. `topic`은 보고 있는 화면이 정한 대상, `about`은 적는 말이 가리키는 대상이고, 대상은 꼬리표에 쓰는 이름(`label`)과 서버에 보내는 말(`words`)이다.
 let dock = null, talk, area, mic, tool, chip, shots, chat = null, topic = null, about = null;

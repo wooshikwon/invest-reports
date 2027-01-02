@@ -1,13 +1,14 @@
 // @ts-nocheck
 import { homeAsk } from "../shared/account";
 import { homeHeld, why } from "../shared/homefeed";
+import { taken } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 import { quiet } from "../shared/voice";
 // 대화 화면(`?chat=1`)은 화면 아래에 늘 있는 입력 칸(`dock.ts`)이 여는 화면이다. 입력 칸을 누르면 글 모드로, 마이크 단추를 누르면 음성 모드로 연다.
 // 말과 화면은 invest-home Worker(`POST /chat`)가 본인을 확인한 뒤에만 건네고, 기기에는 아무것도 적지 않는다. 화면을 그리는 글씨는 대화 조각(`chat-view.ts`)에 있고, 본인을 확인한 뒤에야 조각을 불러온다.
-// 알림에서 열었으면 주소의 `talk`에 적힌 대화를 연다. 홈 값을 받아 둔 문서는 본인을 이미 확인했으므로 조각을 바로 불러오고, 대화를 여는 요청(`open`)은 조각이 보낸다.
-export function mount(root, { signal, talk }) {
-  const title = "대화";
+// 알림에서 열었으면 주소의 `talk`에 적힌 대화를, 사이드바에서 골랐으면 기록의 `talk`에 적힌 대화를 연다. 0이면 새 대화다. 홈 값을 받아 둔 문서는 본인을 이미 확인했으므로 조각을 바로 불러오고, 대화를 여는 요청(`open`)은 조각이 보낸다.
+export function mount(root, { signal, talk: linked }) {
+  const talk = taken("talk") ?? linked, title = "대화";
   document.title = title;
   document.getElementById("issue-bar").textContent = title;
   const page = Object.assign(document.createElement("div"), { className: "chat-page" });

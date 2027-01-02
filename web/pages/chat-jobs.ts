@@ -32,7 +32,7 @@ const detail = (job) => `<h2>${assetText(job.title)}</h2><div class="job-state">
 export function jobsPanel(page, bar, back, { ask, open, signal }) {
   const panel = Object.assign(document.createElement("section"), { className: "chat-jobs links-page home" }), body = document.createElement("div");
   panel.append(body);
-  let jobs = null, shown = 0, said = "", timer = 0, busy = false, swipe = null, quit = null;
+  let jobs = null, shown = 0, first = false, said = "", timer = 0, busy = false, swipe = null, quit = null;
   const title = (text) => { bar.firstChild.textContent = text; bar.classList.toggle("alone", panel.isConnected); };
   const draw = () => {
     const job = jobs?.find(({ id }) => id === shown), y = panel.scrollTop;
@@ -64,8 +64,8 @@ export function jobsPanel(page, bar, back, { ask, open, signal }) {
     draw();
     get({ kind: "job", job: job.id, do: what, mark: job.mark }).then(() => { busy = false; if (!signal.aborted) draw(); });
   };
-  // 화면을 연 동안에는 대화의 뒤로가기 단추가 이 화면의 한 단계를 돌아간다.
-  back.addEventListener("click", (event) => { if (!panel.isConnected) return; event.stopImmediatePropagation(); feelPress(); step(); }, { capture: true, signal });
+  // 화면을 연 동안에는 대화의 뒤로가기 단추가 이 화면의 한 단계를 돌아간다. 대화보다 먼저 연 화면(`first`)의 목록에서는 대화를 연 화면으로 돌아간다.
+  back.addEventListener("click", (event) => { if (!panel.isConnected || first && !shown) return; event.stopImmediatePropagation(); feelPress(); step(); }, { capture: true, signal });
   body.addEventListener("click", ({ target }) => {
     const row = target.closest("[data-job]"), what = target.closest("[data-do]")?.dataset.do;
     if (!row && !what) return;
@@ -88,8 +88,8 @@ export function jobsPanel(page, bar, back, { ask, open, signal }) {
     if (dx > 60 && dx > 1.5 * Math.abs(dy)) back.click();
   }, { passive: true });
   signal.addEventListener("abort", () => { clearInterval(timer); quit?.(); panel.remove(); bar.classList.remove("alone"); }, { once: true });
-  const show = (job = 0) => {
-    [shown, said, page.inert] = [job, "", true];
+  const show = (job = 0, alone = false) => {
+    [shown, first, said, page.inert] = [job, alone, "", true];
     document.body.append(panel);
     title("맡긴 일");
     draw();
