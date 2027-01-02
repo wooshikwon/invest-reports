@@ -45,9 +45,9 @@
 .part .stop .marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .part .stop .inner { margin-top: 10px; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); font-size: 15px; line-height: 1.55; }
 .part .stop .inner p + p { margin-top: 6px; }
-/* 구글 지도 아이콘. 핀은 14×20px이고, 둘레까지 40px 넓이로 눌린다. */
-.part .gmap { flex: none; margin: -10px -13px; padding: 10px 13px; line-height: 0; -webkit-tap-highlight-color: transparent; }
-.part .gmap svg { width: 14px; height: 20px; }
+/* 구글 지도 아이콘. 핀은 10×14px이고, 둘레까지 40px 넓이로 눌린다. */
+.part .gmap { flex: none; margin: -13px -15px; padding: 13px 15px; line-height: 0; -webkit-tap-highlight-color: transparent; }
+.part .gmap svg { width: 10px; height: 14px; }
 /* 자리의 후보. */
 .part .options { display: grid; gap: 8px; margin: 10px 0 4px; border-top: 0; }
 .part .cost + .options { margin: 0; padding-bottom: 12px; border-top: 0; }
@@ -65,7 +65,7 @@
 .part .place .stand { display: block; margin-bottom: 2px; color: var(--dim); font-size: 13px; font-weight: 600; }
 .part .place.on .stand { color: var(--goal-soft); }
 .part .place .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.part .place .name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.part .place .name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .part .place strong { min-width: 0; font-size: 15px; font-weight: 700; }
 .part .place.other :is(strong, b) { color: var(--hint); font-weight: 500; }
 .part .place b { flex: none; font-size: 15px; }
