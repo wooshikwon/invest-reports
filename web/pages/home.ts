@@ -1,7 +1,6 @@
 // @ts-nocheck
 import { HOME_DENIED, account, assetFlagged, assetSaved, refused } from "../shared/account";
 import { mark, ownButtons } from "../shared/chrome";
-import { unreadDot } from "../shared/dock";
 import { homeCut, homeFeed, homeHeld } from "../shared/homefeed";
 import { READ } from "../shared/keep";
 import { locked } from "../shared/device";
@@ -66,8 +65,8 @@ export function homes(show) {
     mark("link-button", !!homeCut());
     draw();
   });
-  // 입력 칸과 알림 단추, 대화 목록 단추의 점은 홈 값과 계좌 요약을 받을 때마다, 알림을 읽을 때마다 다시 그린다.
-  const ring = () => { unreadDot(homeHeld()?.unread); if (homeHeld()) import("./home-view").then((chunk) => signal.aborted || !homeHeld() || chunk.ring(homeHeld(), stock)); };
+  // 알림 단추와 대화 목록 단추의 점은 홈 값과 계좌 요약을 받을 때마다, 알림을 읽을 때마다 다시 그린다.
+  const ring = () => { if (homeHeld()) import("./home-view").then((chunk) => signal.aborted || !homeHeld() || chunk.ring(homeHeld(), stock)); };
   document.addEventListener(READ, ring, { signal });
   const load = () => {
     account().catch(() => null).then((data) => {

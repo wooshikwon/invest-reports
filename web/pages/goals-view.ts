@@ -9,7 +9,7 @@ import { STEP, confirming, more, rows, sender, seoulToday } from "./home-view";
 import { budgetSum, unbooked, won } from "./parts";
 import { MANY, newShelf, putIn, shelfPage, shelfRow, shelfRows, thumbs } from "./shelf-view";
 import { slider, toast } from "../shared/motion";
-import { descend, life } from "../shared/route";
+import { descend, life, stand } from "../shared/route";
 import { scroller } from "../shared/scroller";
 import { feelPress } from "../shared/telegram";
 // 목표 조각. 목표 페이지의 글씨와 그림은 모두 이 파일과 홈의 목표 절이 함께 쓰는 그림(`goal-figures.ts`)에 있고, 공개 화면(`goals.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 `import()`로 불러온다.
@@ -248,9 +248,11 @@ export function goalPage(page, feed) {
   const mark = (i) => {
     const left = box && i !== at && view.ends;
     at = i;
-    add.hidden = !sidesOf()[i].shelf;
+    const { key, name, goal, shelf } = sidesOf()[i];
+    add.hidden = !shelf;
+    stand(goal ? { key: `goal:${goal.id}`, label: name } : shelf ? { key: `shelf:${shelf.id}`, label: name } : null);
     if (!tabs.children[i]) return;
-    seen = sidesOf()[i].key;
+    seen = key;
     [...tabs.children].forEach((tab, n) => { tab.classList.toggle("on", n === i); tab.setAttribute("aria-selected", n === i); });
     [...box?.querySelectorAll(".slide") ?? []].forEach((slide, n) => { slide.inert = n !== i; });
     const on = tabs.children[i];

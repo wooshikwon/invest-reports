@@ -764,8 +764,6 @@ h3[data-level="low"] .when { background: none; color: var(--hint); }
 .talk[hidden] { display: none; }
 .dock svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .talk .star { flex: none; width: 18px; height: 18px; margin: 14px 0; color: var(--index); }
-/* 읽지 않은 제안이 있으면 별의 오른쪽 위에 빨간 점을 붙인다. */
-.talk.new::before { content: ""; position: absolute; z-index: 1; left: 28px; bottom: 27px; width: 7px; height: 7px; border-radius: 50%; background: #ff453a; }
 .talk .chip { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; height: 36px; border-radius: 18px; background: rgba(255, 255, 255, .09); color: var(--text); font-size: 13.5px; cursor: default; }
 .talk .chip[hidden], :root:not(:has(.chat-page)) .talk .chip { display: none; }
 .talk .chip span { min-width: 0; overflow: hidden; padding-left: 13px; text-overflow: ellipsis; white-space: nowrap; }

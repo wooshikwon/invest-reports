@@ -523,7 +523,7 @@ class Talk:
     말은 대화(`talk`)마다 따로 있고, `say`에 대화를 적지 않으면 그 요청의 대화나 첫 대화에 더한다."""
 
     def __init__(self):
-        self.titles, self.jobs, self.doing = {}, [], []
+        self.titles, self.pages, self.unnamed, self.jobs, self.doing = {}, {}, set(), [], []
         self.rev, self.turns, self.screens, self.deck, self.runs, self.asked, self.script, self.down, self.hold, self.stay = 0, [], {}, [], {}, [], [], 0, False, False
 
     def say(self, who: str, text: str, request: str, kind: str = "", at: str = "", **more) -> dict:
@@ -543,12 +543,14 @@ class Talk:
                 self.say("user", f"{day.day}일에 물어본 말 {n + 1}", f"old-{back}-{n}", at=at)
                 self.say("agent", f"{day.day}일의 답 {n + 1}이에요.\n- 첫째 줄\n- **둘째** 줄", f"old-{back}-{n}", "answer", at=at)
 
-    def latest(self) -> int | None:
-        return next((turn["talk"] for turn in sorted(self.turns, key=lambda turn: (not turn["unread"], -turn["id"]))), None)
+    def latest(self, page: dict | None = None) -> int | None:
+        """`page`에서 연 대화. 화면을 적지 않은 대화는 모두 홈의 대화다."""
+        own = [turn for turn in self.turns if page is None or self.pages.get(turn["talk"], {"key": "home"})["key"] == page["key"]]
+        return next((turn["talk"] for turn in sorted(own, key=lambda turn: (not turn["unread"], -turn["id"]))), None)
 
     def talks(self) -> list:
         last = {turn["talk"]: turn for turn in self.turns}
-        return [{"id": id, "title": self.titles[id], "at": turn["at"], "state": self.standing(id, turn)} for id, turn in sorted(last.items(), key=lambda item: -item[1]["id"])]
+        return [{"id": id, "title": self.titles[id], "page": self.pages.get(id, {"label": ""})["label"], "at": turn["at"], "state": self.standing(id, turn)} for id, turn in sorted(last.items(), key=lambda item: -item[1]["id"])]
 
     def standing(self, talk: int, last: dict) -> str:
         if any(run["talk"] == talk and run["stage"] in ("hear", "think") for run in self.runs.values()):
@@ -608,6 +610,8 @@ class Talk:
         if body["kind"] != "state" and body["id"] not in self.runs:
             self.begin(body)
         elif body["kind"] == "state":
+            if self.runs[body["id"]]["stage"] == "done":
+                self.unnamed.discard(self.runs[body["id"]]["talk"])
             self.advance(self.runs[body["id"]])
         return 200, self.state(body["id"], body["rev"], body.get("got", 0))
 
@@ -616,7 +620,7 @@ class Talk:
         turn |= {"rev": self.rev, "changes": [change | {"undone": True} for change in turn["changes"]]}
 
     def begin(self, body: dict) -> None:
-        run = self.runs[body["id"]] = {"id": body["id"], "stage": "hear" if body["kind"] == "hear" else "think", "left": 0, "say": {"heard": "", "doing": "", "reply": "", "tones": []}, "voice": body["voice"], "talk": self.latest() if body.get("talk") is None else body["talk"] or None, "show": None, "text": "", "sounds": []}
+        run = self.runs[body["id"]] = {"id": body["id"], "stage": "hear" if body["kind"] == "hear" else "think", "left": 0, "say": {"heard": "", "doing": "", "reply": "", "tones": []}, "voice": body["voice"], "page": body.get("page"), "talk": self.latest(body.get("page")) if body.get("talk") is None else body["talk"] or None, "show": None, "text": "", "sounds": []}
         if body["kind"] == "open":
             asks = [turn for turn in self.turns if turn["unread"] and turn["talk"] == run["talk"]]
             for turn in asks:
@@ -638,8 +642,13 @@ class Talk:
         run["pressed"] = body["screen"]["id"] if body["kind"] == "press" and body["action"]["name"] == "approve" else 0
 
     def hear(self, run: dict) -> None:
-        """사용자의 말을 적는다. 새 대화면 여기에서 만든다."""
+        """사용자의 말을 적는다. 새 대화면 여기에서 만들고, 답한 뒤 상태를 한 번 더 받을 때 제목을 준다."""
+        fresh = not run["talk"]
         run["talk"] = self.say("user", run["text"], run["id"], photos=run["photos"], talk=run["talk"] or max(self.titles, default=0) + 1)["talk"]
+        if fresh:
+            self.unnamed.add(run["talk"])
+        if run["page"] and run["page"]["key"] != "home":
+            self.pages[run["talk"]] = run["page"]
 
     def advance(self, run: dict) -> None:
         say = run["say"]
@@ -668,7 +677,7 @@ class Talk:
         own, deck = [turn for turn in self.turns if turn["talk"] == run["talk"]], [one for one in self.deck if self.screens[one]["talk"] == run["talk"]]
         turns = own[-30:] if not rev else [turn for turn in own if turn["rev"] > rev]
         ready = min(len(say["tones"]), run["left"] + 1) if told and run["voice"] else 0
-        return {"version": 1, "id": id, "talk": run["talk"], "jobs": [one for one in self.doing if one["talk"] == run["talk"]], "unread": any(turn["unread"] and turn["talk"] != run["talk"] for turn in self.turns), "rev": self.rev, "stage": run["stage"], "heard": "" if run["stage"] == "hear" else run["text"], "doing": say["doing"] if run["stage"] == "think" else "", "reply": say["reply"] if told else "",
+        return {"version": 1, "id": id, "talk": run["talk"], "title": "" if run["talk"] in self.unnamed else self.titles.get(run["talk"], ""), "jobs": [one for one in self.doing if one["talk"] == run["talk"]], "unread": any(turn["unread"] and turn["talk"] != run["talk"] for turn in self.turns), "rev": self.rev, "stage": run["stage"], "heard": "" if run["stage"] == "hear" else run["text"], "doing": say["doing"] if run["stage"] == "think" else "", "reply": say["reply"] if told else "",
                 "failed": told and say.get("failed", False), "asks": told and say.get("asks", False), "changes": mine["changes"] if mine else [], "changed": told and bool(say.get("changes")), "links": say.get("links", []) if told else [],
                 "sounds": [{"n": n, **_tone(say["tones"][n])} for n in range(got, ready)], "show": run["show"], "turns": turns, "more": None if rev else len(own) > 30,
                 "screens": [self.card(one, rev) for one in sorted({*deck, *(turn["screen"] for turn in turns if turn["screen"])}, reverse=True)], "deck": deck}

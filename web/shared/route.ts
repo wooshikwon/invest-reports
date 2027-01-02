@@ -76,10 +76,23 @@ export const visit = (target, more = {}) => {
   location.search = address(target, more);
 };
 // 알림 화면(`alerts`)과 연결된 서버 화면(`links`), 대화 화면(`chat`), 자산 상세 내역 화면(`ledger`), 운동 상세 화면(`workout`), 목표 문서 화면(`doc`), 모음 항목 화면(`item`), 파일 화면(`file`)은 문서를 다시 열지 않고 그 자리에서 그린다. 홈 값은 기기에 적지 않으므로, 문서를 다시 열면 홈 값을 새로 받을 때까지 기다려야 한다.
-// 처음 보일 페이지(`page`), 문서에서 펼칠 장소(`spot`), 대화를 열자마자 보낼 말(`ask`)은 `state`로 기록에 적는다.
+// 대화는 그 화면을 연 곳(`place`)을 함께 적어, 서버가 그곳에서 하던 대화를 이어 연다. 처음 보일 페이지(`page`), 문서에서 펼칠 장소(`spot`), 대화를 열자마자 보낼 말(`ask`)은 `state`로 기록에 적는다.
+// 지금 보는 화면. `key`는 종류와 대상의 번호(`doc:7`)이고, 대상이 없는 화면은 종류(`home`)만 쓴다. `label`은 대화 목록에 쓰는 이름이다.
+// 주소만으로 대상이나 이름을 알 수 없는 화면(목표와 모음의 쪽, 문서, 모음 항목)은 보이는 대상을 `stand`로 알린다.
+const TABS = { [HOME]: "home", [GOAL]: "goal", [LIFE]: "life", [ASSET]: "invest" }, ITEMS = ["stock", "news", "workout", "file"];
+let stood = null;
+export const stand = (place) => { stood = place; };
+const here = () => {
+  const params = new URLSearchParams(location.search), { page = HOME, place } = history.state || {};
+  if (params.get("chat")) return place;
+  const deep = trades ? "trades" : DEEP.find((name) => params.get(name)), item = params.get(deep);
+  if (stood && (deep ? stood.key === `${deep}:${item}` : page === GOAL)) return stood;
+  const kind = deep || TABS[page] || "market";
+  return { key: deep === "issue" ? `issue:${key}.${item}` : ITEMS.includes(deep) ? `${deep}:${item}` : kind, label: (deep ? document.getElementById("issue-bar").textContent : page).slice(0, 80) };
+};
 export const descend = (more, state = {}) => {
   history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
-  history.pushState({ depth: depth + 1, from: key, ...state }, "", `?${address(key, more)}`);
+  history.pushState({ depth: depth + 1, from: key, ...(more.chat ? { place: here() } : {}), ...state }, "", `?${address(key, more)}`);
   reshow(false);
 };
 // 앞 화면이 기록에 적은 것 하나를 읽고 지운다. 뒤로 가기로 돌아왔을 때 다시 쓰지 않는다.
@@ -100,7 +113,7 @@ export const reveal = ({ goal, doc, spot, item, shelf, day, life: part, ledger, 
 export const follow = (view) => {
   const more = Object.fromEntries(new URLSearchParams(view));
   if (!view) return descend({}, { page: HOME });
-  if (more.chat || more.ledger) return descend(more);
+  if (more.chat || more.ledger) return descend(more, more.chat ? { place: undefined } : {});
   history.replaceState({ ...history.state, y: scroller.scrollTop }, "");
   sessionStorage.setItem("depth", depth + 1);
   sessionStorage.setItem("from", key);
@@ -117,6 +130,7 @@ export let returned = performance.getEntriesByType("navigation")[0]?.type === "b
 // 앞 화면은 새 화면을 그리기 직전에 걷는다(`leave`). 지수 단추, 시세 줄, 바로가기 알약, 뒤로가기 단추와 뒤로 가기 띠, 말풍선, 그림 카드의 지수색 칠을 지우고,
 // 실시간 값을 받는 곳을 비운 뒤 화면을 맨 위로 옮긴다.
 export const leave = () => {
+  stood = null;
   forget();
   unglos();
   unpress();

@@ -6,8 +6,8 @@ import { holding } from "./holding";
 import { sender } from "./home-view";
 import { partView, planOf } from "./parts";
 import { homeAsk } from "../shared/account";
-import { regard } from "../shared/dock";
 import { toast } from "../shared/motion";
+import { stand } from "../shared/route";
 import { scroller } from "../shared/scroller";
 import { feelPress } from "../shared/telegram";
 // 문서 조각. 목표 하나의 문서를 이름 탭으로 옮겨 가며 본다. 글씨는 모두 이 조각과 부품(`parts.ts`)에 있고, 공개 화면(`doc.ts`)은 Worker가 홈 값을 건넨 뒤에만 이 파일을 불러온다.
@@ -53,11 +53,10 @@ export function docPage(page, feed, first, signal) {
       shape = named = "";
       tabs.replaceChildren();
       close();
-      regard(null);
       body.innerHTML = '<p class="status">지운 문서예요.</p>';
       return;
     }
-    regard({ label: `${goal.name} › ${doc.name}`, words: `${goal.name} ${doc.name} 문서를 보면서` });
+    stand({ key: `doc:${id}`, label: `${goal.name} › ${doc.name}` });
     bar.textContent = goal.name;
     if (names !== named) {
       named = names;

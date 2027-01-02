@@ -1474,7 +1474,7 @@ def alert_ways(t: Bench) -> None:
     pick.filter(has_text="저녁 자리 찾기").click()
     capture.settle(page)
     opened = lambda: [body.get("talk") for path, body in server.home_asked if path == "/chat" and body.get("kind") == "open"]
-    t.check("맡긴 일의 알림은 그 작업의 대화를 연다", page.locator("#issue-bar").inner_text() == "대화" and opened() == [2], opened())
+    t.check("맡긴 일의 알림은 그 작업의 대화를 연다", page.locator("#issue-bar").inner_text() == server.chat.titles.get(2, "새 대화") and opened() == [2], (opened(), page.locator("#issue-bar").inner_text()))
     page.locator("button.back").click()
     capture.settle(page)
     with page.expect_navigation():
@@ -1736,8 +1736,7 @@ def swipe(page, dx: int, y: int = 250) -> None:
 def chat(t: Bench) -> None:
     """음성 모드. 마이크, 소리, 상태, 되돌리기, 다시 보내기."""
     server, context, page = t.open(setup=lambda server: server.home.update(unread=1), script=EARS)
-    dot = lambda: "new" in page.locator(".talk").get_attribute("class")
-    t.check("읽지 않은 제안이 있으면 입력 칸의 별에 빨간 점이 있다", dot())
+    t.check("읽지 않은 제안은 대화 목록 단추의 점으로 알린다", page.locator(".chat-menu.new").count() == 1)
     enter(page)
     t.check("입력 칸을 누르면 글 모드로 열고 마이크를 묻지 않는다", page.locator(".chat-input").is_visible() and page.evaluate("__mics.length") == 0 and "chat=1" in page.url, page.url)
     context.close()
@@ -2165,6 +2164,7 @@ def chat_side(t: Bench) -> None:
         page.wait_for_timeout(wait)
         page.mouse.up()
         page.wait_for_timeout(250)
+        page.evaluate("Promise.all([...document.querySelectorAll('.chat-side .drop')].flatMap((node) => node.getAnimations()).map(({ finished }) => finished)).then(() => 0)")
     page.locator(".chat-menu").click()
     page.wait_for_timeout(500)
     cross, names = page.locator(".chat-side .drop"), lambda: page.locator(".chat-side [data-talk]").all_inner_texts()
@@ -2251,7 +2251,7 @@ def side_out(t: Bench) -> None:
         capture.settle(page)
         base = page.evaluate(head, "#masthead")
         t.shot(page, f"side-head-home-{width}")
-        t.check(f"{width}px 대화 화면도 제목과 세 단추를 기본 화면과 같은 자리에 둔다", name == "대화" and talk["names"] == base["names"] == ["link-button", "alert-bell", "chat-menu"] and talk["icons"] == base["icons"] and talk["title"] == base["title"], (talk, base))
+        t.check(f"{width}px 대화 화면도 제목과 세 단추를 기본 화면과 같은 자리에 둔다", name == server.chat.titles[server.chat.latest()] and talk["names"] == base["names"] == ["link-button", "alert-bell", "chat-menu"] and talk["icons"] == base["icons"] and talk["title"] == base["title"], (talk, base))
         t.check(f"{width}px 대화의 뒤로가기는 입력 칸 안의 사진 단추 왼쪽에 있다", back[0] >= 20 and back[0] + back[2] <= plus[0] and back[1] == plus[1] and back[2:] == plus[2:] == [36, 36], (back, plus))
         if width == 360:
             context.close()
@@ -2390,7 +2390,7 @@ def chat_jobs(t: Bench) -> None:
     page.locator("[data-job='2']").click()
     page.locator("[data-do=talk]").click()
     page.wait_for_function("document.querySelector('.turn.agent .said')?.innerText === '2월 자리가 열렸어요.'")
-    t.check("대화 열기는 결과를 적은 대화를 연다", not panel.is_visible() and page.locator("#issue-bar").inner_text().strip() == "대화" and page.locator(".chat-menu").is_visible())
+    t.check("대화 열기는 결과를 적은 대화를 연다", not panel.is_visible() and page.locator("#issue-bar").inner_text().strip() == server.chat.titles[2] and page.locator(".chat-menu").is_visible())
     enter()
     memory = stored(page)
     t.check("맡긴 일은 기기에 남지 않는다", not any(word in memory for word in ("스시", "바닷가")), memory[:200])
@@ -2536,6 +2536,97 @@ def chat_back(t: Bench) -> None:
     context.close()
 
 
+def chat_places(t: Bench) -> None:
+    """앱 화면마다 이어지는 대화와 그 제목."""
+    server, context, page = t.open(setup=lambda server: server.chat.script.extend(["plain"] * 6))
+    title = lambda: page.locator("#issue-bar").inner_text().strip()
+    words, place = lambda: page.locator(".turn.user .said").all_inner_texts(), lambda: sent(server, "open")[-1]["page"]
+    def begin():
+        opened = len(sent(server, "open"))
+        enter(page)
+        soon(page, lambda: len(sent(server, "open")) > opened)
+        page.wait_for_timeout(500)
+    def say(text):
+        count = page.locator(".turn.agent:not(.wait)").count()
+        page.locator(".chat-input").fill(text)
+        page.locator(".chat-tool").click()
+        page.wait_for_function(f"document.querySelectorAll('.turn.agent:not(.wait)').length === {count + 1}", timeout=10000)
+    def back():
+        page.locator("button.back").click()
+        page.locator(".chat-page").wait_for(state="detached")
+        capture.settle(page)
+    def doc(name):
+        page.locator('.goal[data-goal="1"] .goal-docs button', has_text=name).click()
+        capture.settle(page)
+    begin()
+    t.check("홈에서 처음 열면 빈 대화다", place() == {"key": "home", "label": "홈"} and words() == [], (place(), words()))
+    t.check("새 대화의 제목은 새 대화다", title() == "새 대화", title())
+    say("내일 비 와?")
+    t.check("제목을 짓는 동안에는 새 대화로 둔다", title() == "새 대화", title())
+    page.wait_for_function("document.querySelector('#issue-bar').innerText.trim() === '내일 비 와?'", timeout=8000)
+    back()
+    capture.turn(page, "라이프")
+    begin()
+    t.check("라이프에서 열면 홈의 대화가 나오지 않는다", place() == {"key": "life", "label": "라이프"} and words() == [], (place(), words()))
+    say("어제 잘 잤어?")
+    back()
+    capture.turn(page, "목표")
+    page.locator(".goals .name-tabs button", has_text="섬 여행").click()
+    capture.settle(page)
+    begin()
+    t.check("목표 하나의 쪽은 그 목표로 적는다", place() == {"key": "goal:1", "label": "섬 여행"} and words() == [], place())
+    back()
+    doc("식당")
+    begin()
+    first = place()
+    t.check("문서는 그 문서로 적는다", first["key"].startswith("doc:") and first["label"] == "섬 여행 › 식당" and words() == [], first)
+    say("하나 더 넣어 줘")
+    page.locator(".chat-menu").click()
+    page.wait_for_timeout(500)
+    rows_ = page.locator(".chat-side .talks button")
+    t.check("대화 목록에 마지막으로 말을 건 화면을 쓴다", rows_.locator("small").all_inner_texts() == ["섬 여행 › 식당", "라이프"], rows_.all_inner_texts())
+    dot = rows_.first.evaluate("""(row) => { const middle = (node) => { const { top, height } = node.getBoundingClientRect(); return top + height / 2; }, range = document.createRange();
+      range.selectNodeContents(row.querySelector('span').firstChild); return [middle(row.querySelector('i')), middle(range), middle(row.querySelector('small'))]; }""")
+    t.check("점은 제목 줄에 있고 화면의 이름은 그 아래에 있다", abs(dot[0] - dot[1]) <= 1 and dot[2] - dot[1] > 15, dot)
+    t.shot(page, "places-side")
+    rows_.nth(1).click()
+    page.wait_for_function("document.querySelector('.turn.user .said')?.textContent === '어제 잘 잤어?'")
+    page.wait_for_timeout(300)
+    back()
+    begin()
+    t.check("다른 대화를 보기만 했으면 문서의 대화를 다시 연다", len(words()) == 1 and words() == ["하나 더 넣어 줘"], words())
+    page.reload()
+    page.wait_for_selector(".turn.user")
+    t.check("대화를 다시 불러와도 같은 화면의 대화다", place() == first and len(words()) == 1, (place(), words()))
+    back()
+    page.locator("button.back").click()
+    capture.settle(page)
+    capture.turn(page, "라이프")
+    begin()
+    t.check("라이프로 돌아가면 라이프의 대화를 이어 연다", words() == ["어제 잘 잤어?"], words())
+    back()
+    capture.turn(page, "홈")
+    begin()
+    t.check("홈으로 돌아가면 홈의 대화를 이어 연다", words() == ["내일 비 와?"], words())
+    page.locator(".chat-menu").click()
+    page.wait_for_timeout(500)
+    page.locator(".chat-side .fresh").click()
+    page.wait_for_function("document.querySelectorAll('.turn').length === 0")
+    page.wait_for_timeout(400)
+    say("새로 물어볼게")
+    t.check("새 대화도 연 화면의 대화가 된다", sent(server, "say")[-1]["page"]["key"] == "home" and sent(server, "say")[-1]["talk"] == 0, sent(server, "say")[-1])
+    back()
+    begin()
+    t.check("한 화면에서는 마지막으로 말한 대화를 연다", words() == ["새로 물어볼게"], words())
+    for view, key in (("stock=NVDA", "stock:NVDA"), ("issue=1", "issue:"), ("item=1", "item:1"), ("workout=w0", "workout:w0"), ("ledger=2026-11", "ledger"), ("trades=nasdaq", "trades"), ("links=1", "links")):
+        page.goto(f"{capture.APP}?r={fixtures.BASE_KEY}&{view}", wait_until="networkidle")
+        capture.settle(page)
+        title = page.locator("#issue-bar").inner_text()
+        begin()
+        t.check(f"{view} 화면은 {key}로 적는다", place()["key"].startswith(key) and title in place()["label"] and words() == [], (place(), title))
+    context.close()
+
+
 def chat_dock(t: Bench) -> None:
     """화면 아래에 늘 있는 입력 칸과 아이콘 줄, 제목 띠의 뒤로가기 단추."""
     server, context, page = t.open(setup=lambda server: server.chat.script.extend(["plain"]))
@@ -2576,16 +2667,15 @@ def chat_dock(t: Bench) -> None:
     t.shot(page, "dock-doc-390")
     t.check("문서에는 아이콘 줄이 없고 입력 칸이 화면 아래에 있다", alone() and 780 <= page.evaluate("document.querySelector('.talk').getBoundingClientRect().bottom") <= 790, page.evaluate("document.querySelector('.talk').getBoundingClientRect().bottom"))
     enter(page)
-    t.check("문서에서 열면 보던 문서를 꼬리표로 붙인다", alone() and page.locator(".chip span").inner_text() == "섬 여행 › 식당", page.locator(".chip").inner_text())
+    t.check("문서에서도 입력 칸에서 대화가 열린다", alone() and not page.locator(".chip").is_visible())
     page.locator("button.back").click()
     capture.settle(page)
     t.check("문서로 돌아오면 보던 자리다", "doc=" in page.url and y > 40 and abs(page.evaluate("scroller.scrollTop") - y) < 4, page.evaluate("scroller.scrollTop"))
     enter(page)
-    page.locator(".chip button").click()
     page.locator(".chat-input").fill("내일 비 와?")
     page.locator('.chat-tool[data-does="send"]').click()
     page.wait_for_selector(".turn.agent:not(.wait)")
-    t.check("꼬리표를 빼면 말만 보낸다", [body["text"] for body in sent(server, "say")] == ["내일 비 와?"], sent(server, "say"))
+    t.check("적은 말만 보낸다", [body["text"] for body in sent(server, "say")] == ["내일 비 와?"], sent(server, "say"))
     page.locator("button.back").click()
     capture.settle(page)
     page.locator("button.back").click()
@@ -4895,7 +4985,7 @@ def device_again(t: Bench) -> None:
     context.close()
 
 
-TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_key, device_again, links, chat, chat_cards, chat_text, chat_side, side_out, chat_jobs, chat_now, chat_go, chat_back, chat_dock, chat_photos, chat_stop, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body)}
+TESTS = {test.__name__: test for test in (pages, header, assets, holdings, failures, alerts, alert_ways, device, device_key, device_again, links, chat, chat_cards, chat_text, chat_side, side_out, chat_jobs, chat_now, chat_go, chat_back, chat_places, chat_dock, chat_photos, chat_stop, chat_maps, chat_fit, modal, hiding, calendar, weather, skies, drift, periods, checks, briefing, schedule, notes, monthly, spending, charts, trades, plans, questions, reviews, memos, stale, busy, unread, switched, beat, goals, docs, docs_files, docs_made, shelves, frame, living, moving, eaten, meals, people, body)}
 # 폭과 홈 값의 짝마다의 배치 시험. `layout360_tight`처럼 부른다.
 TESTS |= {f"layout{width}_{name}": lambda t, width=width, name=name: fit(t, width, name) for width in (360, 390) for name in ("owner", "tight", "busy")}
 

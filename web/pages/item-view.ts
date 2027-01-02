@@ -7,8 +7,8 @@ import { dayText } from "./goal-figures";
 import { holding } from "./holding";
 import { develop } from "../shared/photo";
 import { homeAsk } from "../shared/account";
-import { regard } from "../shared/dock";
 import { keep, kept } from "../shared/keep";
+import { stand } from "../shared/route";
 import { feelPress } from "../shared/telegram";
 import { viewer } from "../shared/viewer";
 // 항목 조각. 사진과 소개 아래에 모음의 형식(`form`)대로 절을 잇는다. 절의 종류와 칸은 claude-svr의 home-agent(`shelves.py` `PARTS`)가 정하고 검사한다.
@@ -55,7 +55,7 @@ export function itemPage(page, feed, id, signal) {
     let n = 0;
     const { name, about, tags = [], at: day, url, photo } = item, attr = (text) => assetText(text).replaceAll('"', "&quot;");
     bar.textContent = document.title = shelf.name;
-    regard({ label: `${shelf.name} › ${name}`, words: `${shelf.name} 모음의 ${name} 항목을 보면서` });
+    stand({ key: `item:${id}`, label: `${shelf.name} › ${name}` });
     body.innerHTML = `${photo ? `<button type="button" class="photo" data-photo="${photo}" aria-label="사진 크게 보기"><img alt=""></button>` : ""}<div class="part item-head" data-block="소개"><h1>${assetText(name)}</h1>${about ? `<p class="about">${assetText(about)}</p>` : ""}`
       + `<p class="from">${tags.map((tag) => `<span class="mark">${assetText(tag)}</span>`).join("")}<span>${dayText(day)}에 넣음</span>${url ? `<a href="${attr(url)}" target="_blank" rel="noopener" aria-label="원본 보기, ${attr(host(url))}">원본 보기</a>` : ""}</p></div>`
       + item.parts.map((part) => `<div class="part" data-block="${attr(part.name)}">${DRAW[part.kind](part, () => n++)}</div>`).join("");
@@ -67,7 +67,7 @@ export function itemPage(page, feed, id, signal) {
     let n = 0;
     body.querySelectorAll(".part:not(.item-head)").forEach((node, i) => { const part = item.parts[i], html = DRAW[part.kind](part, () => n++); if (["amounts", "steps"].includes(part.kind)) node.innerHTML = html; });
   };
-  const say = (text, tail = "") => { close(); regard(null); body.innerHTML = `<p class="status">${text}</p>${tail}`; };
+  const say = (text, tail = "") => { close(); body.innerHTML = `<p class="status">${text}</p>${tail}`; };
   const load = (next) => {
     if (busy) return;
     busy = true;

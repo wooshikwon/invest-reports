@@ -34,8 +34,8 @@ export const LONGEST = 1000;
 
 export const make = (tag, className = "", more = {}) => Object.assign(document.createElement(tag), { className, ...more });
 // `dock`은 아래 상자의 마디, `talk`은 입력 칸(`area`), 무엇에 관한 말인지 쓰는 꼬리표(`chip`), 음성 모드를 여는 단추(`mic`), 보내거나 멈추는 단추(`tool`)가 든 상자다. `shots`는 말에 붙일 사진(`tray.ts`)이다.
-// `chat`은 열려 있는 대화 화면이 입력 칸에서 받는 일이다. `topic`은 보고 있는 화면이 정한 대상, `about`은 적는 말이 가리키는 대상이고, 대상은 꼬리표에 쓰는 이름(`label`)과 서버에 보내는 말(`words`)이다.
-let dock = null, talk, area, mic, tool, chip, shots, chat = null, topic = null, about = null;
+// `chat`은 열려 있는 대화 화면이 입력 칸에서 받는 일이다. `about`은 적는 말이 가리키는 대상이고, 대상은 꼬리표에 쓰는 이름(`label`)과 서버에 보내는 말(`words`)이다.
+let dock = null, talk, area, mic, tool, chip, shots, chat = null, about = null;
 const bar = () => dock?.querySelector("nav.jump");
 
 // `tool`은 대화 화면에서 적은 글이나 붙인 사진이 있으면 보내고, 답을 처리하는 동안에는 적는 글과 상관없이 그 일을 멈춘다. 할 일이 없으면 감춘다.
@@ -67,7 +67,7 @@ export const pointed = () => {
 };
 const open = (voice) => {
   if (voice) wake();
-  descend({ chat: 1 }, { voice, about: about ?? topic ?? undefined });
+  descend({ chat: 1 }, { voice, about: about ?? undefined });
 };
 const send = () => {
   const text = area.value.trim();
@@ -99,7 +99,7 @@ const build = () => {
   talk = row.appendChild(make("div", "talk", { innerHTML: STAR }));
   shots = tray(() => ready());
   talk.append(shots.row);
-  area = talk.appendChild(plain(make("textarea", "chat-input", { rows: 1, maxLength: LONGEST, placeholder: "무엇이든 말해 주세요" })));
+  area = talk.appendChild(plain(make("textarea", "chat-input", { rows: 1, maxLength: LONGEST, placeholder: "무엇이든 말해 주세요", ariaLabel: "대화" })));
   talk.append(shots.plus, shots.file);
   chip = talk.appendChild(make("div", "chip", { hidden: true, innerHTML: '<span></span><button type="button" aria-label="이 대상 빼기">✕</button>' }));
   mic = talk.appendChild(make("button", "chat-mic", { type: "button", innerHTML: MIC, ariaLabel: "음성으로 대화하기" }));
@@ -158,16 +158,13 @@ export const deepen = () => {
   settle();
   document.addEventListener(HELD, settle, { signal });
 };
-// 새 화면을 그리기 직전에 앞 화면의 아이콘 줄과 대상을 걷는다.
+// 새 화면을 그리기 직전에 앞 화면의 아이콘 줄과, 적는 말의 대상을 걷는다.
 export const clear = () => {
-  topic = null;
   if (!dock) return;
   bar()?.remove();
   point(null);
   ready();
 };
-// 보고 있는 화면이 정하는 대상. 이 화면에서 대화를 열면 첫 말에 붙는다.
-export const regard = (to) => { topic = to; };
 // 대상(`to`)을 정해 대화를 연다. 누른 손길 안에서 불러야 자판이 올라온다.
 export const ask = (to) => { point(to); area.focus(); };
 
@@ -189,8 +186,3 @@ export const swap = (nodes) => {
 export const lead = (node) => talk?.insertBefore(node, shots.plus);
 export const fill = (text) => { area.value = text.slice(0, LONGEST); ready(); area.focus(); };
 export const unfocus = () => area?.blur();
-// 읽지 않은 제안이 있으면 입력 칸의 별에 빨간 점을 붙인다.
-export const unreadDot = (unread) => {
-  talk?.classList.toggle("new", unread > 0);
-  area?.setAttribute("aria-label", unread > 0 ? "대화, 읽지 않은 제안 있음" : "대화");
-};

@@ -6,6 +6,7 @@
 /* 대화의 제목 띠는 리포트 화면의 머리 상자(`#masthead`)와 제목, 단추의 자리가 같다. 맡긴 일 화면의 띠(`.alone`)는 다른 세부 화면과 같다. */
 :root.issue:has(.chat-page):not(:has(.chat-jobs)) { --issue-bar: 60px; }
 :root.issue:has(.chat-page) #issue-bar:not(.alone) { padding: calc(var(--top-inset) + 20px) calc(var(--gutter) + 104px) 0 var(--gutter); font-size: 22px; font-weight: 800; line-height: 36px; }
+:root.issue:has(.chat-page) #issue-bar > span { display: block; overflow: hidden; text-overflow: ellipsis; }
 #issue-bar:not(.alone) > .own-icons { bottom: 4px; height: 36px; }
 :root.issue:has(.chat-page) #issue-bar { overflow: visible; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root.issue:has(.chat-page) #issue-bar::before { content: ""; position: absolute; inset: 0 0 -20px; z-index: -1; pointer-events: none; background: linear-gradient(var(--bg) calc(100% - 44px), transparent);
