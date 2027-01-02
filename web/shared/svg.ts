@@ -20,13 +20,17 @@ export const KNOB = { fill: "#EAEAEA", stroke: "#1d1e21", "stroke-width": 3 }, D
 export const DIMS = "#7A828C", PRICE = "#C9CDD3";
 // 글자 폭의 어림값. 그림을 화면에 붙이기 전에 그리므로 글자를 재지 않고, 영숫자는 글자 크기의 0.6배, 한글은 1배로 센다.
 export const textWidth = (text, size) => [...text].reduce((sum, c) => sum + (/[\x00-\x7f]/.test(c) ? 0.6 : 1) * size, 0);
-// 최고·최저 글자. `words`를 문서 글꼴 11px로 캔버스에서 재어, 글자의 잉크 상자가 (x, y)에서 `gap`px 떨어진 위(`up`)나 아래에 오게 쓴다.
-// 상자의 가로 가운데를 x에 맞추되 상자가 그림의 [left, right] 안에 들게 옮긴다. 그래서 점이나 봉과 글자 상자 사이가 늘 `gap`px이다.
+// 문서 글꼴로 캔버스에서 잰 글자의 크기.
 let pen = null;
-export const markText = (parent, x, y, up, gap, words, left, right) => {
+const measure = (words, size) => {
   pen ||= document.createElement("canvas").getContext("2d");
-  pen.font = `11px ${getComputedStyle(document.body).fontFamily}`;
-  const m = pen.measureText(words), width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+  pen.font = `${size}px ${getComputedStyle(document.body).fontFamily}`;
+  return pen.measureText(words);
+};
+// 최고·최저 글자. `words`를 11px로 재어, 글자의 잉크 상자가 (x, y)에서 `gap`px 떨어진 위(`up`)나 아래에 오게 쓴다.
+// 상자의 가로 가운데를 x에 맞추되 상자가 그림의 [left, right] 안에 들게 옮긴다. 그래서 점이나 봉과 글자 상자 사이가 늘 `gap`px이다.
+export const markText = (parent, x, y, up, gap, words, left, right) => {
+  const m = measure(words, 11), width = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
   const start = Math.min(Math.max(x - width / 2, left), right - width);
   parent.append(shape("text", { x: start + m.actualBoundingBoxLeft, y: up ? y - gap - m.actualBoundingBoxDescent : y + gap + m.actualBoundingBoxAscent,
                                 "font-size": 11, fill: DIMS }, words));
@@ -164,12 +168,12 @@ export const MAPS = {};
 export const mapOf = (view) => (MAPS[view] ||= fetch(`maps/${view}.json`).then((r) => r.json()));
 // 그림 높이가 `FIGURE`보다 낮으면 같은 높이의 칸 가운데에 그리고, 높으면 그림 높이대로 칸을 늘린다.
 export const frame = (height) => (height <= FIGURE ? canvas(height) : shape("svg", { viewBox: `0 0 320 ${height}` }));
-// 범례: [이름, 색, 모양, 불투명도]를 그림 위 `right`에서 왼쪽으로 적는다. 모양은 네모(`box`)와 점(`dot`)이다.
+// 범례: [이름, 색, 모양, 불투명도]를 그림 위 `right`에서 왼쪽으로 적는다. 글자의 폭을 재어 모양과 글자 사이를 늘 같게 둔다. 모양은 네모(`box`)와 점(`dot`)이다.
 export const legend = (s, items, right = 320) => {
   let x = right;
   [...items].reverse().forEach(([name, color, mark, opacity = 1]) => {
     s.append(shape("text", { x, y: 14, "text-anchor": "end", "font-size": 11.5, fill: "#A7ABB0" }, name));
-    x -= textWidth(name, 11.5);
+    x -= measure(name, 11.5).width;
     s.append(mark === "dot" ? shape("circle", { cx: x - 9, cy: 10, r: 4.5, fill: color, opacity })
       : shape("rect", { x: x - 14, y: 5, width: 9, height: 9, rx: 2, fill: color, opacity }));
     x -= 26;

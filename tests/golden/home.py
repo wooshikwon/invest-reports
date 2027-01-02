@@ -3224,6 +3224,8 @@ def charts(t: Bench) -> None:
     text = slide(0).inner_text()
     t.check("이번 달 총자산은 내 자산과 같다", abs(won(slide(0).locator(".val b").inner_text()) - won(total)) <= 2 and "10월보다" in text, (text, total))
     t.check("이번 달 투자자산은 증권 평가액과 같다", f"투자자산 {held:,}원" in text, (text, held))
+    gaps = slide(0).evaluate("(node) => [...node.querySelectorAll('text')].filter((n) => ['총자산', '투자자산(현금 제외)'].includes(n.textContent)).map((n) => n.getBBox().x - n.nextElementSibling.getBBox().x - 9)")
+    t.check("범례의 점과 이름 사이는 이름의 길이와 상관없이 같다", len(gaps) == 2 and all(abs(gap - 4.5) < 1.5 for gap in gaps), gaps)
     drawn = slide(0).evaluate("(node) => [...node.querySelectorAll('path')].map((p) => (p.getAttribute('d').match(/[ML]/g) || []).length)")
     t.check("투자자산은 모든 달을, 총자산은 은행 기록이 있는 달만 잇는다", drawn == [4, 2], drawn)
     t.shot(page, "wealth-now-390")
