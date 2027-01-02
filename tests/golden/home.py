@@ -3087,8 +3087,8 @@ def modal(t: Bench) -> None:
     swipe(x, box["y"] - 60, 200)
     t.check("상자 끝까지 밀거나 상자 밖을 밀어도 뒤의 페이지는 그대로", page.evaluate("scroller.scrollTop") == at, (page.evaluate("scroller.scrollTop"), at))
     page.locator(".home-detail .close").click()
-    swipe(195, 400, -200)
-    t.check("상자를 닫으면 페이지가 다시 움직인다", page.evaluate("scroller.scrollTop") > at + 50, page.evaluate("scroller.scrollTop"))
+    swipe(195, 400, 200)
+    t.check("상자를 닫으면 페이지가 다시 움직인다", page.evaluate("scroller.scrollTop") < at - 50, (page.evaluate("scroller.scrollTop"), at))
     context.close()
 
 
